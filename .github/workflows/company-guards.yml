@@ -12,6 +12,6 @@ permissions:
   contents: read
 jobs:
   company-guards:
-    uses: JovieInc/ci/.github/workflows/company-guards.yml@a76653096c0718316f4a66f8ce6eba9dc99917ae
+    uses: JovieInc/ci/.github/workflows/company-guards.yml@d52514efaf82c3d852d918b0e1c79c2e05d61626
     with:
-      ci-ref: a76653096c0718316f4a66f8ce6eba9dc99917ae
+      ci-ref: d52514efaf82c3d852d918b0e1c79c2e05d61626
