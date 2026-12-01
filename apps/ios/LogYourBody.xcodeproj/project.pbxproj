@@ -11,6 +11,7 @@
 		A0B100000000000000000004 /* UnifiedTimelinePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B100000000000000000003 /* UnifiedTimelinePolicy.swift */; };
 		A0B100000000000000000006 /* TimelinePlayheadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B100000000000000000005 /* TimelinePlayheadStore.swift */; };
 		A0B100000000000000000008 /* TimelinePlayheadStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B100000000000000000007 /* TimelinePlayheadStoreTests.swift */; };
+		A0B10000000000000000000A /* HomeV2MetricAxisHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B100000000000000000009 /* HomeV2MetricAxisHUD.swift */; };
 		B37120261111000000000002 /* BodyParameterModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37120261111000000000001 /* BodyParameterModel.swift */; };
 		B37120261111000000000004 /* BodyParameterModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37120261111000000000003 /* BodyParameterModelTests.swift */; };
 		B34320261102000000000008 /* DatedOutcomeStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34320261102000000000007 /* DatedOutcomeStatsTests.swift */; };
@@ -787,6 +788,7 @@
 		A0B100000000000000000003 /* UnifiedTimelinePolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnifiedTimelinePolicy.swift; sourceTree = "<group>"; };
 		A0B100000000000000000005 /* TimelinePlayheadStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimelinePlayheadStore.swift; sourceTree = "<group>"; };
 		A0B100000000000000000007 /* TimelinePlayheadStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimelinePlayheadStoreTests.swift; sourceTree = "<group>"; };
+		A0B100000000000000000009 /* HomeV2MetricAxisHUD.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2MetricAxisHUD.swift; sourceTree = "<group>"; };
 		492B105B3BA25B5B5864B9BA /* MobileProfileNamePayloadTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MobileProfileNamePayloadTests.swift; sourceTree = "<group>"; };
 		4C3BCDDCDB314367722653A8 /* ValidationServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ValidationServiceTests.swift; sourceTree = "<group>"; };
 		4C87F359CE5509C2457AB583 /* PaywallSavingsPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PaywallSavingsPolicyTests.swift; sourceTree = "<group>"; };
@@ -1560,6 +1562,7 @@
 				A0B100000000000000000001 /* TimelineAxis.swift */,
 				A0B100000000000000000003 /* UnifiedTimelinePolicy.swift */,
 				A0B100000000000000000005 /* TimelinePlayheadStore.swift */,
+				A0B100000000000000000009 /* HomeV2MetricAxisHUD.swift */,
 				CA50D84A24CA405046D5EAFA /* HomeV2PhotoViewer.swift */,
 				BA9844F348C4675E22E4592F /* HomeV2TrendChart.swift */,
 				ACBA870282ED5F613A82213D /* HomeV2PrimaryButton.swift */,
@@ -3252,6 +3255,7 @@
 				A0B100000000000000000002 /* TimelineAxis.swift in Sources */,
 				A0B100000000000000000004 /* UnifiedTimelinePolicy.swift in Sources */,
 				A0B100000000000000000006 /* TimelinePlayheadStore.swift in Sources */,
+				A0B10000000000000000000A /* HomeV2MetricAxisHUD.swift in Sources */,
 				F38F981DE886318E350B7CF8 /* DashboardViewLiquid+HomeV2.swift in Sources */,
 				87977666693C1FD6C5DDAA8B /* SubjectPlateRenderer.swift in Sources */,
 				B313F11E0000000000000A22 /* AspectFillCropper.swift in Sources */,

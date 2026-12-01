@@ -29,6 +29,8 @@ struct DashboardViewLiquid: View {
     @State var selectedIndex: Int = 0
     @State var homeV2Timeline = HomeV2TimelinePolicy.Snapshot()
     @State var homeV2TimelineSelection: HomeV2TimelinePolicy.Selection?
+    /// Slice 1 playhead: metric-axis membership + EntryID selection (gated in UI).
+    @State var timelinePlayhead = TimelinePlayheadStore()
 
     // Metrics reordering state
     @AppStorage("metricsOrder") private var metricsOrderData = Data()
@@ -314,6 +316,7 @@ struct DashboardViewLiquid: View {
                 healthSyncPresentation.reset()
                 showsRecentHealthReadings = false
                 homeV2TimelineSelection = nil
+                timelinePlayhead.reset()
                 isMetricDetailActive = false
                 isStatsDestinationActive = false
                 selectedPhotoTimelineRootPage = Self.pageAfterAccountChange()

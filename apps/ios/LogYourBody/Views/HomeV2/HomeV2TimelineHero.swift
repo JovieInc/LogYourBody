@@ -139,6 +139,8 @@ struct HomeV2TimelinePager: View {
     let onOpenPhoto: () -> Void
     var onAddPhoto: () -> Void = {}
     var isNavigating = false
+    /// Slice 1 metric-axis order (oldest/lowest first). Nil keeps chronological scrub.
+    var scrubOrder: [HomeV2TimelinePolicy.EntryID]? = nil
     var bodyDisplays: [String: PersonalBodyDisplay] = [:]
     var bodyEstimateEnabled = false
     var appearanceDisplays: [String: PhotographicAppearanceDisplay] = [:]
@@ -148,9 +150,17 @@ struct HomeV2TimelinePager: View {
     @AppStorage("personal_body_stage_mode") private var bodyMode = "photo"
     @Environment(\.displayScale) private var displayScale
 
+    private var orderedIDs: [HomeV2TimelinePolicy.EntryID] {
+        scrubOrder ?? snapshot.metrics.reversed().map(HomeV2TimelinePolicy.EntryID.init)
+    }
+
+    private var orderedMetrics: [BodyMetrics] {
+        orderedIDs.compactMap { snapshot.metric(for: $0) }
+    }
+
     var body: some View {
         HomeV2PhotoScrubber(
-            values: snapshot.metrics.reversed().map(HomeV2TimelinePolicy.EntryID.init),
+            values: orderedIDs,
             selection: $selectedID, width: size.width,
             canActivate: snapshot.metric(for: selectedID).map(PhotoTimelineHUDPolicy.hasUsablePhoto) ?? false,
             isNavigating: isNavigating, identifier: "home_v2_photo"
@@ -160,7 +170,7 @@ struct HomeV2TimelinePager: View {
                     page(for: metric, openPhoto: {}, onAddPhoto: onAddPhoto, preparedOnly: true)
                 } else {
                     TabView(selection: $selectedID) {
-                        ForEach(snapshot.metrics) { metric in
+                        ForEach(orderedMetrics) { metric in
                             page(for: metric, openPhoto: onOpenPhoto, onAddPhoto: onAddPhoto)
                                 .tag(HomeV2TimelinePolicy.EntryID(metric))
                                 .accessibilityHidden(HomeV2TimelinePolicy.EntryID(metric) != selectedID)
@@ -178,25 +188,42 @@ struct HomeV2TimelinePager: View {
         .frame(width: size.width, height: size.height)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Body timeline")
-        .accessibilityValue("Entry \(snapshot.chronologicalPosition(for: selectedID) + 1) of \(snapshot.metrics.count)")
-        .accessibilityHint("Adjust up for newer entries or down for older entries")
+        .accessibilityValue(accessibilityValueText)
+        .accessibilityHint(
+            scrubOrder == nil
+                ? "Adjust up for newer entries or down for older entries"
+                : "Adjust to move along the selected metric axis"
+        )
         .accessibilityIdentifier("home_v2_timeline_pager")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: adjust(newer: true)
-            case .decrement: adjust(newer: false)
+            case .increment: adjust(forward: true)
+            case .decrement: adjust(forward: false)
             @unknown default: break
             }
         }
     }
 
-    private func adjust(newer: Bool) {
-        if let next = snapshot.adjusted(selectedID, newer: newer) { selectedID = next }
+    private var accessibilityValueText: String {
+        let position = orderedIDs.firstIndex(of: selectedID).map { $0 + 1 } ?? 1
+        return "Entry \(position) of \(orderedIDs.count)"
+    }
+
+    private func adjust(forward: Bool) {
+        if let scrubOrder {
+            if let next = UnifiedTimelinePolicy.stepped(
+                from: selectedID, in: scrubOrder, forward: forward
+            ) {
+                selectedID = next
+            }
+            return
+        }
+        if let next = snapshot.adjusted(selectedID, newer: forward) { selectedID = next }
     }
 
     /// Settled selection only. A scrub frame reads `scrubImage` and does not reach this.
     private func precomputeAdjacent() async {
-        let ordered = Array(snapshot.metrics.reversed())
+        let ordered = orderedMetrics
         guard let index = ordered.firstIndex(where: { HomeV2TimelinePolicy.EntryID($0) == selectedID }) else { return }
         let urls = BodyPhotoPreparationPlan.neighborURLs(around: index, urls: ordered.map(\.photoUrl))
         guard let pixels = ProgressPhotoImagePipeline.targetMaxPixelSize(points: size, scale: displayScale) else {

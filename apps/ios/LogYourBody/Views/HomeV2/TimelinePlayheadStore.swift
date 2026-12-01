@@ -61,9 +61,25 @@ final class TimelinePlayheadStore {
         applyMembership(reusingSelection: playhead?.entryID)
     }
 
+    /// Slice 1: tap FFMI / Weight / BF. Same metric again returns to time.
+    func toggleMetricAxis(_ kind: TimelineMetricKind) {
+        setAxis(UnifiedTimelinePolicy.toggledAxis(current: axis, tapping: kind))
+    }
+
     func select(_ entryID: HomeV2TimelinePolicy.EntryID) {
         guard orderedEntryIDs.contains(entryID) else { return }
         playhead = .snapped(entryID)
+    }
+
+    /// Empty / sparse editorial copy for the active metric axis; nil on time or full axes.
+    var axisStatusCopy: String? {
+        guard case .metric = axis else { return nil }
+        return UnifiedTimelinePolicy.axisStatusCopy(memberCount: orderedEntryIDs.count)
+    }
+
+    /// Metrics in active-axis order for filmstrip / pager (recorded members only on metric).
+    func orderedMetrics() -> [BodyMetrics] {
+        orderedEntryIDs.compactMap { metricsByID[$0] }
     }
 
     /// Conceptual step along the active axis. Clamps at ends (no wrap).

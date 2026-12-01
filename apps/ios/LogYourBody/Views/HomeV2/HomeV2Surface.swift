@@ -17,6 +17,7 @@ struct HomeV2Surface: View {
     let weightValue: String
     let weightUnit: String
     let ffmiValue: String?
+    var bodyFatValue: String = "—"
     let stepsValue: String
     let stepsDetail: String
     let changeSentence: String
@@ -40,6 +41,15 @@ struct HomeV2Surface: View {
     var weeklyPhotoPrompt: WeeklyPhotoCheckInPolicy.Prompt?
     var onAddWeeklyPhoto: () -> Void = {}
     var isPhotoScrubNavigating = false
+    /// Slice 1 metric-axis scrub. Default off preserves today’s Home V2 behavior.
+    var metricAxisEnabled = false
+    var activeTimelineAxis: TimelineAxis = .time
+    var metricAxisScrubOrder: [HomeV2TimelinePolicy.EntryID]? = nil
+    var metricAxisStatusCopy: String? = nil
+    var ffmiEstimated = false
+    var weightEstimated = false
+    var bodyFatEstimated = false
+    var onSelectMetricAxis: (TimelineMetricKind) -> Void = { _ in }
 
     @AppStorage(HomeV2Copy.coachDismissedDefaultsKey) private var coachDismissed = false
     @State private var showsProvenance = false
@@ -68,6 +78,7 @@ struct HomeV2Surface: View {
                         unit: weightUnit, dateText: dateText, onOpenPhoto: onOpenPhoto,
                         onAddPhoto: onAddPhoto,
                         isNavigating: isPhotoScrubNavigating || showsProvenance,
+                        scrubOrder: metricAxisScrubOrder,
                         bodyDisplays: personalBodyDisplays,
                         bodyEstimateEnabled: personalBodyEnabled,
                         appearanceDisplays: appearanceDisplays,
@@ -189,16 +200,28 @@ struct HomeV2Surface: View {
     }
 
     private var timelineScrubber: some View {
-        HomeV2PhotoTimelineRuler(
-            dates: timeline.chronologicalDates,
-            selected: timeline.chronologicalPosition(for: selectedID),
+        let order = metricAxisScrubOrder
+        let orderedMetrics = order?.compactMap { timeline.metric(for: $0) }
+        let dates = orderedMetrics?.map(\.date) ?? timeline.chronologicalDates
+        let selected: Int = {
+            if let order, let index = order.firstIndex(of: selectedID) { return index }
+            return timeline.chronologicalPosition(for: selectedID)
+        }()
+        return HomeV2PhotoTimelineRuler(
+            dates: dates,
+            selected: selected,
             onSelect: { position in
-                if let next = timeline.id(atChronologicalPosition: position) { userSelection.wrappedValue = next }
+                if let order, order.indices.contains(position) {
+                    userSelection.wrappedValue = order[position]
+                } else if let next = timeline.id(atChronologicalPosition: position) {
+                    userSelection.wrappedValue = next
+                }
             },
-            photoURLs: timeline.metrics.reversed().map(\.photoUrl),
+            photoURLs: orderedMetrics?.map(\.photoUrl) ?? timeline.metrics.reversed().map(\.photoUrl),
+            showsMonthLabels: order == nil,
             allowsVerticalScrolling: true,
             accessibilityId: "home_v2_timeline_scrubber",
-            accessibilityName: "Body timeline"
+            accessibilityName: order == nil ? "Body timeline" : "Metric timeline"
         )
         .padding(.top, HomeV2Tokens.Space.tight)
     }
@@ -222,7 +245,20 @@ struct HomeV2Surface: View {
             }
 
             Group {
-                if dynamicTypeSize.isAccessibilitySize {
+                if metricAxisEnabled {
+                    HomeV2MetricAxisHUD(
+                        activeAxis: activeTimelineAxis,
+                        ffmiValue: ffmiValue ?? "—",
+                        weightValue: weightValue,
+                        weightDetail: weightValue == "—" ? "Not logged" : weightUnit,
+                        bodyFatValue: bodyFatValue,
+                        ffmiEstimated: ffmiEstimated,
+                        weightEstimated: weightEstimated,
+                        bodyFatEstimated: bodyFatEstimated,
+                        statusCopy: metricAxisStatusCopy,
+                        onSelect: onSelectMetricAxis
+                    )
+                } else if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
                         ffmiSummary
                         weightSummary
