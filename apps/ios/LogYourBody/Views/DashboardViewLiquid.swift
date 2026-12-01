@@ -25,19 +25,13 @@ struct DashboardViewLiquid: View {
     @State var healthSyncPresentation = HealthSyncPresentationStore()
     @State var showsRecentHealthReadings = false
 
-    // Core data / selection
     @State var selectedIndex: Int = 0
     @State var homeV2Timeline = HomeV2TimelinePolicy.Snapshot()
     @State var homeV2TimelineSelection: HomeV2TimelinePolicy.Selection?
-    /// Slice 1 playhead: metric-axis membership + EntryID selection (gated in UI).
     @State var timelinePlayhead = TimelinePlayheadStore()
-
-    // Metrics reordering state
     @AppStorage("metricsOrder") private var metricsOrderData = Data()
     @State var metricsOrder: [MetricIdentifier] = [.steps, .weight, .bodyFat, .ffmi]
     @State var draggedMetric: MetricIdentifier?
-
-    // UI state
     @State private var animatingPlaceholder = false
     @State var showAddEntrySheet = false
     @AppStorage("dashboard_selected_time_range")

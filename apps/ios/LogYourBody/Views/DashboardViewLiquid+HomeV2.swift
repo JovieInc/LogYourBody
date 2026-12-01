@@ -68,19 +68,8 @@ extension DashboardViewLiquid {
             metrics: HomeV2TimelinePolicy.metrics(onSameDayAs: metric.date, in: bodyMetrics, owner: owner),
             owner: owner
         )
-        let metricAxisEnabled = UnifiedTimelinePolicy.isMetricAxisEnabled()
-        let activeAxis = timelinePlayhead.axis
-        let metricAxisActive = metricAxisEnabled && activeAxis.metricKind != nil
-        let metricAxisMembers = timelinePlayhead.orderedEntryIDs
-        let surfaceTimeline = metricAxisActive && !metricAxisMembers.isEmpty
-            ? homeV2Timeline
-            : todayTimeline
-        let scrubOrder: [HomeV2TimelinePolicy.EntryID]? =
-            metricAxisActive && !metricAxisMembers.isEmpty ? metricAxisMembers : nil
-        // Gate off keeps recorded-only headlines. Gate on may show interpolated companions.
-        let hero = metricAxisEnabled
-            ? homeV2MetricAxisDisplay(for: metric, heightCm: heightCm)
-            : nil
+        let axis = homeV2MetricAxisContext(todayTimeline: todayTimeline)
+        let hero = axis.enabled ? homeV2MetricAxisDisplay(for: metric, heightCm: heightCm) : nil
         let weightValue = hero?.weightValue
             ?? HomeV2EditorialPolicy.displayWeight(in: metric, system: currentMeasurementSystem)
                 .map { String(format: "%.1f", $0) }
@@ -89,8 +78,8 @@ extension DashboardViewLiquid {
 
         return HomeV2Surface(
             metric: metric,
-            bodyMetrics: surfaceTimeline.metrics,
-            timeline: surfaceTimeline,
+            bodyMetrics: axis.surfaceTimeline.metrics,
+            timeline: axis.surfaceTimeline,
             hasAnyPhotoInHistory: bodyMetrics.contains { PhotoTimelineHUDPolicy.hasUsablePhoto($0) },
             selectedID: Binding(get: { HomeV2TimelinePolicy.EntryID(metric) }, set: selectHomeV2TimelineEntry),
             weightValue: weightValue,
@@ -135,10 +124,10 @@ extension DashboardViewLiquid {
             ),
             onAddWeeklyPhoto: { presentWeeklyPhotoCheckIn() },
             isPhotoScrubNavigating: isHomeV2PhotoScrubNavigating,
-            metricAxisEnabled: metricAxisEnabled,
-            activeTimelineAxis: activeAxis,
-            metricAxisScrubOrder: scrubOrder,
-            metricAxisStatusCopy: metricAxisEnabled ? timelinePlayhead.axisStatusCopy : nil,
+            metricAxisEnabled: axis.enabled,
+            activeTimelineAxis: axis.axis,
+            metricAxisScrubOrder: axis.scrubOrder,
+            metricAxisStatusCopy: axis.statusCopy,
             ffmiEstimated: hero?.ffmiEstimated ?? false,
             weightEstimated: hero?.weightEstimated ?? false,
             bodyFatEstimated: hero?.bodyFatEstimated ?? false,
@@ -210,63 +199,6 @@ extension DashboardViewLiquid {
         homeV2TimelineSelection = selection
         selectedIndex = index
         timelinePlayhead.select(id)
-    }
-
-    /// Slice 1: tap FFMI / Weight / BF to scrub by recorded values (gated).
-    func selectHomeV2MetricAxis(_ kind: TimelineMetricKind) {
-        guard UnifiedTimelinePolicy.isMetricAxisEnabled() else { return }
-        timelinePlayhead.toggleMetricAxis(kind)
-        HapticManager.shared.selection()
-        if let entryID = timelinePlayhead.playhead?.entryID {
-            selectHomeV2TimelineEntry(entryID)
-        }
-    }
-
-    /// HUD values for metric-axis scrub. Companions without a recorded value may
-    /// show interpolated numbers with the estimated icon note.
-    func homeV2MetricAxisDisplay(
-        for metric: BodyMetrics,
-        heightCm: Double?
-    ) -> (
-        weightValue: String,
-        ffmiValue: String?,
-        bodyFatValue: String,
-        weightEstimated: Bool,
-        ffmiEstimated: Bool,
-        bodyFatEstimated: Bool
-    ) {
-        let heightInches = heightCm.flatMap { value -> Double? in
-            guard value.isFinite, value > 0 else { return nil }
-            return value / 2.54
-        }
-        let interpolated = heroInterpolationCache.values(
-            for: metric, in: bodyMetrics, heightInches: heightInches
-        )
-        let recordedWeight = HomeV2EditorialPolicy.displayWeight(
-            in: metric, system: currentMeasurementSystem
-        )
-        let recordedFFMI = homeV2FFMIValue(metric)
-        let recordedBodyFat = HomeV2EditorialPolicy.bodyFat(in: metric)?.percentage
-
-        let weightEstimated = recordedWeight == nil && interpolated.weight != nil
-        let ffmiEstimated = recordedFFMI == nil && interpolated.ffmi != nil
-        let bodyFatEstimated = recordedBodyFat == nil && interpolated.bodyFat != nil
-
-        let weightKg = recordedWeight == nil ? interpolated.weight : nil
-        let weightDisplay = recordedWeight ?? weightKg.map {
-            currentMeasurementSystem == .imperial ? $0.kgToLbs : $0
-        }
-        let ffmiDisplay = recordedFFMI ?? interpolated.ffmi
-        let bodyFatDisplay = recordedBodyFat ?? interpolated.bodyFat
-
-        return (
-            weightDisplay.map { String(format: "%.1f", $0) } ?? "—",
-            ffmiDisplay.map { String(format: "%.1f", $0) },
-            bodyFatDisplay.map { String(format: "%.1f%%", $0) } ?? "—",
-            weightEstimated,
-            ffmiEstimated,
-            bodyFatEstimated
-        )
     }
 
     /// Loading, offline or Apple Health off, in that order; nil when all is well.
