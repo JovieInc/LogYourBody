@@ -44,8 +44,8 @@ struct HomeV2Surface: View {
     /// Slice 1 metric-axis scrub. Default off preserves today’s Home V2 behavior.
     var metricAxisEnabled = false
     var activeTimelineAxis: TimelineAxis = .time
-    var metricAxisScrubOrder: [HomeV2TimelinePolicy.EntryID]? = nil
-    var metricAxisStatusCopy: String? = nil
+    var metricAxisScrubOrder: [HomeV2TimelinePolicy.EntryID]?
+    var metricAxisStatusCopy: String?
     var ffmiEstimated = false
     var weightEstimated = false
     var bodyFatEstimated = false
@@ -57,7 +57,7 @@ struct HomeV2Surface: View {
     @State private var personalBodyEnabled = false
     @State private var appearanceDisplays: [String: PhotographicAppearanceDisplay] = [:]
     @State private var appearanceEnabled = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     private var isLogged: Bool { loggedSentence != nil }
     private var isHealthOff: Bool { systemState == .healthOff }

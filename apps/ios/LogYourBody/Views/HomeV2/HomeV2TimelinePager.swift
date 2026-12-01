@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 /// The existing timeline pager, displaying the approved original-photo/data card.
 struct HomeV2TimelinePager: View {
@@ -11,7 +12,7 @@ struct HomeV2TimelinePager: View {
     var onAddPhoto: () -> Void = {}
     var isNavigating = false
     /// Slice 1 metric-axis order (oldest/lowest first). Nil keeps chronological scrub.
-    var scrubOrder: [HomeV2TimelinePolicy.EntryID]? = nil
+    var scrubOrder: [HomeV2TimelinePolicy.EntryID]?
     var bodyDisplays: [String: PersonalBodyDisplay] = [:]
     var bodyEstimateEnabled = false
     var appearanceDisplays: [String: PhotographicAppearanceDisplay] = [:]
@@ -355,5 +356,22 @@ struct HomeV2TimelinePage: View {
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// A real tap recognizer fails when the finger drags. A plain button can activate
+/// at release during a horizontal card gesture before the pager has taken over.
+private struct HomeV2PhotoTap: UIGestureRecognizerRepresentable {
+    let onTap: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        UITapGestureRecognizer()
+    }
+
+    func handleUIGestureRecognizerAction(
+        _ recognizer: UITapGestureRecognizer,
+        context: Context
+    ) {
+        if recognizer.state == .ended { onTap() }
     }
 }

@@ -129,20 +129,6 @@ enum HomeV2TimelinePolicy {
     }
 }
 
-/// A real tap recognizer fails when the finger drags. A plain button can activate
-/// at release during a horizontal card gesture before the pager has taken over.
-private struct HomeV2PhotoTap: UIGestureRecognizerRepresentable {
-    let onTap: () -> Void
-
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
-        UITapGestureRecognizer()
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
-        if recognizer.state == .ended { onTap() }
-    }
-}
-
 /// One-time coach mark for the signature interactions (JOV-6016): it teaches
 /// swipe and scrub once, then leaves the surface permanently. Dismissal is
 /// stored in AppStorage by the surface.
