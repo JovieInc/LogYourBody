@@ -1,6 +1,16 @@
 """Prepare dependency release notes for review without changing a remote PR."""
 import html
 import re
+import sys
+from contextlib import redirect_stdout
+from pathlib import Path
+
+
+def repair_dependency_pr(root, path, resolve):
+    body = dependency_machine_body(Path(path).read_text())
+    with redirect_stdout(sys.stderr):
+        resolve(root, verify_lockfile=True, install_output=sys.stderr)
+    print(body, end="")
 
 
 def dependency_machine_body(body):

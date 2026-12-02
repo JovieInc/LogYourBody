@@ -5,21 +5,19 @@ import difflib
 import json
 import re
 import subprocess
-import sys
 import tempfile
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack
 from pathlib import Path
 
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
-from dependency_pr_body import dependency_machine_body, dependency_pr_body
+from dependency_pr_body import dependency_pr_body, repair_dependency_pr
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
 # Additive manifest union keeps every parent test input; retain the shared implementation.
 from manifest_union import apply_manifest_union as union_manifests, dependency_verification_drift, projection_is_unmerged, restore_dependency_artifacts_on_failure
 from manifest_union import read_verified_react_lockfile, run_dependency_lockfile_install
-
 
 def staged_bytes(root, name):
     # Source-map snapshots must retain regular stage-zero inputs, never symlink blobs.
@@ -39,14 +37,12 @@ def staged_bytes(root, name):
         raise ValueError("resolve staged conflict markers first: " + name)
     return source
 
-
 def merge_sections(root, name):
     """Propose an additive documentation merge from immutable index stages; never write."""
     root = Path(root).resolve()
     repository_docs.local(root, name)
     if not name.startswith("docs/") or not name.endswith(".md"):
         raise ValueError("section merging requires a docs/*.md path")
-
     base, ours, theirs = _unmerged_texts(root, name, "section merging")
     # Independent paragraph insertions retain their common-base positions.
     original = base.splitlines(keepends=True)
@@ -448,7 +444,6 @@ def main():
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
     mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
-    mode.add_argument("--dependency-machine-body", metavar="PATH", help="print dependency PR body with repair metadata, preserving release notes; never edit the PR")
     mode.add_argument("--repair-dependency-pr", metavar="PATH", help="verify the lockfile, refresh parity and print a proposed PR body; never publish it")
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
@@ -461,18 +456,13 @@ def main():
     args = parser.parse_args()
     exclusive = any((
         args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
-        args.union_manifests, args.union_project, args.dependency_pr_body, args.dependency_machine_body, args.repair_dependency_pr,
+        args.union_manifests, args.union_project, args.dependency_pr_body, args.repair_dependency_pr,
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
         parser.error("reviewed digests cannot be combined with another repair mode")
     try:
         if args.repair_dependency_pr:
-            body = dependency_machine_body(Path(args.repair_dependency_pr).read_text())
-            with redirect_stdout(sys.stderr):
-                resolve(args.root, verify_lockfile=True, install_output=sys.stderr)
-            print(body, end="")
-        elif args.dependency_machine_body:
-            print(dependency_machine_body(Path(args.dependency_machine_body).read_text()), end="")
+            repair_dependency_pr(args.root, args.repair_dependency_pr, resolve)
         elif args.dependency_pr_body:
             print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
         elif args.merge_sections:

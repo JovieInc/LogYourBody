@@ -104,13 +104,12 @@ duplicate or conflicting machine and waiver metadata is refused before output.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
 
-When release notes contain multiline or nested HTML code that cannot be safely
-converted, `python3 scripts/resolve-repository-docs.py --dependency-machine-body body.md`
-prints the unchanged body with the required machine line. It refuses conflicting
-metadata and does not edit or publish the PR; the mention guard still applies.
-Use `--repair-dependency-pr body.md` to validate that body, verify the staged
-lockfile, refresh the staged projection and print the proposed body in one step.
-Verification failures print no proposed body and retain the repair safeguards.
+For release notes with multiline or nested HTML, use
+`python3 scripts/resolve-repository-docs.py --repair-dependency-pr body.md` to
+validate the body, verify the staged lockfile, refresh the staged projection and
+print the unchanged body with the required machine line. It refuses conflicting
+metadata and verification failures print no body. It does not edit or publish the
+PR; the mention guard still applies.
 
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.

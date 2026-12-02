@@ -22,7 +22,9 @@ test('dependency machine metadata preserves multiline release-note HTML and reje
   const input = join(directory, 'body.md');
   const machine = 'Machine: built scripts/resolve-repository-docs.py';
   const original = '<pre><code>const ws = new WebSocket(\n  <code>ws://localhost:${port}</code>\n);\n</code></pre>\n';
-  const run = () => spawnSync('python3', [resolver, '--dependency-machine-body', input], { env, encoding: 'utf8' });
+  const run = () => spawnSync('python3', ['-c',
+    'import sys; sys.path.insert(0, sys.argv[1]); from dependency_pr_body import dependency_machine_body; print(dependency_machine_body(open(sys.argv[2]).read()), end="")',
+    dirname(resolver), input], { env, encoding: 'utf8' });
   writeFileSync(input, original);
   const result = run();
   assert.equal(result.status, 0, result.stderr);
@@ -38,7 +40,6 @@ test('dependency machine metadata preserves multiline release-note HTML and reje
     assert.equal(readFileSync(input, 'utf8'), body);
   }
 });
-
 test('dependency PR body repair preserves prose, code meaning and existing Markdown without writing', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'lyb-dependency-body-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -74,7 +75,6 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
     assert.equal(readFileSync(input, 'utf8'), bad);
   }
 });
-
 export function fixture(t, input, state) {
   const root = mkdtempSync(join(tmpdir(), 'lyb-dependency-inputs-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
