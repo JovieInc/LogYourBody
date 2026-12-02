@@ -43,6 +43,7 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   for (const bad of ['<code>@source\n@scope</code>', '<code>` @scope</code>',
     '<code>&#96; @scope</code>', '<code>&#10;@scope</code>', '<code><em>@scope</em></code>', '<code>@scope',
     `${machine}\n${machine}`, 'Machine: built other.py', 'Machine-gap: LYB-1', 'Machine-gap waiver: incident',
+    `  ${machine}`, `> ${machine}`, `- ${machine}`,
     `\`\`\`\n${machine}\n\`\`\``]) {
     writeFileSync(input, bad);
     const refused = run();

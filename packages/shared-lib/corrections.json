@@ -1,5 +1,23 @@
 [
   {
+    "fingerprint": "dependency-repair-prefixed-machine-metadata",
+    "source": "https://github.com/JovieInc/LogYourBody/pull/1866",
+    "correction": "PR #1866, fix-red-1423773703 occurrence 13: stale dependency source projection failed Detect Changes and parity, cascading to CI Summary. Merge main and retain the tooltip bump.",
+    "mechanization": "Extend the existing dependency PR-body proposal generator to refuse indented, quoted and list-prefixed machine metadata rather than append a second declaration. The existing required pre-commit regression rejects these forms and fails before the extension. Run the generator on the PR body and use frozen offline lockfile verification to refresh the source projection. The harness owns PR updates and must add exactly one line: Machine: built scripts/resolve-repository-docs.py.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "The existing dependency repair generator can identify ambiguous metadata before emitting a proposed body, preserving a single reviewable machine receipt."
+      }
+    },
+    "guard": {
+      "path": "scripts/dependency_pr_body.py",
+      "anchor": "metadata = [line for line in body.splitlines()"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
+  },
+  {
     "fingerprint": "dependency-overrides-cannot-mask-direct-bumps",
     "source": "https://github.com/JovieInc/LogYourBody/pull/1728",
     "correction": "PR #1728, fix-red-1423773703 occurrence 48: merge origin/main without rebasing and repair the PostCSS 8.5.32 dependency update. Detect Changes and parity reject the stale source projection, causing CI Summary to fail. A broad workspace override also masks the direct web bump and leaves PostCSS 8.5.30 resolved.",
