@@ -103,6 +103,10 @@ The proposal includes exactly one `Machine:` line naming this repair command;
 duplicate or conflicting machine and waiver metadata is refused before output.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
+Combine `--dependency-pr-body body.md` with `--verify-lockfile` or
+`--refresh-lockfile` to verify and repair first and print the proposed body only
+on success. Progress goes to stderr, so stdout can be saved for review; the PR
+and input body remain untouched.
 
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.

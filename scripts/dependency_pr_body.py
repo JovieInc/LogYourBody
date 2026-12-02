@@ -1,6 +1,16 @@
 """Prepare dependency release notes for review without changing a remote PR."""
 import html
 import re
+import sys
+from contextlib import redirect_stdout
+
+
+def prepare_dependency_pr_body(path, repair=None):
+    body = dependency_pr_body(path.read_text())
+    if repair is not None:
+        with redirect_stdout(sys.stderr):
+            repair(sys.stderr)
+    return body
 
 
 def dependency_pr_body(text):
@@ -14,8 +24,8 @@ def dependency_pr_body(text):
             content = " " + content + " "
         return "`" + content + "`"
 
-    # Preserve existing Markdown code exactly, matching the pinned mention guard.
-    parts = re.split(r"(```[\s\S]*?```|`[^`\n]*`)", text)
+    # Preserve Markdown code and complete HTML pre blocks exactly.
+    parts = re.split(r"(```[\s\S]*?```|`[^`\n]*`|<pre\b[^>]*>[\s\S]*?</pre\s*>)", text, flags=re.I)
     for index in range(0, len(parts), 2):
         parts[index] = re.sub(r"<code>(.*?)</code>", code_span, parts[index], flags=re.S | re.I)
         if re.search(r"</?code\b", parts[index], re.I):

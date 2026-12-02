@@ -22,6 +22,7 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   const input = join(directory, 'body.md');
   const machine = 'Machine: built scripts/resolve-repository-docs.py';
   const original = 'Keep @unapproved and `@already`.\n```html\n<code>@example</code>\n```\n' +
+    '<pre lang="js"><code>line one\nline two</code></pre>\n' +
     '<code>@source</code> <code>@scope</code> <code>@utility</code> <code>@property</code>\n' +
     '<code>a &lt; b &amp;&amp; c &gt; d</code>\n<code>  @scope  </code>\n';
   const expected = original.replace(/<code>(@(?:source|scope|utility|property))<\/code>/g, '`$1`')
@@ -38,8 +39,8 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   assert.equal(execFileSync('git', ['ls-files', '--stage'], { encoding: 'utf8' }), index);
   writeFileSync(input, expected);
   assert.equal(run().stdout, expected, 'repair is idempotent');
-  assert.notEqual(run('--verify-lockfile').status, 0, 'metadata repair cannot mutate dependencies');
   assert.notEqual(run('--reviewed-project-sha256', 'a'.repeat(64)).status, 0);
+  assert.notEqual(run('--staged').status, 0);
   for (const bad of ['<code>@source\n@scope</code>', '<code>` @scope</code>',
     '<code>&#96; @scope</code>', '<code>&#10;@scope</code>', '<code><em>@scope</em></code>', '<code>@scope',
     `${machine}\n${machine}`, 'Machine: built other.py', 'Machine-gap: LYB-1', 'Machine-gap waiver: incident',
@@ -80,6 +81,33 @@ export function fixture(t, input, state) {
     env: { ...env, PATH: `${join(root, 'bin')}:${env.PATH}` }, encoding: 'utf8',
   });
   return { root, git, path, resolve };
+}
+
+for (const mode of ['--verify-lockfile', '--refresh-lockfile']) {
+  test(`${mode} produces a PR body only after dependency repair succeeds`, (t) => {
+    const f = fixture(t, '.npmrc', 'staged');
+    const body = join(f.root, 'body.md');
+    const run = () => spawnSync('python3', [resolver, '--root', f.root, mode, '--dependency-pr-body', body], {
+      env: { ...env, PATH: `${join(f.root, 'bin')}:${env.PATH}` }, encoding: 'utf8',
+    });
+    writeFileSync(body, 'Machine-gap: LYB-1\n');
+    const before = f.git('ls-files', '--stage');
+    assert.notEqual(run().status, 0, 'invalid metadata refuses before dependency repair');
+    assert.equal(f.git('ls-files', '--stage'), before);
+    assert.equal(existsSync(join(f.root, 'pnpm-calls')), false);
+    writeFileSync(body, 'Bumps example.\n');
+    writeFileSync(join(f.root, 'bin/corepack'), '#!/bin/sh\nexit 23\n', { mode: 0o755 });
+    const failed = run();
+    assert.notEqual(failed.status, 0);
+    assert.equal(failed.stdout, '', 'failed verification must not produce a proposed body');
+    assert.equal(f.git('ls-files', '--stage'), before);
+    writeFileSync(join(f.root, 'bin/corepack'), '#!/bin/sh\necho pnpm-progress\n', { mode: 0o755 });
+    const repaired = run();
+    assert.equal(repaired.status, 0, repaired.stderr);
+    assert.equal(repaired.stdout, 'Bumps example.\n\nMachine: built scripts/resolve-repository-docs.py\n');
+    assert.match(repaired.stderr, /pnpm-progress/);
+    assert.equal(readFileSync(body, 'utf8'), 'Bumps example.\n');
+  });
 }
 
 function conflictedProjection(t, sourceConflict = false) {
