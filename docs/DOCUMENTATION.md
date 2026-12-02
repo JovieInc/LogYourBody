@@ -101,6 +101,8 @@ to print a proposed Markdown body. This preserves prose mentions and existing
 Markdown code, refuses ambiguous HTML code, and never edits or publishes the PR.
 The proposal includes exactly one `Machine:` line naming this repair command;
 duplicate or conflicting machine and waiver metadata is refused before output.
+Indented, quoted, or list-prefixed metadata is also refused rather than silently
+adding a second machine declaration.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
 

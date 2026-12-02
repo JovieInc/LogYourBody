@@ -22,7 +22,7 @@ def dependency_pr_body(text):
             raise ValueError("dependency PR body contains an unsupported HTML code span")
     body = "".join(parts)
     machine = "Machine: built scripts/resolve-repository-docs.py"
-    metadata = [line for line in body.splitlines() if re.match(r"^(?:Machine|Machine-gap)(?: waiver)?:", line)]
+    metadata = [line for line in body.splitlines() if re.match(r"^(?:[ \t]*>[ \t]*|[ \t]*[-*+][ \t]+|[ \t]+)?(?:Machine|Machine-gap)(?: waiver)?:", line)]
     if metadata:
         if metadata != [machine] or not any(machine in part.splitlines() for part in parts[::2]):
             raise ValueError("dependency PR body requires one matching Machine line")
