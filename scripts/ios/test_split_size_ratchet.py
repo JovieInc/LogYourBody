@@ -278,6 +278,27 @@ class SplitSizeRatchetTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     extract_declarations(NAMESAKE, names, owner, internalize)
 
+    def test_extract_python_function_preserves_behavior_and_refuses_unsafe_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, sibling = Path(tmp) / "original.py", Path(tmp) / "extracted.py"
+            original = "import math\n\ndef square(value):\n    return math.floor(value * value)\n\ndef run():\n    return square(2.9)\n"
+            source.write_text(original)
+            command = [sys.executable, str(ROOT / "scripts/ios/split_size_ratchet.py"), str(source),
+                       "--extract-python", "square", "--sibling", str(sibling),
+                       "--python-import", "import math"]
+            for extra in (["--limit", "1"], ["--python-import", "print('unsafe')"]):
+                result = subprocess.run(command + extra, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(source.read_text(), original)
+                self.assertFalse(sibling.exists())
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(subprocess.check_output([sys.executable, "-c", "import original; print(original.run())"],
+                                                     cwd=tmp, text=True).strip(), "8")
+            self.assertNotIn("def square", source.read_text())
+            self.assertIn("def square", sibling.read_text())
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
     def test_extract_cli_refuses_collision_and_oversize_before_writing(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, sibling = Path(tmp) / "Home.swift", Path(tmp) / "Photo.swift"
