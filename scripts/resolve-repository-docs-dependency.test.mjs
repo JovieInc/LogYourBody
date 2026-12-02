@@ -23,8 +23,13 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   const machine = 'Machine: built scripts/resolve-repository-docs.py';
   const original = 'Keep @unapproved and `@already`.\n```html\n<code>@example</code>\n```\n' +
     '<code>@source</code> <code>@scope</code> <code>@utility</code> <code>@property</code>\n' +
+    '<pre lang="tsx"><code>&lt;Example&gt;\n  value\n&lt;/Example&gt;\n</code></pre>\n' +
+    '<pre><code>&#96;&#96;&#96;\n\n</code></pre>\n' +
     '<code>a &lt; b &amp;&amp; c &gt; d</code>\n<code>  @scope  </code>\n';
   const expected = original.replace(/<code>(@(?:source|scope|utility|property))<\/code>/g, '`$1`')
+    .replace('<pre lang="tsx"><code>&lt;Example&gt;\n  value\n&lt;/Example&gt;\n</code></pre>',
+      '```tsx\n<Example>\n  value\n</Example>\n```')
+    .replace('<pre><code>&#96;&#96;&#96;\n\n</code></pre>', '````\n```\n\n````')
     .replace('<code>a &lt; b &amp;&amp; c &gt; d</code>', '`a < b && c > d`')
     .replace('<code>  @scope  </code>', '`   @scope   `') + `\n${machine}\n`;
   writeFileSync(input, original);
@@ -42,6 +47,9 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   assert.notEqual(run('--reviewed-project-sha256', 'a'.repeat(64)).status, 0);
   for (const bad of ['<code>@source\n@scope</code>', '<code>` @scope</code>',
     '<code>&#96; @scope</code>', '<code>&#10;@scope</code>', '<code><em>@scope</em></code>', '<code>@scope',
+    '<pre lang="tsx"><code><em>unsafe</em></code></pre>', '<pre><code>unclosed</code>',
+    '<pre><code>&#13;</code></pre>', 'prefix <pre><code>example</code></pre>',
+    '<pre><code>example</code></pre> suffix',
     `${machine}\n${machine}`, 'Machine: built other.py', 'Machine-gap: LYB-1', 'Machine-gap waiver: incident',
     `\`\`\`\n${machine}\n\`\`\``]) {
     writeFileSync(input, bad);
