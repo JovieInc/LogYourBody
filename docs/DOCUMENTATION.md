@@ -104,6 +104,12 @@ duplicate or conflicting machine and waiver metadata is refused before output.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
 
+For an already updated lockfile, `python3 scripts/resolve-repository-docs.py
+--dependency-repair-body body.md` combines that proposal with frozen lockfile
+verification and staged source-map repair. It validates the body before any
+repair, prints the proposed body only after successful verification, and sends
+repair diagnostics to stderr. It never edits the body or the remote PR.
+
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.
 Both modes rebuild a conflicted source map from staged sources after frozen

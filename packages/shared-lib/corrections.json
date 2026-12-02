@@ -9139,5 +9139,23 @@
     },
     "level": "codebase",
     "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "dependency-repair-body-after-verification",
+    "source": "https://github.com/JovieInc/LogYourBody/pull/1865",
+    "correction": "PR #1865, fix-red-1423773703 occurrence 11: Detect Changes and parity reject the stale source projection for the Recharts 3.11.1 update, causing CI Summary to fail. Merge origin/main and extend the recurring dependency repair.",
+    "mechanization": "Extend the existing resolver with --dependency-repair-body to validate the proposed PR body, verify the existing lockfile offline and stage the source map, then emit the proposal with one machine line only on success. The existing required pre-commit test suite exercises invalid body and failed verification preservation as well as a successful repair. The regression fails against the previous resolver. Use this mode for the merged Recharts update; the harness owns the PR body and push.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "The existing dependency resolver can combine validated body preparation with frozen verification and staged projection repair, preventing a success proposal from being emitted when verification fails."
+      }
+    },
+    "guard": {
+      "path": "scripts/resolve-repository-docs.py",
+      "anchor": "dependency_repair_body(args.dependency_repair_body"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
   }
 ]
