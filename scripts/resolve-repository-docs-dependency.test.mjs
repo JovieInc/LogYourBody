@@ -16,6 +16,29 @@ const env = {
   GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
 };
 
+test('dependency machine metadata preserves multiline release-note HTML and rejects conflicting metadata', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'lyb-dependency-machine-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const input = join(directory, 'body.md');
+  const machine = 'Machine: built scripts/resolve-repository-docs.py';
+  const original = '<pre><code>const ws = new WebSocket(\n  <code>ws://localhost:${port}</code>\n);\n</code></pre>\n';
+  const run = () => spawnSync('python3', [resolver, '--dependency-machine-body', input], { env, encoding: 'utf8' });
+  writeFileSync(input, original);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${original}\n${machine}\n`);
+  assert.equal(readFileSync(input, 'utf8'), original);
+  writeFileSync(input, result.stdout);
+  assert.equal(run().stdout, result.stdout);
+  for (const body of [`${machine}\n${machine}`, 'Machine-gap: LYB-1', `\`\`\`\n${machine}\n\`\`\``]) {
+    writeFileSync(input, body);
+    const refused = run();
+    assert.notEqual(refused.status, 0);
+    assert.equal(refused.stdout, '');
+    assert.equal(readFileSync(input, 'utf8'), body);
+  }
+});
+
 test('dependency PR body repair preserves prose, code meaning and existing Markdown without writing', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'lyb-dependency-body-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -81,6 +104,29 @@ export function fixture(t, input, state) {
   });
   return { root, git, path, resolve };
 }
+
+test('dependency PR repair verifies the lockfile and refreshes parity before proposing metadata', (t) => {
+  const f = fixture(t, '.npmrc', 'staged');
+  const bodyPath = join(f.root, 'body.md');
+  const body = '<pre><code>multiline\nrelease notes</code></pre>\n';
+  writeFileSync(bodyPath, body);
+  writeFileSync(join(f.root, 'package.json'), '{"dependencies":{"example":"2.0.0"}}\n');
+  f.git('add', 'package.json');
+  const run = () => spawnSync('python3', [resolver, '--root', f.root, '--repair-dependency-pr', bodyPath], {
+    env: { ...env, PATH: `${join(f.root, 'bin')}:${env.PATH}` }, encoding: 'utf8',
+  });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${body}\nMachine: built scripts/resolve-repository-docs.py\n`);
+  assert.match(f.git('show', ':SOURCES.md'), /"example": "2\.0\.0"/);
+  assert.match(readFileSync(join(f.root, 'pnpm-calls'), 'utf8'), /--frozen-lockfile --offline/);
+  assert.equal(readFileSync(bodyPath, 'utf8'), body);
+  assert.equal(run().stdout, result.stdout);
+  writeFileSync(join(f.root, 'bin/corepack'), '#!/bin/sh\nexit 17\n', { mode: 0o755 });
+  const failed = run();
+  assert.notEqual(failed.status, 0);
+  assert.equal(failed.stdout, '');
+});
 
 function conflictedProjection(t, sourceConflict = false) {
   const f = fixture(t, '.npmrc', 'staged');
