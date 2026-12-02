@@ -11,7 +11,7 @@ from pathlib import Path
 
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
-from dependency_pr_body import dependency_pr_body
+from dependency_pr_body import prepare_dependency_pr_body
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
@@ -38,14 +38,12 @@ def staged_bytes(root, name):
         raise ValueError("resolve staged conflict markers first: " + name)
     return source
 
-
 def merge_sections(root, name):
     """Propose an additive documentation merge from immutable index stages; never write."""
     root = Path(root).resolve()
     repository_docs.local(root, name)
     if not name.startswith("docs/") or not name.endswith(".md"):
         raise ValueError("section merging requires a docs/*.md path")
-
     base, ours, theirs = _unmerged_texts(root, name, "section merging")
     # Independent paragraph insertions retain their common-base positions.
     original = base.splitlines(keepends=True)
@@ -109,12 +107,10 @@ def merge_sections(root, name):
         raise ValueError("no incoming sections to merge")
     return ours.rstrip("\n") + "\n\n" + "\n\n".join(additions) + "\n"
 
-
 def union_project(root):
     """Stage insertion-only Xcode membership. Never derive the diagnostic digest."""
     from pbx_union import apply_project_union
     apply_project_union(root)
-
 
 def assert_no_local_dependency_inputs(root, inputs):
     # Ignored hooks, npmrc files and patches are still local-only resolver inputs.
@@ -328,7 +324,7 @@ def apply_reviewed_audit_pins(root, expected):
 
 
 def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_project_sha256=None,
-            reviewed_audit_sha256=None):
+            reviewed_audit_sha256=None, progress_stream=None):
     root = Path(root).resolve()
     config = json.loads(repository_docs.local(root, "repository-docs.json").read_text())
     output = repository_docs.local(root, config["output"]).relative_to(root).as_posix()
@@ -417,7 +413,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
                 else:
                     modes = []
             for mode in modes:
-                run_dependency_lockfile_install(root, mode).check_returncode()
+                run_dependency_lockfile_install(root, mode, stdout=progress_stream).check_returncode()
             # Refuse inputs changed during verification before staging dependency artifacts.
             if dependency_verification_drift(
                     root, inputs, verified_index, refresh_lockfile is False or verify_lockfile or not modes):
@@ -445,7 +441,7 @@ def main():
     mode.add_argument("--staged", action="store_true", help="refresh from the Git index before commit")
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
-    mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
+    parser.add_argument("--dependency-pr-body", metavar="PATH", help="print a proposed dependency PR body; optionally combine with lockfile repair")
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
     mode.add_argument("--union-python", metavar="PATH", help="print an independent Python function union; review and stage explicitly")
@@ -461,9 +457,14 @@ def main():
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
         parser.error("reviewed digests cannot be combined with another repair mode")
+    if args.dependency_pr_body and any((args.staged, args.merge_sections, args.union_json, args.union_python,
+                                        args.union_manifests, args.union_project, args.merge_ledger)):
+        parser.error("dependency PR body can only be combined with lockfile repair")
     try:
         if args.dependency_pr_body:
-            print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
+            repair = (lambda stream: resolve(args.root, args.refresh_lockfile, args.verify_lockfile,
+                                             progress_stream=stream)) if args.refresh_lockfile or args.verify_lockfile else None
+            print(prepare_dependency_pr_body(Path(args.dependency_pr_body), repair), end="")
         elif args.merge_sections:
             print(merge_sections(args.root, args.merge_sections), end="")
         elif args.union_json:

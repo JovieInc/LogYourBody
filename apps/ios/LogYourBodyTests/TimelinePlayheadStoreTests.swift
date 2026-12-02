@@ -174,14 +174,93 @@ final class TimelinePlayheadStoreTests: XCTestCase {
     }
 
     func testMetricAxisGateDefaultsOffWhenInjected() {
-        XCTAssertFalse(UnifiedTimelinePolicy.isMetricAxisEnabled(isGateEnabled: { _ in false }))
-        XCTAssertTrue(UnifiedTimelinePolicy.isMetricAxisEnabled(isGateEnabled: { $0 == UnifiedTimelinePolicy.metricAxisGateKey }))
+        XCTAssertFalse(UnifiedTimelinePolicy.isMetricAxisEnabled(
+            arguments: [],
+            isGateEnabled: { _ in false }
+        ))
+        XCTAssertTrue(UnifiedTimelinePolicy.isMetricAxisEnabled(
+            arguments: [],
+            isGateEnabled: { $0 == UnifiedTimelinePolicy.metricAxisGateKey }
+        ))
+    }
+
+    func testMetricAxisFixtureEnablesGateInDebug() {
+        #if DEBUG
+        XCTAssertTrue(UnifiedTimelinePolicy.isMetricAxisEnabled(
+            arguments: [UnifiedTimelinePolicy.metricAxisFixtureArgument],
+            isGateEnabled: { _ in false }
+        ))
+        #endif
+    }
+
+    func testToggleMetricAxisReturnsToTimeOnSecondTap() {
+        XCTAssertEqual(
+            UnifiedTimelinePolicy.toggledAxis(current: .time, tapping: .weight),
+            .metric(.weight)
+        )
+        XCTAssertEqual(
+            UnifiedTimelinePolicy.toggledAxis(current: .metric(.weight), tapping: .weight),
+            .time
+        )
+        XCTAssertEqual(
+            UnifiedTimelinePolicy.toggledAxis(current: .metric(.weight), tapping: .bodyFat),
+            .metric(.bodyFat)
+        )
+    }
+
+    func testAxisStatusCopyForEmptyAndSparseMembership() {
+        XCTAssertEqual(
+            UnifiedTimelinePolicy.axisStatusCopy(memberCount: 0),
+            UnifiedTimelinePolicy.emptyAxisCopy
+        )
+        XCTAssertEqual(
+            UnifiedTimelinePolicy.axisStatusCopy(memberCount: 2),
+            UnifiedTimelinePolicy.sparseAxisCopy
+        )
+        XCTAssertNil(UnifiedTimelinePolicy.axisStatusCopy(memberCount: 3))
+    }
+
+    func testCompanionEstimatedWhenRecordedValueMissing() {
+        let weightOnly = entry("weight-only", day: 0, weight: 80, bodyFat: nil)
+        XCTAssertTrue(UnifiedTimelinePolicy.isCompanionEstimated(
+            kind: .bodyFat,
+            metric: weightOnly,
+            owner: owner,
+            heightCm: heightCm,
+            activeAxis: .metric(.weight)
+        ))
+        XCTAssertFalse(UnifiedTimelinePolicy.isCompanionEstimated(
+            kind: .weight,
+            metric: weightOnly,
+            owner: owner,
+            heightCm: heightCm,
+            activeAxis: .metric(.weight)
+        ))
+    }
+
+    func testStoreToggleMetricAxisRebuildsOrderAndStatusCopy() {
+        let low = entry("low", day: 0, weight: 70)
+        let high = entry("high", day: 2, weight: 90)
+        let store = TimelinePlayheadStore()
+        store.updateContent(metrics: [high, low], owner: owner, heightCm: heightCm)
+        store.toggleMetricAxis(.weight)
+        XCTAssertEqual(store.axis, .metric(.weight))
+        XCTAssertEqual(store.orderedEntryIDs.map(\.record), ["low", "high"])
+        XCTAssertEqual(store.axisStatusCopy, UnifiedTimelinePolicy.sparseAxisCopy)
+        XCTAssertEqual(store.orderedMetrics().map(\.id), ["low", "high"])
+        store.toggleMetricAxis(.weight)
+        XCTAssertEqual(store.axis, .time)
+        XCTAssertNil(store.axisStatusCopy)
     }
 
     func testHUDMetricKindsMatchScrubLock() {
         XCTAssertEqual(
             TimelineMetricKind.allCases.map(\.rawValue),
             ["ffmi", "weight", "bodyFat"]
+        )
+        XCTAssertEqual(
+            TimelineMetricKind.allCases.map(\.title),
+            TimelinePhotoScrubLock.visibleMetricTitles
         )
         XCTAssertEqual(TimelinePhotoScrubLock.visibleMetricTitles, ["FFMI", "Weight", "Body Fat"])
     }
