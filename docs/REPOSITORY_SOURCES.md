@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `fd0362b4ab79293eab66642df785930d85b6ce1e580277917de9a06834920d67`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a6f8bed4e8b3b6a971a71f0bb0c049b855cad2c9baaed635fcc12159d71cb739`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a416e61d9ae8be3cb1cf1b880c2a93760dae6391becf5a87ab190d2a6bf1fdf0`)
 
 ### `apps/web/package.json`: engines
 
@@ -151,7 +151,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "tailwind-merge": "^3.7.0",
   "tailwindcss-animate": "^1.0.7",
   "vaul": "^1.1.2",
-  "ws": "8.22.1",
+  "ws": "8.23.0",
   "zod": "^4.6.7"
 }
 ```
@@ -387,7 +387,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `31aeed53fc4c3687b29b896dec2105ab1ec24869611f9d17e179dfd437321fe2`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `5f63214b979a2f8dcd877e931ee6782ded70120921a717ff2920883f4d544956`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `0680e4dee6bed2a01346101d381c5aed452690cc0cafa48e485faa0da2831680`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)

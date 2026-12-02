@@ -120,6 +120,11 @@ A confirmed manifest mismatch or pnpm's configuration mismatch naming
 `overrides` permits regeneration without lifecycle scripts. Either path requires
 a second frozen offline check. Valid lockfiles keep their resolutions. Other
 configuration or installation failures stop repair.
+For a conflicted lockfile, use `--refresh-lockfile --seed-incoming-lockfile`
+to explicitly seed from the incoming merge parent and verify the resulting
+resolution. Review the final lockfile diff against both parents: resolutions
+unique to the current branch may be replaced. Edited conflict markers and
+unrelated conflicts are refused; failed repair restores the conflict.
 During an active Git merge, refresh mode can reconcile conflicts confined to
 `package.json` sources using their three index stages, with the generated map and
 correction ledger following their existing repair rules. It keeps independent
