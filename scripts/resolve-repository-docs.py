@@ -183,7 +183,8 @@ def resolve_staged(root, extra_outputs=(), expected_index=None, expected_lockfil
         raise ValueError("source index changed during projection generation; review staged inputs and retry")
     if expected_lockfile is not None and (root / "pnpm-lock.yaml").read_bytes() != expected_lockfile:
         raise ValueError("lockfile changed during projection generation; review dependency inputs and retry")
-    if dependency_inputs and git_bytes(root, "diff", "--name-only", "--", *[name for name in dependency_inputs if name != "pnpm-lock.yaml"]):
+    if dependency_inputs and dependency_verification_drift(
+            root, [name for name in dependency_inputs if name != config["output"]], source_index, False):
         raise ValueError("dependency inputs changed during projection generation; stage reviewed inputs and retry")
     if dependency_inputs:
         assert_no_local_dependency_inputs(root, dependency_inputs)
