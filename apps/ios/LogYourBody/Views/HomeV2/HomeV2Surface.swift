@@ -17,6 +17,7 @@ struct HomeV2Surface: View {
     let weightValue: String
     let weightUnit: String
     let ffmiValue: String?
+    var bodyFatValue: String = "—"
     let stepsValue: String
     let stepsDetail: String
     let changeSentence: String
@@ -40,6 +41,15 @@ struct HomeV2Surface: View {
     var weeklyPhotoPrompt: WeeklyPhotoCheckInPolicy.Prompt?
     var onAddWeeklyPhoto: () -> Void = {}
     var isPhotoScrubNavigating = false
+    /// Slice 1 metric-axis scrub. Default off preserves today’s Home V2 behavior.
+    var metricAxisEnabled = false
+    var activeTimelineAxis: TimelineAxis = .time
+    var metricAxisScrubOrder: [HomeV2TimelinePolicy.EntryID]?
+    var metricAxisStatusCopy: String?
+    var ffmiEstimated = false
+    var weightEstimated = false
+    var bodyFatEstimated = false
+    var onSelectMetricAxis: (TimelineMetricKind) -> Void = { _ in }
 
     @AppStorage(HomeV2Copy.coachDismissedDefaultsKey) private var coachDismissed = false
     @State private var showsProvenance = false
@@ -47,7 +57,7 @@ struct HomeV2Surface: View {
     @State private var personalBodyEnabled = false
     @State private var appearanceDisplays: [String: PhotographicAppearanceDisplay] = [:]
     @State private var appearanceEnabled = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     private var isLogged: Bool { loggedSentence != nil }
     private var isHealthOff: Bool { systemState == .healthOff }
@@ -68,6 +78,7 @@ struct HomeV2Surface: View {
                         unit: weightUnit, dateText: dateText, onOpenPhoto: onOpenPhoto,
                         onAddPhoto: onAddPhoto,
                         isNavigating: isPhotoScrubNavigating || showsProvenance,
+                        scrubOrder: metricAxisScrubOrder,
                         bodyDisplays: personalBodyDisplays,
                         bodyEstimateEnabled: personalBodyEnabled,
                         appearanceDisplays: appearanceDisplays,
@@ -180,27 +191,12 @@ struct HomeV2Surface: View {
         return hasPhoto ? .photo : .noPhoto
     }
 
-    private var userSelection: Binding<HomeV2TimelinePolicy.EntryID> {
+    var userSelection: Binding<HomeV2TimelinePolicy.EntryID> {
         Binding(get: { selectedID }, set: { next in
             guard next != selectedID else { return }
             selectedID = next
             coachDismissed = true
         })
-    }
-
-    private var timelineScrubber: some View {
-        HomeV2PhotoTimelineRuler(
-            dates: timeline.chronologicalDates,
-            selected: timeline.chronologicalPosition(for: selectedID),
-            onSelect: { position in
-                if let next = timeline.id(atChronologicalPosition: position) { userSelection.wrappedValue = next }
-            },
-            photoURLs: timeline.metrics.reversed().map(\.photoUrl),
-            allowsVerticalScrolling: true,
-            accessibilityId: "home_v2_timeline_scrubber",
-            accessibilityName: "Body timeline"
-        )
-        .padding(.top, HomeV2Tokens.Space.tight)
     }
 
     private var photoNumberBlock: some View {
@@ -221,20 +217,8 @@ struct HomeV2Surface: View {
                 compositionLine
             }
 
-            Group {
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
-                        ffmiSummary
-                        weightSummary
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: HomeV2Tokens.Space.margin) {
-                        ffmiSummary
-                        weightSummary
-                    }
-                }
-            }
-            .padding(.vertical, HomeV2Tokens.Space.tight)
+            metricSummaryStrip
+                .padding(.vertical, HomeV2Tokens.Space.tight)
 
             if let healthSyncStatus {
                 HealthSyncStatusView(
@@ -265,12 +249,12 @@ struct HomeV2Surface: View {
         .padding(.top, HomeV2Tokens.Space.compact)
     }
 
-    private var ffmiSummary: some View {
+    var ffmiSummary: some View {
         metricSummary(.ffmi, value: ffmiValue ?? "—",
                       detail: ffmiValue == nil ? "Needs weight, body fat and height" : "Derived from weight, body fat and height")
     }
 
-    private var weightSummary: some View {
+    var weightSummary: some View {
         metricSummary(.weight, value: weightValue, detail: weightValue == "—" ? "Not logged" : weightUnit)
     }
 

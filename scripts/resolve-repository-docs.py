@@ -5,6 +5,7 @@ import difflib
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -18,7 +19,6 @@ from python_union import union_python
 # Additive manifest union keeps every parent test input; retain the shared implementation.
 from manifest_union import apply_manifest_union as union_manifests, dependency_verification_drift, projection_is_unmerged, restore_dependency_artifacts_on_failure
 from manifest_union import read_verified_react_lockfile, run_dependency_lockfile_install
-
 
 def staged_bytes(root, name):
     # Source-map snapshots must retain regular stage-zero inputs, never symlink blobs.
@@ -445,7 +445,7 @@ def main():
     mode.add_argument("--staged", action="store_true", help="refresh from the Git index before commit")
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
-    mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
+    mode.add_argument("--dependency-pr-body", metavar="PATH", help="print repaired dependency PR body from PATH or - for stdin; never edit the PR")
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
     mode.add_argument("--union-python", metavar="PATH", help="print an independent Python function union; review and stage explicitly")
@@ -463,7 +463,8 @@ def main():
         parser.error("reviewed digests cannot be combined with another repair mode")
     try:
         if args.dependency_pr_body:
-            print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
+            body = sys.stdin.read() if args.dependency_pr_body == "-" else Path(args.dependency_pr_body).read_text()
+            print(dependency_pr_body(body), end="")
         elif args.merge_sections:
             print(merge_sections(args.root, args.merge_sections), end="")
         elif args.union_json:

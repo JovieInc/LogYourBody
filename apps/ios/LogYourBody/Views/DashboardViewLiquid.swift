@@ -25,17 +25,13 @@ struct DashboardViewLiquid: View {
     @State var healthSyncPresentation = HealthSyncPresentationStore()
     @State var showsRecentHealthReadings = false
 
-    // Core data / selection
     @State var selectedIndex: Int = 0
     @State var homeV2Timeline = HomeV2TimelinePolicy.Snapshot()
     @State var homeV2TimelineSelection: HomeV2TimelinePolicy.Selection?
-
-    // Metrics reordering state
+    @State var timelinePlayhead = TimelinePlayheadStore()
     @AppStorage("metricsOrder") private var metricsOrderData = Data()
     @State var metricsOrder: [MetricIdentifier] = [.steps, .weight, .bodyFat, .ffmi]
     @State var draggedMetric: MetricIdentifier?
-
-    // UI state
     @State private var animatingPlaceholder = false
     @State var showAddEntrySheet = false
     @AppStorage("dashboard_selected_time_range")
@@ -314,6 +310,7 @@ struct DashboardViewLiquid: View {
                 healthSyncPresentation.reset()
                 showsRecentHealthReadings = false
                 homeV2TimelineSelection = nil
+                timelinePlayhead.reset()
                 isMetricDetailActive = false
                 isStatsDestinationActive = false
                 selectedPhotoTimelineRootPage = Self.pageAfterAccountChange()

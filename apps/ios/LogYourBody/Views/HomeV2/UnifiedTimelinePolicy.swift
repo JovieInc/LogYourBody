@@ -3,8 +3,9 @@
 // LogYourBody
 //
 // Slice 0: axis membership, reorder, and clamp for EntryID selection.
-// Metric-axis membership is recorded-only (no interpolated companions).
-// User-visible metric-axis scrub remains gated for Slice 1.
+// Slice 1: gated metric-axis scrub UI helpers (empty/sparse copy, companions).
+// Metric-axis membership is recorded-only. Interpolated companions may display
+// with a small estimated icon note.
 //
 
 import Foundation
@@ -15,14 +16,60 @@ enum UnifiedTimelinePolicy {
     static let morphShareGateKey = "unified_timeline_morph_share_v1"
     static let photoCurationGateKey = "unified_timeline_photo_curation_v1"
     static let hudMetricsV2GateKey = "unified_timeline_hud_metrics_v2"
+    static let metricAxisFixtureArgument = "-lybUITestMetricAxis"
 
-    /// Slice 0 ships foundations ungated. Slice 1 consults this gate before UI.
+    /// Empty / sparse copy for the active metric axis (recorded members only).
+    static let emptyAxisCopy = "No recorded values yet for this metric."
+    static let sparseAxisCopy = "Only a few recorded values — scrub stays on what’s logged."
+    static let estimatedIconName = "circle.dashed"
+    static let estimatedAccessibilityNote = "Estimated"
+
+    /// Sparse when the axis has recorded members but fewer than this count.
+    static let sparseMemberThreshold = 3
+
+    /// Slice 1 consults this gate before user-visible metric-axis scrub UI.
     @MainActor
     static func isMetricAxisEnabled(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
         isGateEnabled: ((String) -> Bool)? = nil
     ) -> Bool {
+        #if DEBUG
+        if arguments.contains(metricAxisFixtureArgument) { return true }
+        #endif
         let check = isGateEnabled ?? { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
         return check(metricAxisGateKey)
+    }
+
+    /// Tap the active metric again to return to time; otherwise switch axes.
+    static func toggledAxis(current: TimelineAxis, tapping kind: TimelineMetricKind) -> TimelineAxis {
+        if case .metric(let active) = current, active == kind {
+            return .time
+        }
+        return .metric(kind)
+    }
+
+    /// Status copy while scrubbing a metric axis. Nil when the axis feels full enough.
+    static func axisStatusCopy(memberCount: Int) -> String? {
+        if memberCount <= 0 { return emptyAxisCopy }
+        if memberCount < sparseMemberThreshold { return sparseAxisCopy }
+        return nil
+    }
+
+    /// Companion HUD metrics without a recorded value may show interpolated
+    /// numbers with the estimated icon. The active axis metric is always recorded
+    /// for membership members.
+    static func isCompanionEstimated(
+        kind: TimelineMetricKind,
+        metric: BodyMetrics?,
+        owner: String?,
+        heightCm: Double?,
+        activeAxis: TimelineAxis
+    ) -> Bool {
+        guard let metric else { return false }
+        if case .metric(let active) = activeAxis, active == kind {
+            return false
+        }
+        return recordedValue(kind, in: metric, owner: owner, heightCm: heightCm) == nil
     }
 
     /// Ordered EntryIDs for the active axis.

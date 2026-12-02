@@ -103,6 +103,8 @@ The proposal includes exactly one `Machine:` line naming this repair command;
 duplicate or conflicting machine and waiver metadata is refused before output.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
+The body may also be streamed from standard input with `--dependency-pr-body -`,
+allowing the harness to prepare a reviewable proposal without a temporary input file.
 
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.

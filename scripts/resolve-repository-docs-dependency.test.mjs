@@ -34,6 +34,10 @@ test('dependency PR body repair preserves prose, code meaning and existing Markd
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, expected);
+  const streamed = spawnSync('python3', [resolver, '--dependency-pr-body', '-'],
+    { env, encoding: 'utf8', input: original });
+  assert.equal(streamed.status, 0, streamed.stderr);
+  assert.equal(streamed.stdout, expected, 'streamed PR bodies receive the same repair');
   assert.equal(readFileSync(input, 'utf8'), original);
   assert.equal(execFileSync('git', ['ls-files', '--stage'], { encoding: 'utf8' }), index);
   writeFileSync(input, expected);
