@@ -11,7 +11,7 @@ from pathlib import Path
 
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
-from dependency_pr_body import dependency_pr_body
+from dependency_pr_body import dependency_pr_body, dependency_repair_body
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
@@ -446,6 +446,7 @@ def main():
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
     mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
+    mode.add_argument("--dependency-repair-body", metavar="PATH", help="verify and repair dependency source parity, then print the proposed PR body")
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
     mode.add_argument("--union-python", metavar="PATH", help="print an independent Python function union; review and stage explicitly")
@@ -457,13 +458,13 @@ def main():
     args = parser.parse_args()
     exclusive = any((
         args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
-        args.union_manifests, args.union_project, args.dependency_pr_body,
+        args.union_manifests, args.union_project, args.dependency_pr_body, args.dependency_repair_body,
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
         parser.error("reviewed digests cannot be combined with another repair mode")
     try:
-        if args.dependency_pr_body:
-            print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
+        if args.dependency_pr_body or args.dependency_repair_body:
+            print(dependency_repair_body(args.dependency_repair_body, lambda: resolve(args.root, verify_lockfile=True)) if args.dependency_repair_body else dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
         elif args.merge_sections:
             print(merge_sections(args.root, args.merge_sections), end="")
         elif args.union_json:
