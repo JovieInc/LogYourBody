@@ -98,14 +98,14 @@
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^3.0.6",
     "react-syntax-highlighter": "^16.1.2",
-    "read-excel-file": "^9.3.14",
+    "read-excel-file": "^9.3.20",
     "recharts": "^3.10.1",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^1.1.2",
-    "ws": "8.22.1",
+    "ws": "8.23.0",
     "zod": "^4.6.7"
   },
   "engines": {
