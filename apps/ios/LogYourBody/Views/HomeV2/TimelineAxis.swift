@@ -13,12 +13,34 @@ enum TimelineMetricKind: String, CaseIterable, Hashable, Sendable {
     case ffmi
     case weight
     case bodyFat
+
+    /// Titles match `TimelinePhotoScrubLock.visibleMetricTitles`.
+    var title: String {
+        switch self {
+        case .ffmi: return "FFMI"
+        case .weight: return "Weight"
+        case .bodyFat: return "Body Fat"
+        }
+    }
+
+    var accessibilityIdentifier: String {
+        switch self {
+        case .ffmi: return "ffmi"
+        case .weight: return "weight"
+        case .bodyFat: return "body_fat"
+        }
+    }
 }
 
 /// Scrub axis for the unified timeline. Default is chronological time.
 enum TimelineAxis: Hashable, Sendable {
     case time
     case metric(TimelineMetricKind)
+
+    var metricKind: TimelineMetricKind? {
+        if case .metric(let kind) = self { return kind }
+        return nil
+    }
 }
 
 /// Selected entry on the active axis. Fractional offset is reserved for morph

@@ -8,12 +8,13 @@ const home = 'apps/ios/LogYourBody/Views/HomeV2/';
 it('composes the glass filmstrip inside the existing ruler and selection callback (LYB-85)', () => {
   const ruler = read(`${home}HomeV2PhotoTimelineRuler.swift`);
   const surface = read(`${home}HomeV2Surface.swift`);
+  const metricAxis = read(`${home}HomeV2Surface+MetricAxis.swift`);
   const viewer = read(`${home}HomeV2PhotoViewer.swift`);
   expect(ruler).toContain('HomeV2FilmstripPolicy.isEnabled()');
   expect(ruler).toContain('HomeV2Filmstrip(photoURLs: photoURLs, selected: selected)');
   expect(ruler).toContain('onSelect(index)');
   expect(ruler).not.toMatch(/@State[^\n]*(?:selected|selection)/);
-  expect(surface).toContain('photoURLs: timeline.metrics.reversed().map(\\.photoUrl)');
+  expect(metricAxis).toContain('timeline.metrics.reversed().map(\\.photoUrl)');
   const states = read(`${home}HomeV2SystemStates.swift`);
   expect(states).toContain('HomeV2StageReservation.size(');
   expect(states).toContain('.homeV2ReservedStage(');
