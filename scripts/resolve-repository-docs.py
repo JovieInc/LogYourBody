@@ -12,6 +12,7 @@ from pathlib import Path
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
 from dependency_pr_body import dependency_pr_body
+from dependency_source_map_repair import resolve_dependency_pr
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
@@ -37,7 +38,6 @@ def staged_bytes(root, name):
     if re.search(rb"(?m)^(?:<{2,}|\|{2,}|={2,}|>{2,})(?: |\r?$)", source):
         raise ValueError("resolve staged conflict markers first: " + name)
     return source
-
 
 def merge_sections(root, name):
     """Propose an additive documentation merge from immutable index stages; never write."""
@@ -108,7 +108,6 @@ def merge_sections(root, name):
     if not additions:
         raise ValueError("no incoming sections to merge")
     return ours.rstrip("\n") + "\n\n" + "\n\n".join(additions) + "\n"
-
 
 def union_project(root):
     """Stage insertion-only Xcode membership. Never derive the diagnostic digest."""
@@ -203,12 +202,12 @@ def resolve_staged(root, extra_outputs=(), expected_index=None, expected_lockfil
         raise
     print("repository-docs: regenerated and staged " + config["output"] + " from index")
 
+
 DIAGNOSTIC_PROJECT = "apps/ios/LogYourBody.xcodeproj/project.pbxproj"
 DIAGNOSTIC_WORKFLOW = ".github/workflows/ios-ui-diagnostics.yml"
 DIAGNOSTIC_PIN = re.compile(
     r"(?m)^( +'" + re.escape(DIAGNOSTIC_PROJECT) + r"': ')[0-9a-f]{64}(',)$"
 )
-
 
 def git_bytes(root, *args):
     return subprocess.run(
@@ -437,12 +436,12 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
         subprocess.run(["git", "add", "--", *outputs], cwd=root, check=True)
         print("repository-docs: regenerated and staged " + output)
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="refresh from the Git index before commit")
+    mode.add_argument("--dependency-pr", action="store_true", help="repair a bot dependency PR from reviewed index and worktree sources")
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
     mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
@@ -456,7 +455,7 @@ def main():
     parser.add_argument("--reviewed-audit-sha256", help="refresh every current reviewed audit pin using an explicitly reviewed audit digest")
     args = parser.parse_args()
     exclusive = any((
-        args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
+        args.staged, args.dependency_pr, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
         args.union_manifests, args.union_project, args.dependency_pr_body,
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
@@ -487,6 +486,8 @@ def main():
             ).stdout
             if not pending_pin.strip():
                 resolve(args.root)
+        elif args.dependency_pr:
+            resolve_dependency_pr(args.root, staged_bytes, resolve_staged)
         elif args.staged:
             resolve_staged(args.root)
         else:
