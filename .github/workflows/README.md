@@ -141,7 +141,11 @@ Main-branch push and manual secret, dependency, and SBOM scanning. No clock. Git
 
 ### `dependabot-auto-merge.yml`
 
-Attempts to auto-merge Dependabot patch/minor updates after CI passes.
+Labels Dependabot patch/minor updates `machine-certified` and routes majors to the compatibility lane. The native merge queue admits any green PR; labels are not required.
+
+### `dependabot-pr-repair.yml`
+
+Keeps Dependabot PRs mergeable without a human. On each Dependabot PR event, every main push and every two hours, it regenerates the stale `docs/REPOSITORY_SOURCES.md`, or merges main and resolves only projection, lockfile and correction-ledger conflicts with `scripts/resolve-repository-docs.py`. The jovie-bot App pushes the result so PR CI runs and the queue admits the green head. Any other conflict fails the job, naming the PR.
 
 ### `signing-expiry.yml`
 
