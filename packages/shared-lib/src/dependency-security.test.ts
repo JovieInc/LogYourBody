@@ -76,7 +76,7 @@ describe('Dependabot security update resolution', () => {
   it.each([
     ['cross-spawn', '7.1.1'],
     ['fast-uri', '3.1.9'],
-    ['glob', '14.0.2'],
+    ['glob', '14.0.6'],
     ['minimatch', '11.0.10'],
     ['undici', '8.12.2'],
   ])('%s has no vulnerable locked copies below %s', (dependency, minimum) => {
@@ -91,7 +91,7 @@ describe('Dependabot security update resolution', () => {
   it.each([
     ['cross-spawn', '7.1.1'],
     ['fast-uri', '3.1.9'],
-    ['glob', '14.0.2'],
+    ['glob', '14.0.6'],
     ['minimatch', '11.0.10'],
     ['postcss', '8.5.32'],
     ['undici', '8.12.2'],
@@ -113,7 +113,7 @@ describe('Dependabot security update resolution', () => {
       '3.1.9',
       ['@commitlint/cli', '@commitlint/load', '@commitlint/config-validator', 'ajv'],
     ],
-    ['glob', '14.0.2', ['apps/web/package.json']],
+    ['glob', '14.0.6', ['apps/web/package.json']],
     ['cross-spawn', '7.1.1', ['eslint']],
     ['minimatch', '11.0.10', ['eslint']],
     ['minimatch', '11.0.10', ['eslint-plugin-react']],
