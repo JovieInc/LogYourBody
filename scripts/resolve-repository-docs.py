@@ -19,6 +19,7 @@ from python_union import union_python
 from manifest_union import apply_manifest_union as union_manifests, dependency_verification_drift, projection_is_unmerged, restore_dependency_artifacts_on_failure
 from manifest_union import read_verified_react_lockfile, run_dependency_lockfile_install
 
+
 def staged_bytes(root, name):
     # Source-map snapshots must retain regular stage-zero inputs, never symlink blobs.
     entries = subprocess.run(
@@ -37,12 +38,14 @@ def staged_bytes(root, name):
         raise ValueError("resolve staged conflict markers first: " + name)
     return source
 
+
 def merge_sections(root, name):
     """Propose an additive documentation merge from immutable index stages; never write."""
     root = Path(root).resolve()
     repository_docs.local(root, name)
     if not name.startswith("docs/") or not name.endswith(".md"):
         raise ValueError("section merging requires a docs/*.md path")
+
     base, ours, theirs = _unmerged_texts(root, name, "section merging")
     # Independent paragraph insertions retain their common-base positions.
     original = base.splitlines(keepends=True)
@@ -286,7 +289,6 @@ def reviewed_conflicted_pin(root, expected, explicit_audit=None):
         raise ValueError("expected exactly one diagnostic project pin")
     return DIAGNOSTIC_WORKFLOW, updated, routing
 
-
 def stage_conflicted_diagnostic_pin(root, pin_update, output):
     from reviewed_audit_pin import stage_resolved_pins
     stage_resolved_pins(root, pin_update, output, resolve_staged, git_bytes)
@@ -318,15 +320,13 @@ def reviewed_project_pin(root, expected):
     # Only an explicit reviewed digest may update this trust boundary; never derive it here.
     return workflow, updated
 
-
 def apply_reviewed_audit_pins(root, expected):
     """Only an explicit reviewed audit digest may update every current pin."""
     from reviewed_audit_pin import apply_pins
     apply_pins(root, expected, resolve_staged)
 
-
 def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_project_sha256=None,
-            reviewed_audit_sha256=None, install_output=None):
+            reviewed_audit_sha256=None, lockfile_seed=False, install_output=None):
     root = Path(root).resolve()
     config = json.loads(repository_docs.local(root, "repository-docs.json").read_text())
     output = repository_docs.local(root, config["output"]).relative_to(root).as_posix()
@@ -346,7 +346,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
         if conflicted_pin[2] is not None:
             drop.add("scripts/tests/test_runner_routing.py")
         unresolved = [name for name in unresolved if name not in drop]
-    merge_manifests = prepare_dependency_manifest_merge(root, unresolved, refresh_lockfile)
+    merge_manifests = prepare_dependency_manifest_merge(root, unresolved, refresh_lockfile, lockfile_seed)
     if conflicted_pin is not None:
         stage_conflicted_diagnostic_pin(root, conflicted_pin, output)
         return
@@ -423,6 +423,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
             # Dependency repairs fingerprint only staged sources, preserving unrelated edits.
             resolve_staged(root, ["pnpm-lock.yaml"] if refresh_lockfile else [], expected_index=verified_index,
                            expected_lockfile=read_verified_react_lockfile(root / "pnpm-lock.yaml"), dependency_inputs=inputs)
+            print("Machine: built scripts/resolve-repository-docs.py")
             return
         if pin_update:
             repository_docs.local(root, pin_update[0]).write_text(pin_update[1])
@@ -434,7 +435,6 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
             outputs.append(pin_update[0])
         subprocess.run(["git", "add", "--", *outputs], cwd=root, check=True)
         print("repository-docs: regenerated and staged " + output)
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -451,9 +451,12 @@ def main():
     mode.add_argument("--union-manifests", action="store_true", help="keep every parent shared-lib test input and turbo string, then regenerate the source projection")
     mode.add_argument("--union-project", action="store_true", help="union additive Xcode file membership from both parents and stage the project")
     mode.add_argument("--merge-ledger", action="store_true", help="refresh staged docs, then preserve and classify both merge parents' correction receipts")
+    parser.add_argument("--seed-incoming-lockfile", action="store_true", help="seed a conflicted lockfile from the incoming merge parent during explicit refresh; review the resulting dependency diff")
     parser.add_argument("--reviewed-project-sha256", help="refresh the diagnostic project pin using an explicitly reviewed merged-project digest")
     parser.add_argument("--reviewed-audit-sha256", help="refresh every current reviewed audit pin using an explicitly reviewed audit digest")
     args = parser.parse_args()
+    if args.seed_incoming_lockfile and not args.refresh_lockfile:
+        parser.error("--seed-incoming-lockfile requires --refresh-lockfile")
     exclusive = any((
         args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
         args.union_manifests, args.union_project, args.dependency_pr_body, args.repair_dependency_pr,
@@ -492,7 +495,7 @@ def main():
             resolve_staged(args.root)
         else:
             resolve(args.root, args.refresh_lockfile, args.verify_lockfile,
-                    args.reviewed_project_sha256, args.reviewed_audit_sha256)
+                    args.reviewed_project_sha256, args.reviewed_audit_sha256, args.seed_incoming_lockfile)
     except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(1, "repository-docs: " + str(exc) + "\n")
 
