@@ -6,6 +6,21 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 
+def register_dependency_pr_options(mode):
+    mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
+    mode.add_argument("--repair-dependency-pr", metavar="PATH", help="verify the lockfile, refresh parity and print a proposed PR body; never publish it")
+
+
+def dispatch_dependency_pr(args, resolve):
+    if args.repair_dependency_pr:
+        repair_dependency_pr(args.root, args.repair_dependency_pr, resolve)
+    elif args.dependency_pr_body:
+        print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
+    else:
+        return False
+    return True
+
+
 def repair_dependency_pr(root, path, resolve):
     body = dependency_machine_body(Path(path).read_text())
     with redirect_stdout(sys.stderr):
