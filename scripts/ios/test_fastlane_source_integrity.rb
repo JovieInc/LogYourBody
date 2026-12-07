@@ -7,6 +7,7 @@ require 'fileutils'
 require 'open3'
 require 'yaml'
 require 'shellwords'
+require 'socket'
 
 ROOT = File.expand_path('../..', __dir__)
 FASTFILE = File.join(ROOT, 'apps/ios/fastlane/Fastfile')
@@ -123,6 +124,13 @@ Dir.mktmpdir('lyb-unit-simulator-') do |dir|
     [[ "$1" == simctl && "$3" == "$SIMULATOR_ID" ]] || exit 90
     if [[ "$2" == "$SIMULATOR_FAIL" ]]; then exit 19; fi
     case "$2" in
+      getenv)
+        [[ "$4" == TESTMANAGERD_SIM_SOCK ]] || exit 22
+        if [[ "$(cat "$SIMULATOR_STATE")" == ready ]]; then
+          printf '%s' "$SIMULATOR_SOCKET"
+        else
+          printf '%s' "$SIMULATOR_STATE"
+        fi ;;
       shutdown)
         [[ "$(cat "$SIMULATOR_STATE")" != off ]] || exit 1
         printf off > "$SIMULATOR_STATE" ;;
@@ -136,21 +144,24 @@ Dir.mktmpdir('lyb-unit-simulator-') do |dir|
     esac
   SH
   FileUtils.chmod(0o755, executable)
+  socket = UNIXServer.new(File.join(dir, 'sock'))
   saved_env = ENV.to_h
   begin
-    ENV.update('PATH' => "#{dir}:#{ENV.fetch('PATH')}",
+    ENV.update('SIMULATOR_SOCKET' => socket.path, 'PATH' => "#{dir}:#{ENV.fetch('PATH')}",
                'SIMULATOR_STATE' => File.join(dir, 'state'),
                'SIMULATOR_CALLS' => File.join(dir, 'calls'),
                'SIMULATOR_ID' => simulator)
-    %w[stale off shutdown boot bootstatus native].each do |scenario|
-      File.write(ENV.fetch('SIMULATOR_STATE'), scenario == 'off' ? 'off' : 'stale')
+    %w[ready resolved-stale stale off shutdown boot bootstatus native].each do |scenario|
+      File.write(ENV.fetch('SIMULATOR_STATE'), %w[ready off].include?(scenario) ? scenario : 'stale')
       File.write(ENV.fetch('SIMULATOR_CALLS'), '')
       ENV['SIMULATOR_FAIL'] = %w[shutdown boot bootstatus].include?(scenario) ? scenario : ''
       STATE[:actions] = []
       STATE[:fail_tests] = scenario == 'native'
       failure = nil
       begin
-        ci_test_unit(destination: destination, output_directory: File.join(dir, 'results'))
+        options = { destination: destination, output_directory: File.join(dir, 'results') }
+        options[:destination_ready] = 'true' if %w[ready resolved-stale].include?(scenario)
+        ci_test_unit(**options)
       rescue RuntimeError => e
         failure = e.message
       end
@@ -171,6 +182,8 @@ Dir.mktmpdir('lyb-unit-simulator-') do |dir|
       calls = File.readlines(ENV.fetch('SIMULATOR_CALLS'), chomp: true)
       expected = ["simctl shutdown #{simulator}", "simctl boot #{simulator}"]
       expected << "simctl bootstatus #{simulator} -b" unless %w[shutdown boot].include?(scenario)
+      expected = [] if scenario == 'ready'
+      expected.unshift("simctl getenv #{simulator} TESTMANAGERD_SIM_SOCK") if %w[ready resolved-stale].include?(scenario)
       check(calls == expected, "#{scenario}: unexpected simulator preparation or retry: #{calls}")
       checks += 1
     end
@@ -183,6 +196,7 @@ Dir.mktmpdir('lyb-unit-simulator-') do |dir|
     check(File.read(ENV.fetch('SIMULATOR_CALLS')).empty?, 'preparation touched an unselected simulator')
     checks += 1
   ensure
+    socket.close
     ENV.replace(saved_env)
   end
 end
@@ -222,6 +236,7 @@ required = 'RiskTests/testWriteAdmission()'
     File.write(File.join(dir, 'bin/bundle'), <<~SH)
       #!/bin/bash
       echo "instrumented Unit invocation $TEST_MODE"
+      [[ " $* " == *" destination_ready:true "* ]] || exit 24
       for argument in "$@"; do
         case "$argument" in output_directory:*) output="${argument#output_directory:}";; esac
       done
@@ -294,7 +309,11 @@ check(branches.length == 1 && branches.values.first.values.all? { |count| count 
 opt = lines.index { |line| line.include?('skip_build_number_increment: true') }
 call_line = opt && lines[0..opt].rindex { |line| line.strip == 'build(' }
 check(call_line && measured.fetch(:lines).fetch(call_line).to_i > 0, 'actual build_check call did not execute')
-puts JSON.generate({ cases: checks, actualFastfileVersionGuardLine: guard + 1,
+reuse_guard = lines.index { |line| line.strip == 'if simulator_id && !destination_ready' }
+reuse_branches = measured.fetch(:branches).find { |location, _| location[2] == reuse_guard + 1 }.last.values
+check(reuse_branches.all?(&:positive?), 'both simulator restart and reuse paths must execute')
+puts JSON.generate({ cases: checks, simulatorRestartBranchCounts: reuse_branches,
+                     actualFastfileVersionGuardLine: guard + 1,
                      versionGuardBranchCounts: branches.values.first.values,
                      actualBuildCheckCallLine: call_line + 1,
                      nativeBuild: 'instrumented build_app; real native CI still required',
