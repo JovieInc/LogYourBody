@@ -9,8 +9,9 @@ name: Dependabot PR Repair
 # enrolls the green head. Anything it cannot resolve fails this job loudly, naming the PR.
 #
 # Trust boundary: tools run from the trusted main checkout; the PR worktree is only data.
-# pnpm runs with --lockfile-only --ignore-scripts. The App token is minted after all
-# processing and used only by the push step, with hooks disabled.
+# Automated pnpm uses the trusted exact pin with lifecycle and pnpm hooks disabled.
+# Toolchain/npmrc/workspace config updates need a manual lane. The App token is
+# minted after processing and used only by the push step, with hooks disabled.
 on:
   pull_request_target:
     types: [opened, reopened, synchronize]
@@ -42,6 +43,9 @@ jobs:
     timeout-minutes: 20
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      COREPACK_HOME: ${{ runner.temp }}/dependabot-repair-corepack
+      GIT_CONFIG_NOSYSTEM: '1'
+      GIT_CONFIG_GLOBAL: /dev/null
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -55,9 +59,12 @@ jobs:
         with:
           node-version-file: trusted/.nvmrc
 
+      - name: Prime the trusted pnpm pin before reading PR data
+        run: node trusted/.github/scripts/dependabot-repair-policy.mjs --prime "$PWD/trusted"
+
       - name: Test the repair tool
         working-directory: trusted
-        run: node --test .github/scripts/dependabot-pr-repair.test.mjs
+        run: node --test .github/scripts/dependabot-pr-repair.test.mjs .github/scripts/dependabot-repair-policy.test.mjs
 
       - name: Prepare repairs
         id: prepare
@@ -121,11 +128,18 @@ jobs:
           TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
+          authorization="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          printf '::add-mask::%s\n' "$authorization"
           failed=0
           while IFS=$'\t' read -r n ref sha result; do
             # Fast-forward only: a head that moved since preparation is left for the next run.
-            if git -C trusted -c core.hooksPath=/dev/null -c credential.helper= push \
-                "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            if GIT_CONFIG_COUNT=3 \
+                GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+                GIT_CONFIG_KEY_1=http.extraheader GIT_CONFIG_VALUE_1= \
+                GIT_CONFIG_KEY_2=http.extraheader \
+                GIT_CONFIG_VALUE_2="Authorization: Basic ${authorization}" \
+                git -C trusted -c core.hooksPath=/dev/null push \
+                "https://github.com/${GITHUB_REPOSITORY}.git" \
                 "${result}:refs/heads/${ref}"; then
               echo "#$n: pushed $result over $sha" >> "$GITHUB_STEP_SUMMARY"
             else

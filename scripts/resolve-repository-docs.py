@@ -11,7 +11,7 @@ from pathlib import Path
 
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
-from dependency_pr_body import dependency_pr_body
+from dependency_pr_body import register_dependency_pr_options, dispatch_dependency_pr
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
@@ -326,7 +326,7 @@ def apply_reviewed_audit_pins(root, expected):
     apply_pins(root, expected, resolve_staged)
 
 def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_project_sha256=None,
-            reviewed_audit_sha256=None, lockfile_seed=False):
+            reviewed_audit_sha256=None, lockfile_seed=False, install_output=None):
     root = Path(root).resolve()
     config = json.loads(repository_docs.local(root, "repository-docs.json").read_text())
     output = repository_docs.local(root, config["output"]).relative_to(root).as_posix()
@@ -415,7 +415,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
                 else:
                     modes = []
             for mode in modes:
-                run_dependency_lockfile_install(root, mode).check_returncode()
+                run_dependency_lockfile_install(root, mode, stdout=install_output).check_returncode()
             # Refuse inputs changed during verification before staging dependency artifacts.
             if dependency_verification_drift(
                     root, inputs, verified_index, refresh_lockfile is False or verify_lockfile or not modes):
@@ -423,6 +423,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
             # Dependency repairs fingerprint only staged sources, preserving unrelated edits.
             resolve_staged(root, ["pnpm-lock.yaml"] if refresh_lockfile else [], expected_index=verified_index,
                            expected_lockfile=read_verified_react_lockfile(root / "pnpm-lock.yaml"), dependency_inputs=inputs)
+            print("Machine: built scripts/resolve-repository-docs.py")
             return
         if pin_update:
             repository_docs.local(root, pin_update[0]).write_text(pin_update[1])
@@ -442,7 +443,7 @@ def main():
     mode.add_argument("--staged", action="store_true", help="refresh from the Git index before commit")
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
-    mode.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR")
+    register_dependency_pr_options(mode)
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
     mode.add_argument("--union-python", metavar="PATH", help="print an independent Python function union; review and stage explicitly")
@@ -457,14 +458,14 @@ def main():
         parser.error("--seed-incoming-lockfile requires --refresh-lockfile")
     exclusive = any((
         args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
-        args.union_manifests, args.union_project, args.dependency_pr_body,
+        args.union_manifests, args.union_project, args.dependency_pr_body, args.repair_dependency_pr,
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
         parser.error("reviewed digests cannot be combined with another repair mode")
     try:
-        if args.dependency_pr_body:
-            print(dependency_pr_body(Path(args.dependency_pr_body).read_text()), end="")
-        elif args.merge_sections:
+        if dispatch_dependency_pr(args, resolve):
+            return
+        if args.merge_sections:
             print(merge_sections(args.root, args.merge_sections), end="")
         elif args.union_json:
             print(union_json(args.root, args.union_json), end="")

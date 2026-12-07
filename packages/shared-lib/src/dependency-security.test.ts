@@ -74,9 +74,10 @@ describe('Dependabot security update resolution', () => {
   });
 
   it.each([
+    ['cross-spawn', '7.1.1'],
     ['fast-uri', '3.1.9'],
-    ['glob', '14.0.2'],
-    ['minimatch', '11.0.1'],
+    ['glob', '14.0.6'],
+    ['minimatch', '11.0.10'],
     ['undici', '8.12.2'],
   ])('%s has no vulnerable locked copies below %s', (dependency, minimum) => {
     const lockfile = readFileSync(new URL('pnpm-lock.yaml', root), 'utf8');
@@ -88,9 +89,10 @@ describe('Dependabot security update resolution', () => {
   });
 
   it.each([
+    ['cross-spawn', '7.1.1'],
     ['fast-uri', '3.1.9'],
-    ['glob', '14.0.2'],
-    ['minimatch', '11.0.1'],
+    ['glob', '14.0.6'],
+    ['minimatch', '11.0.10'],
     ['postcss', '8.5.32'],
     ['undici', '8.12.2'],
   ])('%s keeps manifest, workspace and lockfile overrides consistent', (dependency, minimum) => {
@@ -111,9 +113,10 @@ describe('Dependabot security update resolution', () => {
       '3.1.9',
       ['@commitlint/cli', '@commitlint/load', '@commitlint/config-validator', 'ajv'],
     ],
-    ['glob', '14.0.2', ['apps/web/package.json']],
-    ['minimatch', '11.0.1', ['eslint']],
-    ['minimatch', '11.0.1', ['eslint-plugin-react']],
+    ['glob', '14.0.6', ['apps/web/package.json']],
+    ['cross-spawn', '7.1.1', ['eslint']],
+    ['minimatch', '11.0.10', ['eslint']],
+    ['minimatch', '11.0.10', ['eslint-plugin-react']],
     ['postcss', '8.5.32', ['apps/web/package.json']],
     ['postcss', '8.5.32', ['apps/web/package.json', '@tailwindcss/postcss']],
     ['postcss', '8.5.32', ['apps/web/package.json', 'next']],
@@ -153,7 +156,7 @@ describe('Dependabot security update resolution', () => {
       expect(loaded('src/a.ts', 'src/**/*.ts')).toBe(true);
       expect(loaded.makeRe('*.jsx').test('Button.jsx')).toBe(true);
       expect(new loaded.Minimatch('src/**/*.ts', { dot: true }).match('src', true)).toBe(true);
-      expectAtLeast(parentRequire('minimatch/package.json').version, '11.0.1');
+      expectAtLeast(parentRequire('minimatch/package.json').version, '11.0.10');
     }
 
     const glob = webRequire('glob');

@@ -112,6 +112,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
       # Tracked sources such as iOS manifests and deploy.yml change outside a
       # single lane. The shadow workflow does not fail CI Summary.
       - name: Verify repository source projection
@@ -127,7 +131,12 @@ jobs:
         run: node --test scripts/pre-commit-lint.test.mjs
 
       - name: Test Dependabot PR repair
-        run: node --test .github/scripts/dependabot-pr-repair.test.mjs
+        env:
+          COREPACK_HOME: ${{ runner.temp }}/dependabot-source-corepack
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+        run: |
+          node .github/scripts/dependabot-repair-policy.mjs --prime "$PWD"
+          node --test .github/scripts/dependabot-pr-repair.test.mjs .github/scripts/dependabot-repair-policy.test.mjs
 
       - name: Verify repository merge queue policy
         run: node --test .github/scripts/verify-merge-queue-policy.test.mjs

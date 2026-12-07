@@ -13,13 +13,14 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertDataOnlyConfig, repairEnvironment } from './dependabot-repair-policy.mjs';
 
 export const PROJECTION = 'docs/REPOSITORY_SOURCES.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const RESOLVABLE = new Set([PROJECTION, LOCKFILE]);
 
 const git = (cwd, args, input) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 const lines = text => text.split('\n').filter(Boolean);
 
 function projectionPath(worktree) {
@@ -27,7 +28,8 @@ function projectionPath(worktree) {
 }
 
 function python(trusted, script, args, cwd) {
-  const result = spawnSync('python3', [join(trusted, 'scripts', script), ...args], { cwd, encoding: 'utf8' });
+  const env = repairEnvironment(trusted, cwd);
+  const result = spawnSync('python3', [join(trusted, 'scripts', script), ...args], { cwd: trusted, env, encoding: 'utf8' });
   if (result.status !== 0) {
     throw new Error(`${script} ${args.join(' ')} failed: ${(result.stdout + result.stderr).trim()}`);
   }
@@ -36,7 +38,7 @@ function python(trusted, script, args, cwd) {
 
 function projectionFresh(trusted, worktree) {
   const result = spawnSync('python3', [join(trusted, 'scripts', 'repository_docs.py'), '--root', worktree], {
-    encoding: 'utf8',
+    cwd: trusted, env: repairEnvironment(trusted, worktree), encoding: 'utf8',
   });
   return result.status === 0;
 }
@@ -44,7 +46,7 @@ function projectionFresh(trusted, worktree) {
 // Merge the base into the PR branch. Only generated or lockfile conflicts are resolved here;
 // anything else is a real conflict and stays loud.
 function mergeBase(trusted, worktree, baseRef, identity) {
-  const merge = spawnSync('git', [...identity, 'merge', '--no-ff', '--no-commit', baseRef], {
+  const merge = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...identity, 'merge', '--no-ff', '--no-commit', baseRef], {
     cwd: worktree,
     encoding: 'utf8',
   });
@@ -77,7 +79,13 @@ export function repair({ trusted, worktree, baseRef, mode, identity = [] }) {
   const output = projectionPath(worktree);
   let action = 'none';
 
-  if (mode === 'merge') {
+  let merge = mode === 'merge';
+  if (!merge && mergeBaseSha !== git(worktree, ['rev-parse', baseRef])) {
+    try { assertDataOnlyConfig(trusted, worktree); } catch { merge = true; }
+  }
+  // A stale, unchanged config may be brought forward by data-only Git first.
+  // Every pnpm invocation still checks the resulting tree before execution.
+  if (merge) {
     mergeBase(trusted, worktree, baseRef, identity);
     action = 'merged';
   }

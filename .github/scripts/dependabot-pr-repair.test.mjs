@@ -6,14 +6,16 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { repair } from './dependabot-pr-repair.mjs';
+import { repairEnvironment } from './dependabot-repair-policy.mjs';
 
 // The trusted checkout is this repository: the pinned generator runs from here.
 const trusted = resolve(import.meta.dirname, '..', '..');
+const packageManager = JSON.parse(readFileSync(join(trusted, 'package.json'), 'utf8')).packageManager;
 const identity = ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
 const git = (cwd, ...args) => execFileSync('git', [...identity, ...args], { cwd, encoding: 'utf8' }).trim();
 
 function manifest(dependencies, scripts = { build: 'tsc' }) {
-  return `${JSON.stringify({ name: 'fixture', scripts, dependencies }, null, 2)}\n`;
+  return `${JSON.stringify({ name: 'fixture', packageManager, scripts, dependencies }, null, 2)}\n`;
 }
 
 // A minimal repository with the real generator, one manifest source and its projection.
@@ -22,6 +24,7 @@ function fixture() {
   git(root, 'init', '-q', '-b', 'main');
   mkdirSync(join(root, 'scripts'));
   mkdirSync(join(root, 'docs'));
+  for (const name of ['.npmrc', 'pnpm-workspace.yaml']) cpSync(join(trusted, name), join(root, name));
   cpSync(join(trusted, 'scripts', 'repository_docs.py'), join(root, 'scripts', 'repository_docs.py'));
   writeFileSync(join(root, 'README.md'), '# fixture\n');
   writeFileSync(join(root, 'notes.md'), 'base\n');
@@ -92,6 +95,56 @@ test('merges main and resolves a projection-only conflict', () => {
   assert.equal(merged.scripts.build, 'tsc -b');
 });
 
+test('merges a real lock conflict through canonical seed, offline refresh and frozen verification', () => {
+  const root = fixture();
+  const packageDir = join(root, 'packages', 'shared-lib');
+  mkdirSync(packageDir, { recursive: true });
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: 'fixture-alpha', version: '1.0.0' }));
+  writeFileSync(join(root, 'package.json'), manifest({}));
+  const install = () => execFileSync('python3', ['-c',
+    'import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); from manifest_union import run_dependency_lockfile_install; sys.exit(run_dependency_lockfile_install(Path(sys.argv[2]),["--no-frozen-lockfile","--offline"]).returncode)',
+    join(trusted, 'scripts'), root], { cwd: trusted, env: repairEnvironment(trusted, root), stdio: 'pipe' });
+  install();
+  execFileSync('python3', [join(trusted, 'scripts', 'repository_docs.py'), '--root', root, '--write']);
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'local dependency base');
+  git(root, 'checkout', '-q', '-b', 'dependabot/npm/local');
+  writeFileSync(join(root, 'package.json'), manifest({ 'fixture-alpha': 'file:packages/shared-lib' }));
+  install();
+  const lock = join(root, 'pnpm-lock.yaml');
+  writeFileSync(lock, readFileSync(lock, 'utf8').replace("lockfileVersion: '9.0'", "lockfileVersion: '9.0' # branch"));
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'dependency and branch lock');
+  git(root, 'checkout', '-q', 'main');
+  writeFileSync(lock, readFileSync(lock, 'utf8').replace("lockfileVersion: '9.0'", "lockfileVersion: '9.0' # main"));
+  git(root, 'commit', '-q', '-am', 'main lock metadata');
+  git(root, 'checkout', '-q', 'dependabot/npm/local');
+  assert.equal(spawnSync('git', ['merge-tree', '--write-tree', 'main', 'HEAD'], { cwd: root }).status, 1);
+  const result = repair({ trusted, worktree: root, baseRef: 'main', mode: 'merge', identity });
+  assert.equal(result.action, 'merged');
+  assert.doesNotThrow(() => stale(root));
+  assert.match(readFileSync(lock, 'utf8'), /fixture-alpha/);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
+test('brings an unchanged stale npmrc forward with data-only Git before config validation', () => {
+  const root = fixture();
+  dependabotBump(root);
+  git(root, 'checkout', '-q', 'main');
+  const current = readFileSync(join(root, '.npmrc'), 'utf8') + '\nfetch-retries=6\n';
+  writeFileSync(join(root, '.npmrc'), current);
+  git(root, 'commit', '-q', '-am', 'main config advance');
+  const base = join(mkdtempSync(join(tmpdir(), 'dependabot-main-')), 'trusted');
+  git(root, 'worktree', 'add', '-q', '--detach', base, 'main');
+  git(root, 'checkout', '-q', 'dependabot/npm/alpha');
+  const result = repair({ trusted: base, worktree: root, baseRef: 'main', mode: 'regenerate', identity });
+  assert.equal(result.action, 'merged');
+  assert.equal(readFileSync(join(root, '.npmrc'), 'utf8'), current);
+  assert.equal(JSON.parse(readFileSync(join(root, 'package.json'))).dependencies.alpha, '1.1.0');
+  assert.doesNotThrow(() => stale(root));
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
 test('refuses a conflict outside generated files and leaves no merge behind', () => {
   const root = fixture();
   dependabotBump(root);
@@ -116,7 +169,10 @@ test('refuses a repair that reaches files the PR never touched', () => {
   dependabotBump(root);
   // Simulate a generator that writes outside its projection.
   const rogue = mkdtempSync(join(tmpdir(), 'dependabot-rogue-'));
+  git(rogue, 'init', '-q', '-b', 'main');
   mkdirSync(join(rogue, 'scripts'));
+  for (const name of ['package.json', '.npmrc', 'pnpm-workspace.yaml']) cpSync(join(trusted, name), join(rogue, name));
+  git(rogue, 'add', '.');
   writeFileSync(
     join(rogue, 'scripts', 'repository_docs.py'),
     [
