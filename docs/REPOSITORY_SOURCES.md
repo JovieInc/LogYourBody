@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `fd0362b4ab79293eab66642df785930d85b6ce1e580277917de9a06834920d67`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `62f357d3ec4fb93b8c41d156da0a9977179c4803bc9cb94903eb003080fbd153`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `9dddab63a72cfd8ab0906873388388404f156f8228cf0c4114832692c0cd6c96`)
 
 ### `apps/web/package.json`: engines
 
@@ -124,7 +124,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "embla-carousel-react": "^8.6.0",
   "exifr": "^7.1.3",
   "framer-motion": "^14.0.0",
-  "glob": "^14.0.2",
+  "glob": "^14.0.6",
   "idb": "^8.0.4",
   "input-otp": "^1.5.0",
   "jose": "^6.2.15",
@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `45a7379d53edaaac297c442036616baf319dd841db0a65baaac2b3c32db0c968`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a2d775c9fc5099086ef7f770dd082758d8069f0fb857360d910346813b10cfa4`)
 
 ### `package.json`: packageManager
 
@@ -387,7 +387,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `5db0e73b83dc356d1720afec3868362bc40f73580d30f39df48cd2acf0f85f83`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `92a3a4ecf8ef9a6c452c9a76d142dd278ea9eb59492ec468b2f2ec20020b62ee`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `820a655afda5fbb85cf76921a436e61107f2580ba55c3bcc0579d471f46a1140`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
