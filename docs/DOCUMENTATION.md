@@ -90,6 +90,8 @@ existing lockfile with pinned Corepack pnpm (frozen, offline, lockfile-only,
 lifecycle scripts disabled) before regenerating and staging only the source map.
 It retains the refusal of unstaged dependency/output edits and pinned-source drift
 without re-resolving unrelated dependencies.
+Successful dependency repair prints a `Machine:` receipt for the PR-owning
+harness; failures print no receipt. The command does not edit the PR body.
 The source registry also fingerprints `pnpm-lock.yaml`, so lockfile-only updates
 must refresh the projection even when no package manifest changes.
 When refresh regenerates the lockfile, the projection fingerprints the
