@@ -103,6 +103,9 @@ The proposal includes exactly one `Machine:` line naming this repair command;
 duplicate or conflicting machine and waiver metadata is refused before output.
 Review the output and run the pinned company mention guard before the harness
 applies it; the normal guard remains required.
+Pass `--dependency-pr-body body.md` with `--verify-lockfile` or
+`--refresh-lockfile` to prepare the proposal after successful repair. Invalid
+body metadata stops the operation before dependency verification or staging.
 
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.

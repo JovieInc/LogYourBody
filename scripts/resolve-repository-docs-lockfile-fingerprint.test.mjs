@@ -116,3 +116,30 @@ elif Path('fail-final').exists():
   assert.equal(f.repair('--refresh-lockfile').status, 0, 'repair remains idempotent');
   assert.deepEqual(f.state(), fixed);
 });
+
+test('dependency verification prepares machine metadata only after successful repair', (t) => {
+  const f = trackedLockFixture(t);
+  fs.writeFileSync(f.file(f.lockfile), bumpedLock);
+  f.git('add', f.lockfile);
+  fs.writeFileSync(f.file('body.md'), 'Dependency update.\nMachine-gap: LYB-1\n');
+  f.script('#!/bin/sh\nprintf "%s\\n" "$*" >> pnpm-calls\n');
+  const run = () => spawnSync('python3', [resolver, '--root', f.root, '--verify-lockfile',
+    '--dependency-pr-body', f.file('body.md')], {
+    env: { ...env, PATH: `${f.file('bin')}:${env.PATH}` }, encoding: 'utf8',
+  });
+  const before = f.state();
+  assert.notEqual(run().status, 0);
+  assert.equal(fs.existsSync(f.file('pnpm-calls')), false);
+  assert.deepEqual(f.state(), before);
+  fs.writeFileSync(f.file('body.md'), 'Dependency update.\n');
+  f.script('#!/bin/sh\nexit 23\n');
+  const failed = run();
+  assert.notEqual(failed.status, 0);
+  assert.doesNotMatch(failed.stdout, /Machine: built/);
+  assert.deepEqual(f.state(), before);
+  f.script('#!/bin/sh\nexit 0\n');
+  const repaired = run();
+  assert.equal(repaired.status, 0, repaired.stderr);
+  assert.match(repaired.stdout, /Machine: built scripts\/resolve-repository-docs\.py/);
+  assert.equal(f.check().status, 0);
+});
