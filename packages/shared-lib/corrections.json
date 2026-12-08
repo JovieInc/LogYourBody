@@ -1,18 +1,18 @@
 [
   {
-    "fingerprint": "dependency-repair-prefixed-machine-metadata",
-    "source": "https://github.com/JovieInc/LogYourBody/pull/1866",
-    "correction": "PR #1866, fix-red-1423773703 occurrence 13: stale dependency source projection failed Detect Changes and parity, cascading to CI Summary. Merge main and retain the tooltip bump.",
-    "mechanization": "Extend the existing dependency PR-body proposal generator to refuse indented, quoted and list-prefixed machine metadata rather than append a second declaration. The existing required pre-commit regression rejects these forms and fails before the extension. Run the generator on the PR body and use frozen offline lockfile verification to refresh the source projection. The harness owns PR updates and must add exactly one line: Machine: built scripts/resolve-repository-docs.py.",
+    "fingerprint": "dependency-repair-rendering-hidden-input-edits",
+    "source": "https://github.com/JovieInc/LogYourBody/pull/1859",
+    "correction": "PR #1859, fix-red-1423773703 occurrence 6: the read-excel-file update left the source map stale, failing Detect Changes and parity and consequently CI Summary. Dependency repair must reject manifest edits hidden by Git index flags during projection rendering.",
+    "mechanization": "Extend the existing dependency repair helper to compare filtered worktree hashes after rendering in both lockfile modes. Four real-Git regressions fail before the change and pass afterward for assume-unchanged and skip-worktree edits, preserving artifacts and allowing reviewed retry. The existing required Detect Changes pre-commit suite imports these cases. Use the extended --verify-lockfile helper to verify the existing lockfile and regenerate the source map. The harness owns pushing and PR edits and must add exactly one PR-body line: Machine: built scripts/resolve-repository-docs.py.",
     "classification": {
       "codebase": {
         "feasible": true,
-        "rationale": "The existing dependency repair generator can identify ambiguous metadata before emitting a proposed body, preserving a single reviewable machine receipt."
+        "rationale": "The existing repair helper owns verified input and projection staging and can reject hidden manifest drift before artifact writes."
       }
     },
     "guard": {
-      "path": "scripts/dependency_pr_body.py",
-      "anchor": "metadata = [line for line in body.splitlines()"
+      "path": "scripts/resolve-repository-docs.py",
+      "anchor": "root, [name for name in dependency_inputs if name != config[\"output\"]], source_index, False)"
     },
     "level": "codebase",
     "ruleId": "code-prevention"
@@ -9154,6 +9154,24 @@
     "guard": {
       "path": "scripts/resolve-repository-docs.py",
       "anchor": "Ignored workspace configuration must not alter package discovery."
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "ci-lyb-289334995-rejected-version-schedule",
+    "correction": "LYB-395: Scheduled iOS App Store Approved Release runs on main fail when the newest App Store version is REJECTED because release-approved-app-store-version.rb falls back to versions.first instead of the live build the monitor can still check.",
+    "source": "https://github.com/JovieInc/LogYourBody/actions/runs/47584136809",
+    "mechanization": "Skip FAILURE_STATES in the scheduled version picker, monitor the live READY_FOR_SALE build when a newer submission is rejected, and exit cleanly on scheduled runs that only surface human remediation while still failing manual app_version pins to rejected versions. Extend the existing required app-store-release-health Vitest harness with rejected-ahead-of-live and rejected-only fixtures; the repair fails on the pre-fix picker and passes after it. Preserve health-gate mutation rules, credentials and monitor workflows. Machine: built packages/shared-lib/src/app-store-release-health.test.ts.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "The approved-release script owns version selection and exit status for scheduled monitors. Picking an actionable live version and treating non-actionable rejection as a warning removes the recurring false nightly failure by construction while preserving manual fail-closed pins."
+      }
+    },
+    "guard": {
+      "path": "packages/shared-lib/src/app-store-release-health.test.ts",
+      "anchor": "does not fail a scheduled run when the newest version is rejected but a live build remains"
     },
     "level": "codebase",
     "ruleId": "code-prevention"
