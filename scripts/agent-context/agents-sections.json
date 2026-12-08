@@ -1,0 +1,127 @@
+[
+  {
+    "heading": "## Repository Overview",
+    "sha256": "7169f17780c589d106bbbeea902fdcad940799fbc0ed1b253f73939946e617c7",
+    "shard": "docs/agents/repository-overview.md"
+  },
+  {
+    "heading": "## Project Context",
+    "sha256": "146693cb2384710f93d8b9cf86e01d691a9f5804daf87f083fbf7f3db2b291fd",
+    "shard": "docs/agents/project-context.md"
+  },
+  {
+    "heading": "## Brain-First Knowledge (gbrain)",
+    "sha256": "9634fe9694c28d3086983c3a58dc4593836fade2f19bc6d88579da707e2a0abb",
+    "shard": "docs/agents/gbrain.md"
+  },
+  {
+    "heading": "## Branching Model",
+    "sha256": "8317b9d82ad6049c7e15ecfd44e382f0144889611e0c8124cdaf82eaedd5c683",
+    "shard": "docs/agents/workflow.md"
+  },
+  {
+    "heading": "## Fully Autonomous Development Cycles",
+    "sha256": "23e2c446c726aee9d15880117aaaa9abd9f06d376efa0e38f189b4ce4ef20df6",
+    "shard": "docs/agents/workflow.md"
+  },
+  {
+    "heading": "## Commits and PRs",
+    "sha256": "8f1f4a52ea516b079a45f0ea42a3c8a4e0c7777273aaec448d94f7a3dc6d64cc",
+    "shard": "docs/agents/workflow.md"
+  },
+  {
+    "heading": "## CI and Required Checks",
+    "sha256": "e181553ab9b6cb7da125fd36bf054d92f31e0d56bf4c2440ce3903bc3f0637cb",
+    "shard": "docs/agents/ci-and-checks.md"
+  },
+  {
+    "heading": "## Canonical Product Registry",
+    "sha256": "05a4cb1da60742b0a03ec19ed435e4f12ede002f8690d7f45c2adcb29162d196",
+    "shard": "docs/agents/product-registry.md"
+  },
+  {
+    "heading": "## Feature Flags & Safety (Statsig)",
+    "sha256": "b66e4e98a89b20f4ad2d0fd6c98d3699ce50b4bd15130b8af0b825b87404c0f8",
+    "shard": "docs/agents/feature-flags.md"
+  },
+  {
+    "heading": "## Monorepo + pnpm/Turbo Expectations",
+    "sha256": "4e9b26f8e069ba63fce49fe563af6990fb873e67ee26128dd499f0daf52f279f",
+    "shard": "docs/agents/monorepo.md"
+  },
+  {
+    "heading": "## Platform-Specific Guidelines",
+    "sha256": "5ad006abc4b7fd862f8e23b7f8fcad2a9902da7f0281d40f07b55fac39318c3a",
+    "shard": "docs/agents/ios.md"
+  },
+  {
+    "heading": "## Working with the iOS App",
+    "sha256": "815976df1541ce227791ed36350c25b71cbd95fdb8093cc467bbbdf6ff6e8a20",
+    "shard": "docs/agents/ios.md"
+  },
+  {
+    "heading": "## Working with the Web App",
+    "sha256": "366383897aa0aa189103e3380e5ac8e1940da4483ddf3e37ad827c68ea6516bc",
+    "shard": "docs/agents/web.md"
+  },
+  {
+    "heading": "## Code Style Guidelines",
+    "sha256": "ce883ccd2851755fd053dc926972b9afaf42ce43fdd730d84b1f2b10c21f1f04",
+    "shard": "docs/agents/code-style.md"
+  },
+  {
+    "heading": "## Design System",
+    "sha256": "16e644e601c423f4063b85a809438694b0de315125ba72b25c727b3a189d8115",
+    "shard": "docs/agents/design-system.md"
+  },
+  {
+    "heading": "## Authentication & Data",
+    "sha256": "2bf6d4a90de1f2e5e421d56147aaa5f979cd2dc24b75d43602b15cf8aa31e651",
+    "shard": "docs/agents/auth-and-data.md"
+  },
+  {
+    "heading": "## Testing",
+    "sha256": "0bd343ffe6af271108462d93861327997b5b79261e2e89856e415ebe49b41e0d",
+    "shard": "docs/agents/testing.md"
+  },
+  {
+    "heading": "## Migration Notes",
+    "sha256": "e2594c5ca1c7eddbb28847ae31f2499ef6f712e932cb97c40592c3b35ff259be",
+    "shard": "docs/agents/migration-notes.md"
+  },
+  {
+    "heading": "## Working with AI Agents",
+    "sha256": "75598f3521bcfbaa0a1f522efb27c090ad7e739b3a3d0c27b4c7e0a5057f517e",
+    "shard": "docs/agents/ai-agents.md"
+  },
+  {
+    "heading": "## Change Management Discipline (formerly `.windsurf/rules/ios-rules.md`)",
+    "sha256": "74aa33aacc57c2d7e663cb3889361da2b278afa49b9c5afbfb749189149db231",
+    "shard": "docs/agents/change-management.md"
+  },
+  {
+    "heading": "## Vendor Adapter Rule (Platform Boundary)",
+    "sha256": "f02a01b9696406ba6ffa10c0192aa6e3230354bb090e5e0b3dd8a409db0dc00a",
+    "shard": "docs/agents/vendor-adapters.md"
+  },
+  {
+    "heading": "## Security Considerations",
+    "sha256": "5e9024952f07ed340719da68c3cdc6b29ae79004bce517efdb92a46f06cb166a",
+    "shard": "docs/agents/security.md"
+  },
+  {
+    "heading": "## Getting Help",
+    "sha256": "8d925d5675f6fbb934eced3112ac9bbb56dfdec4268bb39985fd6f438de330a8",
+    "shard": "docs/agents/getting-help.md"
+  },
+  {
+    "heading": "## Quick Reference for Agents",
+    "sha256": "bbd4e7c1f019216357478c7c05d4a337ca76f13edba7314c34e3a36188ff8f99",
+    "shard": "docs/agents/quick-reference.md"
+  },
+  {
+    "heading": "## Repository documentation",
+    "sha256": "fed4bdbec4b3ed205ee033ab4d5ebb3bbe341ce3f6016561f87ccfb67eef8b2b",
+    "shard": "docs/agents/repository-documentation.md"
+  }
+]
