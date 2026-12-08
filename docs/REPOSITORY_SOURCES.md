@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `18bf48366ee63eb4a5dd374e4b6528fe60ba1eb81456fb02af205847aab5f37f`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `cb8e1794f8753e38002ee64bc8a333ec292f2d47d217a17564135f0e2abbeec7`)
 
 ### `package.json`: packageManager
 
@@ -246,7 +246,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "sync:main": "bash scripts/sync-main.sh",
   "test": "turbo run test",
   "test:ci": "turbo run test && pnpm eve:build && pnpm eve:smoke",
-  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs",
+  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs scripts/agent-context/first-attempt-invariants.test.mjs",
   "test:launch-e2e": "pnpm --filter logyourbody exec playwright test tests/e2e/launch-funnel.spec.ts --project=desktop --project=mobile-portrait --workers=1",
   "test:mutation": "turbo run test:mutation --filter=@logyourbody/shared-lib",
   "typecheck": "turbo run typecheck",
