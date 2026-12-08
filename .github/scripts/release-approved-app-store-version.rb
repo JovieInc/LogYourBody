@@ -200,14 +200,32 @@ def app_store_versions(token, app_id)
   versions
 end
 
+def version_state(version)
+  version.dig("attributes", "appVersionState").to_s
+end
+
 def selected_version(versions)
   requested_version = ENV["APP_VERSION"].to_s.strip
   if requested_version.empty?
-    versions.find { |version| version.dig("attributes", "appVersionState") == "PENDING_DEVELOPER_RELEASE" } ||
-      versions.find { |version| REVIEW_STATES.include?(version.dig("attributes", "appVersionState").to_s) } ||
-      versions.first
+    # Never fall back to versions.first on scheduled runs: ASC lists the newest
+    # marketing version first, which can be REJECTED while an older build stays live.
+    versions.find { |version| version_state(version) == "PENDING_DEVELOPER_RELEASE" } ||
+      versions.find { |version| REVIEW_STATES.include?(version_state(version)) } ||
+      versions.find { |version| SUCCESS_STATES.include?(version_state(version)) } ||
+      versions.find { |version| version_state(version) == "PREPARE_FOR_SUBMISSION" } ||
+      versions.find { |version| !FAILURE_STATES.include?(version_state(version)) }
   else
     versions.find { |version| version.dig("attributes", "versionString") == requested_version }
+  end
+end
+
+def report_scheduled_failure_remediation(versions)
+  versions.each do |item|
+    version_string = item.dig("attributes", "versionString")
+    state = version_state(item)
+    message = "App Store version #{version_string} is #{state}; release needs human remediation in App Store Connect."
+    warn_with(message)
+    puts message
   end
 end
 
@@ -363,7 +381,21 @@ end
 
 if version.nil?
   app_version = ENV["APP_VERSION"].to_s.strip
-  fail_with(app_version.empty? ? "No App Store versions found for #{id}" : "App Store version #{app_version} was not found for #{id}")
+  unless app_version.empty?
+    fail_with("App Store version #{app_version} was not found for #{id}")
+  end
+  if versions.empty?
+    fail_with("No App Store versions found for #{id}")
+  end
+
+  failure_versions = versions.select { |item| FAILURE_STATES.include?(version_state(item)) }
+  if failure_versions.length == versions.length
+    report_scheduled_failure_remediation(failure_versions)
+    fail_with("App Store release health requires remediation; see step summary.") unless health_verified
+    exit 0
+  end
+
+  fail_with("No actionable App Store version found for #{id}")
 end
 
 version_id = version.fetch("id")
@@ -385,7 +417,13 @@ when *SUCCESS_STATES
 when *REVIEW_STATES
   puts "App Store version #{version_string} is #{state}; waiting for Apple approval."
 when *FAILURE_STATES
-  fail_with("App Store version #{version_string} is #{state}; release needs remediation.")
+  message = "App Store version #{version_string} is #{state}; release needs remediation."
+  if ENV["APP_VERSION"].to_s.strip.empty?
+    warn_with("#{message} The approved-release monitor cannot act on this state.")
+    puts message
+  else
+    fail_with(message)
+  end
 when "PREPARE_FOR_SUBMISSION"
   if active_review_submission
     review_state = active_review_submission.dig("attributes", "state")

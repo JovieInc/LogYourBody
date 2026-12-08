@@ -18,7 +18,8 @@
     "test:ci": "turbo run test && pnpm eve:build && pnpm eve:smoke",
     "lint:knowledge": "node scripts/lint-no-specifics.mjs && node scripts/lint-claims.mjs",
     "growth:report": "node packages/shared-lib/scripts/growth-report.mjs",
-    "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs",
+    "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs scripts/agent-context/first-attempt-invariants.test.mjs",
+    "agent-context:check": "node scripts/agent-context/check.mjs",
     "web": "pnpm --filter logyourbody dev",
     "db:migrate": "scripts/web/create-migration.sh",
     "db:schema:check": "bash scripts/neon/check-migration-layout.sh",
@@ -48,7 +49,7 @@
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^21.2.3",
-    "@typescript-eslint/eslint-plugin": "^8.71.0",
+    "@typescript-eslint/eslint-plugin": "^8.71.2",
     "@typescript-eslint/parser": "^8.71.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^9.1.2",
@@ -59,10 +60,10 @@
     "lint-staged": "^15.5.2",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "rollup": "^4.65.0",
-    "turbo": "^2.11.9",
+    "rollup": "^4.67.5",
+    "turbo": "^2.11.10",
     "typescript": "^5.9.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.0"
   },
   "packageManager": "pnpm@10.34.1",
   "engines": {
@@ -75,17 +76,18 @@
       "prismjs": "1.30.0",
       "@xmldom/xmldom": ">=0.8.15",
       "fflate": ">=0.8.3",
-      "postcss": ">=8.5.23",
+      "postcss": "^8.5.32",
       "vite": "7.3.7",
       "undici": "^8.12.2",
       "fast-uri": "^3.1.9",
-      "glob": "^14.0.2",
-      "minimatch": "^11.0.1",
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.10",
+      "cross-spawn": "^7.1.1",
       "source-map-js": "1.2.2",
       "postcss-selector-parser": "7.1.6"
     },
     "patchedDependencies": {
-      "minimatch@11.0.3": "patches/minimatch@11.0.3.patch"
+      "minimatch@11.0.10": "patches/minimatch@11.0.10.patch"
     }
   },
   "lint-staged": {
@@ -108,7 +110,7 @@
     ]
   },
   "dependencies": {
-    "ai": "^7.0.114",
+    "ai": "^7.0.164",
     "eve": "0.27.13",
     "zod": "^4.6.7"
   }

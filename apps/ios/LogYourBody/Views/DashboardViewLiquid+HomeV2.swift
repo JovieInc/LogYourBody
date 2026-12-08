@@ -19,6 +19,24 @@ extension DashboardViewLiquid {
         HomeV2Copy.displayUnit(currentMeasurementSystem)
     }
 
+    var homeV2RecentReadingsSheet: some View {
+        HomeV2RecentReadings(
+            store: healthSyncPresentation,
+            unit: homeV2DisplayUnit,
+            correctionsEnabled: AppServicePorts.analyticsTracker.isFeatureEnabled(
+                flagKey: MetricCorrectionService.featureGate
+            ),
+            ownsSession: authManager.ownsAccountSession,
+            onChanged: {
+                if let userId = authManager.currentUser?.id {
+                    BodyScoreCache.shared.invalidate(for: userId)
+                    BodyScoreRecalculationService.shared.scheduleRecalculation()
+                }
+                Task { await refreshHomeV2AfterWrite(selecting: nil) }
+            }
+        )
+    }
+
     var homeV2InsightMetrics: [BodyMetrics] {
         bodyMetrics.filter {
             !$0.isExcluded && ($0.weight == nil || HomeV2WeightQuality.isWithinSupportedLoggingRange($0.weight))
@@ -40,25 +58,34 @@ extension DashboardViewLiquid {
     }
 
     /// Photo-first Home behind `HomeV2Policy`; the legacy `LaunchTimelineSurface`
-    /// keeps serving when the gate is off. The pager is this metric's calendar day.
+    /// keeps serving when the gate is off. The pager is this metric's calendar day
+    /// unless Slice 1 metric-axis scrub is active.
     func homeV2Surface(for metric: BodyMetrics) -> some View {
         let unit = homeV2DisplayUnit
         let owner = authManager.currentUser?.id
+        let heightCm = authManager.currentUser?.profile?.height
         let todayTimeline = HomeV2TimelinePolicy.Snapshot(
             metrics: HomeV2TimelinePolicy.metrics(onSameDayAs: metric.date, in: bodyMetrics, owner: owner),
             owner: owner
         )
+        let axis = homeV2MetricAxisContext(todayTimeline: todayTimeline)
+        let hero = axis.enabled ? homeV2MetricAxisDisplay(for: metric, heightCm: heightCm) : nil
+        let weightValue = hero?.weightValue
+            ?? HomeV2EditorialPolicy.displayWeight(in: metric, system: currentMeasurementSystem)
+                .map { String(format: "%.1f", $0) }
+            ?? "—"
+        let ffmiValue = hero?.ffmiValue ?? homeV2FFMIValue(metric).map { String(format: "%.1f", $0) }
 
         return HomeV2Surface(
             metric: metric,
-            bodyMetrics: todayTimeline.metrics,
-            timeline: todayTimeline,
+            bodyMetrics: axis.surfaceTimeline.metrics,
+            timeline: axis.surfaceTimeline,
             hasAnyPhotoInHistory: bodyMetrics.contains { PhotoTimelineHUDPolicy.hasUsablePhoto($0) },
             selectedID: Binding(get: { HomeV2TimelinePolicy.EntryID(metric) }, set: selectHomeV2TimelineEntry),
-            weightValue: HomeV2EditorialPolicy.displayWeight(in: metric, system: currentMeasurementSystem)
-                .map { String(format: "%.1f", $0) } ?? "—",
+            weightValue: weightValue,
             weightUnit: unit,
-            ffmiValue: homeV2FFMIValue(metric).map { String(format: "%.1f", $0) },
+            ffmiValue: ffmiValue,
+            bodyFatValue: hero?.bodyFatValue ?? "—",
             stepsValue: homeV2StepsText(for: metric).value,
             stepsDetail: homeV2StepsText(for: metric).detail,
             changeSentence: homeV2Timeline.weightChangeSentence(
@@ -67,7 +94,16 @@ extension DashboardViewLiquid {
             dateText: { formatHUDDate($0.date) },
             loggedSentence: homeV2Logged.map { $0.confirmationText },
             systemState: homeV2SystemState,
+            healthSyncStatus: HealthSyncPresentationPolicy.isEnabled() ? healthSyncPresentation.syncStatus : nil,
+            healthWeightReceipt: healthSyncPresentation.receipt,
+            onRecentReadings: {
+                if let receipt = healthSyncPresentation.receipt {
+                    healthSyncPresentation.dismissReceipt(id: receipt.id)
+                }
+                showsRecentHealthReadings = true
+            },
             onOpenPhoto: { isHomeV2ViewerPresented = true },
+            onAddPhoto: { presentProgressPhotoAttach(for: metric) },
             onViewProgress: { openHomeV2Progress() },
             onViewMetric: { openHomeV2Progress(metric: $0) },
             onTodayDetails: { openHomeV2Context() },
@@ -79,7 +115,23 @@ extension DashboardViewLiquid {
             onDone: { homeV2Logged = nil },
             onUndo: { Task { await undoHomeV2Logged() } },
             onProvenancePresentationChange: { isHomeV2MetricProvenancePresented = $0 },
-            isPhotoScrubNavigating: isHomeV2PhotoScrubNavigating
+            weeklyPhotoPrompt: WeeklyPhotoCheckInPolicy.prompt(
+                metrics: bodyMetrics,
+                dismissedWeekKey: UserDefaults.standard.string(
+                    forKey: WeeklyPhotoCheckInPolicy.dismissedWeekDefaultsKey
+                ),
+                enabled: WeeklyPhotoCheckInPolicy.promptsAreEnabled()
+            ),
+            onAddWeeklyPhoto: { presentWeeklyPhotoCheckIn() },
+            isPhotoScrubNavigating: isHomeV2PhotoScrubNavigating,
+            metricAxisEnabled: axis.enabled,
+            activeTimelineAxis: axis.axis,
+            metricAxisScrubOrder: axis.scrubOrder,
+            metricAxisStatusCopy: axis.statusCopy,
+            ffmiEstimated: hero?.ffmiEstimated ?? false,
+            weightEstimated: hero?.weightEstimated ?? false,
+            bodyFatEstimated: hero?.bodyFatEstimated ?? false,
+            onSelectMetricAxis: selectHomeV2MetricAxis
         )
         .task(id: homeV2StepsRequest(on: metric.date)) {
             guard let ownership = authManager.captureAccountSession() else { return }
@@ -110,11 +162,26 @@ extension DashboardViewLiquid {
     /// The ID remains authoritative when a background refresh inserts, reorders or deletes rows.
     func reconcileHomeV2Timeline(with metrics: [BodyMetrics]) {
         guard layoutMode == .photoTimelineHUD, HomeV2Policy.isEnabled() else { return }
-        let snapshot = HomeV2TimelinePolicy.Snapshot(metrics: metrics, owner: authManager.currentUser?.id)
+        let owner = authManager.currentUser?.id
+        let snapshot = HomeV2TimelinePolicy.Snapshot(metrics: metrics, owner: owner)
         let selected = snapshot.reconcile(homeV2TimelineSelection)
         homeV2Timeline = snapshot
         homeV2TimelineSelection = selected
         selectedIndex = selected.flatMap { snapshot.sourceIndex(for: $0.id) } ?? 0
+        timelinePlayhead.updateContent(
+            metrics: metrics,
+            owner: owner,
+            heightCm: authManager.currentUser?.profile?.height
+        )
+        if case .metric = timelinePlayhead.axis,
+           let playheadID = timelinePlayhead.playhead?.entryID,
+           let index = snapshot.sourceIndex(for: playheadID),
+           let clamped = snapshot.selection(atSourceIndex: index) {
+            homeV2TimelineSelection = clamped
+            selectedIndex = index
+        } else if let selected {
+            timelinePlayhead.select(selected.id)
+        }
     }
 
     func recordHomeV2TimelineSelection(at index: Int) {
@@ -122,6 +189,7 @@ extension DashboardViewLiquid {
               let selection = homeV2Timeline.selection(atSourceIndex: index),
               selection.id.owner == authManager.currentUser?.id else { return }
         homeV2TimelineSelection = selection
+        timelinePlayhead.select(selection.id)
     }
 
     func selectHomeV2TimelineEntry(_ id: HomeV2TimelinePolicy.EntryID) {
@@ -130,6 +198,7 @@ extension DashboardViewLiquid {
               let selection = homeV2Timeline.selection(atSourceIndex: index) else { return }
         homeV2TimelineSelection = selection
         selectedIndex = index
+        timelinePlayhead.select(id)
     }
 
     /// Loading, offline or Apple Health off, in that order; nil when all is well.
@@ -157,7 +226,8 @@ extension DashboardViewLiquid {
             onConnectHealth: {
                 Task { _ = await HealthKitManager.shared.requestAuthorization() }
             },
-            onLogWeight: { presentHomeV2LogSheet(initialTab: 1) }
+            onLogWeight: { presentHomeV2LogSheet(initialTab: 1) },
+            onAddPhoto: { presentProgressPhotoAttach(for: nil) }
         )
         .task(id: homeV2StepsRequest(on: date)) {
             guard let ownership = authManager.captureAccountSession() else { return }

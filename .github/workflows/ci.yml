@@ -112,6 +112,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
       # Tracked sources such as iOS manifests and deploy.yml change outside a
       # single lane. The shadow workflow does not fail CI Summary.
       - name: Verify repository source projection
@@ -125,6 +129,14 @@ jobs:
 
       - name: Test merge-aware local lint scope
         run: node --test scripts/pre-commit-lint.test.mjs
+
+      - name: Test Dependabot PR repair
+        env:
+          COREPACK_HOME: ${{ runner.temp }}/dependabot-source-corepack
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+        run: |
+          node .github/scripts/dependabot-repair-policy.mjs --prime "$PWD"
+          node --test .github/scripts/dependabot-pr-repair.test.mjs .github/scripts/dependabot-repair-policy.test.mjs
 
       - name: Verify repository merge queue policy
         run: node --test .github/scripts/verify-merge-queue-policy.test.mjs
@@ -229,6 +241,9 @@ jobs:
 
       - name: Lint curated knowledge artifacts
         run: pnpm lint:knowledge
+
+      - name: Check agent context budgets and verbatim shards
+        run: pnpm agent-context:check
 
       - name: Test knowledge identity lint
         run: pnpm test:knowledge-lint
@@ -427,11 +442,17 @@ jobs:
           swift-version: '6.1.2'
 
       - name: Install SwiftLint (version pinned with setup-ios-build)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$(sed -n 's/^ *SWIFTLINT_VERSION="\([^"]*\)".*/\1/p' .github/actions/setup-ios-build/action.yml | head -1)"
           [[ -n "$version" ]]
-          curl -fsSL "https://github.com/realm/SwiftLint/releases/download/${version}/swiftlint_linux_amd64.zip" -o "$RUNNER_TEMP/swiftlint.zip"
+          bash "$GITHUB_WORKSPACE/scripts/download-release-asset.sh" \
+            "https://github.com/realm/SwiftLint/releases/download/${version}/swiftlint_linux_amd64.zip" \
+            "https://api.github.com/repos/realm/SwiftLint/releases/assets/430524036" \
+            "26db741d43f2f2dc26c0cf16911100a3e186c3d1dbb59e55ad3ac87b0de4538f" \
+            "$RUNNER_TEMP/swiftlint.zip"
           mkdir -p "$RUNNER_TEMP/swiftlint"
           unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
           echo "SWIFTLINT=$RUNNER_TEMP/swiftlint/swiftlint" >> "$GITHUB_ENV"

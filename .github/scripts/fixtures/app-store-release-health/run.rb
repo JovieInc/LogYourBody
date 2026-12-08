@@ -3,6 +3,14 @@
 require "json"
 require "net/http"
 require "tmpdir"
+require_relative "../../app-store-release-health"
+
+if JSON.parse(ARGV.fetch(0)) == "preflight"
+  # Load the same libraries and initialize signing before timed behavior cases.
+  OpenSSL::PKey::EC.generate("prime256v1")
+  puts JSON.generate(ready: true)
+  exit
+end
 
 $LOADED_FEATURES << "jwt.rb"
 module JWT
@@ -24,6 +32,17 @@ if settings["pending_behind_marketing"]
     { "id" => "old", "attributes" => { "versionString" => "1.1.0", "appVersionState" => "READY_FOR_SALE" } }
   ]
 end
+if settings["rejected_ahead_of_live"]
+  versions = [
+    { "id" => "rejected-120", "attributes" => { "versionString" => "1.2.0", "appVersionState" => "REJECTED" } },
+    { "id" => "live-110", "attributes" => { "versionString" => "1.1.0", "appVersionState" => "READY_FOR_SALE" } }
+  ]
+end
+if settings["rejected_only"]
+  versions = [
+    { "id" => "rejected-120", "attributes" => { "versionString" => "1.2.0", "appVersionState" => "REJECTED" } }
+  ]
+end
 phase = { "id" => "phase-new", "attributes" => { "phasedReleaseState" => settings.fetch("phase", "INACTIVE") } }
 fixture_dir = __dir__
 http = Object.new
@@ -39,6 +58,9 @@ http.define_singleton_method(:request) do |req|
          when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/new/appStoreVersionPhasedRelease"] then status = 404 if settings["phase_404"]
            { data: settings["no_phase"] || settings["phase_404"] ? nil : phase }
          when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/old/appStoreVersionPhasedRelease"] then { data: nil }
+         when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/live-110/appStoreVersionPhasedRelease"] then { data: nil }
+         when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/live-110/build"] then { data: { attributes: { version: "110" } } }
+         when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/rejected-120/appStoreVersionPhasedRelease"] then { data: nil }
          when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/new/build"] then status = 404 if settings["missing_build"]
            { data: { attributes: { version: "130" } } }
          when ["api.appstoreconnect.apple.com", "GET", "/v1/appStoreVersions/old/build"] then { data: { attributes: { version: settings["pending_behind_marketing"] ? "110" : "120" } } }
