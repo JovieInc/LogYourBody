@@ -97,7 +97,7 @@ jobs:
             set -e
             cd apps/ios
             DESTINATION=$(SCHEME=LogYourBodyTiers bash ../../scripts/ios/resolve-simulator-destination.sh)
-            bundle exec fastlane ci_test_unit destination:"$DESTINATION" output_directory:"$UNIT_RESULTS"
+            bundle exec fastlane ci_test_unit destination:"$DESTINATION" destination_ready:true output_directory:"$UNIT_RESULTS"
           ) 2>&1 | tee "$UNIT_RESULTS/unit-tier.log"
           UNIT_STATUS=$?
           set -e
