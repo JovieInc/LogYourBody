@@ -197,6 +197,15 @@ When a non-blocking issue is worth doing, prefer a focused follow-up PR with its
 
 ---
 
+## Plan file size before writing (pre-generation)
+
+Before the first edit, plan the change so every code file stays within the
+Company Guards size-500 ratchet that CI runs (500 lines per code file; a
+baselined file may not grow). Split large new files into modules, and split
+large changes into small sibling PRs. Run `bash scripts/hooks/company-size-local.sh`
+before pushing, and push with hooks enabled. This repo has no PR-level
+line/file cap like Jovie's PR Size Guard.
+
 ## Commits and PRs
 
 ### Commit Messages
