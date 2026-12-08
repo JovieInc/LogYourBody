@@ -1,0 +1,156 @@
+name: Dependabot PR Repair
+
+# Dependabot cannot regenerate docs/REPOSITORY_SOURCES.md, so every manifest or workflow bump
+# fails Detect Changes (CI Summary). After any other commit lands on its branch, Dependabot
+# also refuses to rebase it, so it goes conflicted after the next main merge and sits forever.
+# This job repairs open Dependabot PRs on the repository's own terms: regenerate the
+# projection, or merge main and resolve only generated/lockfile conflicts with the tested
+# resolver. The jovie-bot App pushes the result, so PR CI runs and the native merge queue
+# enrolls the green head. Anything it cannot resolve fails this job loudly, naming the PR.
+#
+# Trust boundary: tools run from the trusted main checkout; the PR worktree is only data.
+# Automated pnpm uses the trusted exact pin with lifecycle and pnpm hooks disabled.
+# Toolchain/npmrc/workspace config updates need a manual lane. The App token is
+# minted after processing and used only by the push step, with hooks disabled.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dependabot-pr-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    name: Repair Dependabot pull requests
+    if: >-
+      github.repository == 'JovieInc/LogYourBody' &&
+      (github.event_name != 'pull_request_target' ||
+        (github.event.pull_request.user.login == 'dependabot[bot]' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         github.actor != 'jovie-bot[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      COREPACK_HOME: ${{ runner.temp }}/dependabot-repair-corepack
+      GIT_CONFIG_NOSYSTEM: '1'
+      GIT_CONFIG_GLOBAL: /dev/null
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: trusted/.nvmrc
+
+      - name: Prime the trusted pnpm pin before reading PR data
+        run: node trusted/.github/scripts/dependabot-repair-policy.mjs --prime "$PWD/trusted"
+
+      - name: Test the repair tool
+        working-directory: trusted
+        run: node --test .github/scripts/dependabot-pr-repair.test.mjs .github/scripts/dependabot-repair-policy.test.mjs
+
+      - name: Prepare repairs
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EVENT_PR:-}" ]; then
+            numbers="$EVENT_PR"
+          else
+            numbers="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+              --jq '.[] | select(.user.login == "dependabot[bot]" and .head.repo.full_name == "'"$GITHUB_REPOSITORY"'") | .number')"
+          fi
+          git -C trusted config merge.correction-ledger.driver \
+            "node $PWD/trusted/scripts/correction-classifier.mjs --merge-driver %O %A %B"
+          : > ready.tsv
+          failed=0
+          for n in $numbers; do
+            pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n")"
+            # GitHub computes mergeability lazily; ask once more if it is still pending.
+            [ "$(jq -r .mergeable <<<"$pr")" != null ] || { sleep 5; pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n")"; }
+            ref="$(jq -r .head.ref <<<"$pr")"; sha="$(jq -r .head.sha <<<"$pr")"
+            mode=regenerate; [ "$(jq -r .mergeable_state <<<"$pr")" = dirty ] && mode=merge
+            git -C trusted fetch -q origin "+refs/heads/$ref:refs/remotes/origin/$ref" main
+            [ "$(git -C trusted rev-parse "origin/$ref")" = "$sha" ] || { echo "::notice::#$n moved during the sweep; next run repairs it"; continue; }
+            rm -rf "pr-$n"; git -C trusted worktree add -q --detach "../pr-$n" "$sha"
+            if out="$(node trusted/.github/scripts/dependabot-pr-repair.mjs \
+                --trusted="$PWD/trusted" --worktree="$PWD/pr-$n" --base=origin/main --mode="$mode" 2>&1)"; then
+              result="$(jq -r .result <<<"${out##*$'\n'}")"
+              if [ "$result" != "$sha" ]; then
+                printf '%s\t%s\t%s\t%s\n' "$n" "$ref" "$sha" "$result" >> ready.tsv
+                echo "#$n ($mode): prepared $result" >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "#$n: projection already fresh" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            else
+              failed=1
+              echo "::error::#$n ($mode) needs a lane: ${out//$'\n'/ }"
+              echo "#$n ($mode): FAILED — $out" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          [ -s ready.tsv ] && echo "push=true" >> "$GITHUB_OUTPUT" || echo "push=false" >> "$GITHUB_OUTPUT"
+
+      - name: Mint the jovie-bot App token
+        id: app-token
+        if: steps.prepare.outputs.push == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          app-id: ${{ vars.JOVIE_BOT_APP_ID }}
+          private-key: ${{ secrets.JOVIE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Push prepared repairs
+        if: steps.prepare.outputs.push == 'true'
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          authorization="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          printf '::add-mask::%s\n' "$authorization"
+          failed=0
+          while IFS=$'\t' read -r n ref sha result; do
+            # Fast-forward only: a head that moved since preparation is left for the next run.
+            if GIT_CONFIG_COUNT=3 \
+                GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+                GIT_CONFIG_KEY_1=http.extraheader GIT_CONFIG_VALUE_1= \
+                GIT_CONFIG_KEY_2=http.extraheader \
+                GIT_CONFIG_VALUE_2="Authorization: Basic ${authorization}" \
+                git -C trusted -c core.hooksPath=/dev/null push \
+                "https://github.com/${GITHUB_REPOSITORY}.git" \
+                "${result}:refs/heads/${ref}"; then
+              echo "#$n: pushed $result over $sha" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              echo "::error::#$n: push of $result to $ref was refused"
+            fi
+          done < ready.tsv
+          exit "$failed"
+
+      - name: Fail loudly on unrepaired pull requests
+        if: steps.prepare.outputs.failed == '1'
+        run: |
+          echo "::error::At least one Dependabot PR could not be repaired; see the step summary."
+          exit 1

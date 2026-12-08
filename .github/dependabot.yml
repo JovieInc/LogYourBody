@@ -15,10 +15,6 @@ updates:
       semver-major-days: 7
       semver-minor-days: 3
       semver-patch-days: 1
-    reviewers:
-      - 'itstimwhite'
-    assignees:
-      - 'itstimwhite'
     commit-message:
       prefix: 'deps'
       prefix-development: 'deps-dev'
@@ -32,6 +28,16 @@ updates:
         patterns:
           - 'react'
           - 'react-dom'
+      # One weekly PR for every safe bump instead of one PR per package. Each bump rewrites
+      # the same manifest fingerprints in docs/REPOSITORY_SOURCES.md, so separate PRs
+      # conflict with each other as soon as one merges. Majors stay separate for the
+      # compatibility lane.
+      npm-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
     ignore:
       - dependency-name: 'next'
         update-types: ['version-update:semver-major']
@@ -48,10 +54,6 @@ updates:
       day: 'monday'
       time: '09:00'
     open-pull-requests-limit: 5
-    reviewers:
-      - 'itstimwhite'
-    assignees:
-      - 'itstimwhite'
     commit-message:
       prefix: 'ci'
       include: 'scope'
@@ -64,3 +66,9 @@ updates:
       codeql-action:
         patterns:
           - 'github/codeql-action'
+      actions-minor-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
