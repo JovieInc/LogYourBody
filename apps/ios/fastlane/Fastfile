@@ -11,6 +11,7 @@
 
 require 'tempfile'
 require 'json'
+require 'open3'
 
 # This is the minimum version number required.
 # Update this, if you use features of a newer version
@@ -627,7 +628,14 @@ platform :ios do
     destination = options[:destination].to_s.strip
     device = destination.empty? ? (options[:device] || "iPhone 16") : nil
     simulator_id = destination[/\Aplatform=iOS Simulator,id=([0-9A-Fa-f-]{36})\z/, 1]
-    if simulator_id
+    # The CI resolver already booted this exact destination and checked its socket.
+    # Check again before reuse in case the socket disappeared after resolution.
+    destination_ready = false
+    if simulator_id && options[:destination_ready].to_s == 'true'
+      socket, status = Open3.capture2('xcrun', 'simctl', 'getenv', simulator_id, 'TESTMANAGERD_SIM_SOCK')
+      destination_ready = status.success? && File.socket?(socket.strip)
+    end
+    if simulator_id && !destination_ready
       # A persistent Mac can report Booted with a stale testmanagerd socket.
       # Restart only the selected simulator; never retry a failed Unit suite.
       # Shutdown also fails for an already stopped device. Boot/readiness must pass.

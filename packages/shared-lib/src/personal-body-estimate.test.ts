@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { estimateOnPhotoStageFindings, homePhotoStageFindings } from './home-stage-reservation';
 import {
   BENEFIT_COPY,
   ENGINE,
@@ -291,15 +292,25 @@ it('scrubs and rotates without starting a fit, and keeps one viewpoint for both 
 it('keeps the estimate inside the photo stage and off the scrubber hot path', () => {
   const surface = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2Surface.swift');
   const hero = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2TimelineHero.swift');
+  const pager = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2TimelinePager.swift');
   const sheet = read('apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift');
   const offer = read('apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet+PersonalBody.swift');
   const stage = read('apps/ios/LogYourBody/Components/PersonalBodyStage.swift');
   const domain = read('apps/ios/LogYourBody/Components/PersonalBodyEstimate.swift');
   const emptyStage = read('apps/ios/LogYourBodyUITests/LogYourBodyUITests.swift');
   expect(surface).toContain('PersonalBodyEstimateStore');
-  expect(surface).toContain('photoAspectRatio');
+  expect(
+    homePhotoStageFindings(
+      surface,
+      read('apps/ios/LogYourBody/Views/HomeV2/HomeV2Tokens.swift'),
+      read('apps/ios/LogYourBody/Views/HomeV2/HomeV2Policy.swift'),
+    ),
+  ).toEqual([]);
+  expect(estimateOnPhotoStageFindings(pager)).toEqual([]);
   expect(hero).not.toContain('stepJob');
   expect(hero).not.toContain('PersonalBodyJobs');
+  expect(pager).not.toContain('stepJob');
+  expect(pager).not.toContain('PersonalBodyJobs');
   expect(domain).toContain('adjust the personal outline for this date');
   expect(domain).toContain('does not measure body fat');
   expect(sheet).toContain('personalBodyOffer');

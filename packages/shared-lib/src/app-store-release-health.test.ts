@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
-function run(settings: Record<string, unknown> = {}) {
+function run(settings: Record<string, unknown> | 'preflight' = {}) {
   const output = execFileSync(
     'ruby',
     [
@@ -17,6 +17,13 @@ function run(settings: Record<string, unknown> = {}) {
   );
   return JSON.parse(output.trim().split('\n').at(-1)!);
 }
+
+// Prepare the cold Ruby runtime under the hook's bounded setup budget. Each
+// release scenario keeps its default five-second deadline and its assertions.
+beforeAll(() => {
+  expect(run('preflight')).toEqual({ ready: true });
+});
+
 function mutations(result: ReturnType<typeof run>, host = 'api.appstoreconnect.apple.com') {
   return result.requests.filter(
     (r: { host: string; method: string }) => r.host === host && r.method !== 'GET',
@@ -233,6 +240,24 @@ describe('release and phased rollout fixture actions', () => {
     expect(result.exit_code).toBe(0);
     expect(mutations(result)).toEqual([]);
     expect(result.summary).not.toContain('requested release of 1.2.0');
+  });
+
+  it('does not fail a scheduled run when the newest version is rejected but a live build remains', () => {
+    const result = run({ rejected_ahead_of_live: true, omit_app_version: true });
+    expect(result.exit_code).toBe(0);
+    expect(mutations(result)).toEqual([]);
+    expect(result.summary).not.toContain('REJECTED');
+  });
+
+  it('fails a manual run when app_version pins a rejected submission', () => {
+    const result = run({ rejected_only: true, app_version: '1.2.0' });
+    expect(result.exit_code).toBe(1);
+  });
+
+  it('exits cleanly on a scheduled run when every App Store version is rejected', () => {
+    const result = run({ rejected_only: true, omit_app_version: true });
+    expect(result.exit_code).toBe(0);
+    expect(mutations(result)).toEqual([]);
   });
 
   it('retains a mandatory pre-release health gate in the submission and monitor workflows', () => {
