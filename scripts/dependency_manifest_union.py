@@ -167,6 +167,17 @@ def _plan(root, name):
     return path, original, _render_package(texts[1], ours, merged)
 
 
+def _plan_lockfile(root, name):
+    path = root / name
+    if repository_docs.local(root, name) != path:
+        raise ValueError("dependency lockfile seed refuses a symlink: " + name)
+    original = _snapshot(path)
+    if _git(root, "show", "AUTO_MERGE:" + name) != original[1]:
+        raise ValueError("dependency lockfile seed refuses worktree edits: " + name)
+    _unmerged_texts(root, name, "dependency lockfile seed")
+    return path, original, _git(root, "show", ":3:" + name)
+
+
 def _owns_lock(lock, original):
     try:
         return os.path.samestat(lock.lstat(), original)
@@ -241,11 +252,12 @@ def _restore_path(root, name, path, original, written, index, staged):
 
 
 @contextmanager
-def _stage_conflicts(root, names):
+def _stage_conflicts(root, names, lockfile_seed=False):
     _git(root, "rev-parse", "--verify", "MERGE_HEAD")
     index_args = ("ls-files", "--stage", "-z", "--", *names)
     original_index = _git(root, *index_args)
-    plan = [_plan(root, name) for name in names]
+    plan = [_plan_lockfile(root, name) if name == "pnpm-lock.yaml" and lockfile_seed
+            else _plan(root, name) for name in names]
 
     def add(env):
         _git(root, "add", "--", *names, env=env)
@@ -274,10 +286,13 @@ def _stage_conflicts(root, names):
             raise refusal from error
         raise
 
-def prepare_dependency_manifest_merge(root, unresolved, refresh):
-    """Stage only pure package manifest conflicts, restoring them if repair fails."""
+def prepare_dependency_manifest_merge(root, unresolved, refresh, lockfile_seed=False):
+    """Stage supported dependency conflicts, restoring them if repair fails."""
     if not unresolved:
         return nullcontext()
-    if not refresh or any(Path(name).name != "package.json" for name in unresolved):
+    if not refresh or any(
+        Path(name).name != "package.json" and not (lockfile_seed and name == "pnpm-lock.yaml")
+        for name in unresolved
+    ):
         raise ValueError("resolve source conflicts first: " + ", ".join(unresolved))
-    return _stage_conflicts(root, unresolved)
+    return _stage_conflicts(root, unresolved, lockfile_seed)

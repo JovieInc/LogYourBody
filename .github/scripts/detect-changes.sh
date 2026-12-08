@@ -12,7 +12,7 @@
 # selected: an unknown diff never skips a required lane.
 set -euo pipefail
 
-web_pattern='^(agent/|evals/|apps/web/|packages/|\.github/actions/|\.github/scripts/|\.github/workflows/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|scripts/|turbo\.json$)'
+web_pattern='^(agent/|evals/|apps/web/|packages/|\.github/actions/|\.github/scripts/|\.github/workflows/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|scripts/|turbo\.json$|AGENTS\.md$|docs/agents/)'
 # Everything the iOS and iOS Launch Quality Gate jobs read: the app, its scripts, the setup
 # actions, the Mac routing that runs them, and the workflows that call them (ios-unit, ios-quality;
 # the release, TestFlight, App Store and UI diagnostics workflows run on main/dispatch only and are not

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { fixture } from './resolve-repository-docs-dependency.test.mjs';
 
 function manifest(spec, script = 'base', extra = {}) {
@@ -244,3 +245,57 @@ for (const changed of ['package.json', 'packages/ui/package.json']) {
     assert.equal(f.state().projection, before.projection);
   });
 }
+
+function lockfileConflict(t) {
+  const f = fixture(t, '.npmrc', 'staged');
+  const file = (name) => join(f.root, name);
+  f.git('commit', '-qm', 'dependency inputs');
+  f.git('branch', 'incoming');
+  writeFileSync(file('pnpm-lock.yaml'), 'branch lock\n');
+  f.git('commit', '-qam', 'branch lock');
+  f.git('switch', '-q', 'incoming');
+  writeFileSync(file('pnpm-lock.yaml'), 'incoming lock\n');
+  f.git('commit', '-qam', 'incoming lock');
+  f.git('switch', '-q', 'dependency');
+  assert.throws(() => f.git('merge', '--no-commit', 'incoming'), { status: 1 });
+  const resolve = (...args) => spawnSync('python3', [
+    fileURLToPath(new URL('./resolve-repository-docs.py', import.meta.url)), '--root', f.root, ...args,
+  ], { env: { ...process.env, PATH: `${file('bin')}:${process.env.PATH}` }, encoding: 'utf8' });
+  return { ...f, file, resolve };
+}
+
+test('incoming lockfile seed refreshes and verifies a conflicted dependency merge', (t) => {
+  const f = lockfileConflict(t);
+  const refused = f.resolve('--refresh-lockfile');
+  assert.notEqual(refused.status, 0, 'incoming seed requires explicit selection');
+  const result = f.resolve('--refresh-lockfile', '--seed-incoming-lockfile');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(f.git('show', ':pnpm-lock.yaml'), 'incoming lock\n');
+  assert.equal(f.git('ls-files', '--unmerged'), '');
+  assert.match(readFileSync(f.file('pnpm-calls'), 'utf8'), /--frozen-lockfile --offline/);
+});
+
+test('incoming lockfile seed preserves an edited conflict and rejects incompatible mode', (t) => {
+  const f = lockfileConflict(t);
+  const originalIndex = f.git('ls-files', '--stage');
+  writeFileSync(f.file('pnpm-lock.yaml'), 'local edits\n');
+  const result = f.resolve('--refresh-lockfile', '--seed-incoming-lockfile');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /refuses worktree edits/);
+  assert.equal(f.git('ls-files', '--stage'), originalIndex);
+  assert.equal(readFileSync(f.file('pnpm-lock.yaml'), 'utf8'), 'local edits\n');
+  assert.notEqual(f.resolve('--verify-lockfile', '--seed-incoming-lockfile').status, 0);
+});
+
+test('incoming lockfile seed restores conflict stages when verification fails', (t) => {
+  const f = lockfileConflict(t);
+  const beforeIndex = f.git('ls-files', '--stage');
+  const beforeLock = readFileSync(f.file('pnpm-lock.yaml'), 'utf8');
+  const beforeProjection = readFileSync(f.file('SOURCES.md'), 'utf8');
+  writeFileSync(f.file('bin/corepack'), '#!/bin/sh\necho verification failed >&2\nexit 17\n', { mode: 0o755 });
+  const result = f.resolve('--refresh-lockfile', '--seed-incoming-lockfile');
+  assert.notEqual(result.status, 0);
+  assert.equal(f.git('ls-files', '--stage'), beforeIndex);
+  assert.equal(readFileSync(f.file('pnpm-lock.yaml'), 'utf8'), beforeLock);
+  assert.equal(readFileSync(f.file('SOURCES.md'), 'utf8'), beforeProjection);
+});
