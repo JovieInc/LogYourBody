@@ -54,11 +54,15 @@ for (const mode of ['--verify-lockfile', '--refresh-lockfile']) {
     assert.match(stale.stdout, /source projection stale/);
     const original = f.state();
     f.script('#!/bin/sh\nexit 23\n');
-    assert.notEqual(f.repair(mode).status, 0, 'failed frozen verification must block source repair');
+    const failed = f.repair(mode);
+    assert.notEqual(failed.status, 0, 'failed frozen verification must block source repair');
+    assert.doesNotMatch(failed.stdout, /^Machine:/m, 'failed repair must not claim a machine receipt');
     assert.deepEqual(f.state(), original);
     f.script('#!/bin/sh\nprintf "%s\\n" "$*" >> pnpm-calls\n');
     const repaired = f.repair(mode);
     assert.equal(repaired.status, 0, repaired.stderr);
+    assert.deepEqual(repaired.stdout.match(/^Machine:.*$/gm),
+      ['Machine: built scripts/resolve-repository-docs.py']);
     assert.match(fs.readFileSync(f.file('pnpm-calls'), 'utf8'),
       /pnpm install --lockfile-only --ignore-scripts --frozen-lockfile --offline/);
     const repairedState = f.state();

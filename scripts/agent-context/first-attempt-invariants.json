@@ -1,0 +1,21 @@
+{
+  "schema": "lyb.first-attempt-invariants/v1",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "mustInclude": [
+        "## Pre-generation",
+        "## Every-layer fix",
+        "## Load-bearing constraints",
+        "linear.app/jovie/issue/JOV-16988"
+      ]
+    },
+    {
+      "path": "docs/agents/ci-and-checks.md",
+      "mustInclude": [
+        "## Positive monitor → Linear invariant",
+        "remediation:<fingerprint>"
+      ]
+    }
+  ]
+}

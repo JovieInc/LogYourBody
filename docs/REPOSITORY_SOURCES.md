@@ -16,7 +16,7 @@ Repository: `JovieInc/LogYourBody`
 A changed fingerprint requires review of its related documentation; it does not prove prose is accurate.
 
 - `.github/workflows/advisory-ai-review.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e92850748e44b4e1b7b8f966dad0ee036ecf455c453a2c4837329bbf104e0f97`)
-- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `9c7033d3182969e87c06209d1df859530c475b6d15d00d8857c50e32d01487be`)
+- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `42565faf137ca71c7ba769967326cddaea8bf75cf18e21e6497fc16a27eed1f1`)
 - `.github/workflows/codeql-analysis.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e37420a26b4176ca77a7f67e4b67223b1bfa104727a9fb1af5c0ffc0dde76b73`)
 - `.github/workflows/codex-auto-fix-ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `3e943ed690246c6dd743d840f05a79e219103e6c4fac9e9495db2985b412c48d`)
 - `.github/workflows/dependabot-auto-merge.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86c9b97d1058a55f4e972f97dbeb88fe579a904b1f763df28b2a8af948e67022`)
@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `fd0362b4ab79293eab66642df785930d85b6ce1e580277917de9a06834920d67`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a416e61d9ae8be3cb1cf1b880c2a93760dae6391becf5a87ab190d2a6bf1fdf0`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `9dddab63a72cfd8ab0906873388388404f156f8228cf0c4114832692c0cd6c96`)
 
 ### `apps/web/package.json`: engines
 
@@ -124,13 +124,13 @@ A changed fingerprint requires review of its related documentation; it does not 
   "embla-carousel-react": "^8.6.0",
   "exifr": "^7.1.3",
   "framer-motion": "^14.0.0",
-  "glob": "^14.0.2",
+  "glob": "^14.0.6",
   "idb": "^8.0.4",
   "input-otp": "^1.5.0",
   "jose": "^6.2.15",
   "js-yaml": "5.4.3",
   "lodash": "^4.18.1",
-  "lucide-react": "^1.55.0",
+  "lucide-react": "^1.84.0",
   "next": "15.5.29",
   "next-themes": "^0.4.6",
   "openai": "^7.38.0",
@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `44b594445680532ea5ddad02d94cf72ca020d986cb5a33fe0edd53dff0735426`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `cb8e1794f8753e38002ee64bc8a333ec292f2d47d217a17564135f0e2abbeec7`)
 
 ### `package.json`: packageManager
 
@@ -213,6 +213,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
+  "agent-context:check": "node scripts/agent-context/check.mjs",
   "build": "turbo run build",
   "check": "pnpm --filter logyourbody check",
   "check:neon-migrations": "bash scripts/neon/check-migration-layout.sh",
@@ -245,7 +246,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "sync:main": "bash scripts/sync-main.sh",
   "test": "turbo run test",
   "test:ci": "turbo run test && pnpm eve:build && pnpm eve:smoke",
-  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs",
+  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs scripts/agent-context/first-attempt-invariants.test.mjs",
   "test:launch-e2e": "pnpm --filter logyourbody exec playwright test tests/e2e/launch-funnel.spec.ts --project=desktop --project=mobile-portrait --workers=1",
   "test:mutation": "turbo run test:mutation --filter=@logyourbody/shared-lib",
   "typecheck": "turbo run typecheck",
@@ -386,8 +387,8 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `31aeed53fc4c3687b29b896dec2105ab1ec24869611f9d17e179dfd437321fe2`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `0680e4dee6bed2a01346101d381c5aed452690cc0cafa48e485faa0da2831680`)
+- `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `820a655afda5fbb85cf76921a436e61107f2580ba55c3bcc0579d471f46a1140`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
@@ -395,7 +396,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `apps/ios/Gemfile.lock` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `8992f4f709e6a672968623357c688fb8e026560bba6041288c1b61eb08ec936d`)
 - `apps/ios/Vendor/JovieKit.source.json` — Immutable canonical JovieKit package manifest; review source updates and rollback (SHA-256 `aeb09f3d323221fb8a1070f27be5f2ab112d924b908ae65856c634d1b4fbaff2`)
 - `packages/shared-lib/turbo.json` — Test cache inputs include immutable native sources and import tool (SHA-256 `f94e3e1b6eba651b21c064b0ce52c5c858e94f940ce1daedf9f2cf5bd563711e`)
-- `.github/scripts/detect-changes.sh` — CI surface detection must preserve native matches under pipefail (SHA-256 `87941ea0acf0ad3f0bf3e729c0c3ca6b33f66b191c838d84bfe18954291587c4`)
+- `.github/scripts/detect-changes.sh` — CI surface detection must preserve native matches under pipefail (SHA-256 `2012c8017840545f1f4475ed30fda940c31ecebdd9389be536c883df2f4f7921`)
 
 ## Pinned shared sources
 
