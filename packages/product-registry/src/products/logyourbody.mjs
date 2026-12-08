@@ -246,6 +246,7 @@ export const logYourBody = {
       { value: 'https://linear.app/jovie/issue/LYB-97', reason: 'LYB-97, Pro intro-offer audit in docs/audits/lyb-97.' },
       { value: 'https://linear.app/jovie/issue/LYB-33', reason: 'LYB-33, related issue cited by the LYB-97 trial audit.' },
       { value: 'https://linear.app/jovie/issue/JOV-7237', reason: 'JOV-7237, Doppler to GitHub sync capacity work cited by the secrets policy.' },
+      { value: 'https://linear.app/jovie/issue/JOV-16988', reason: 'JOV-16988, every-layer fix and first-attempt invariant contract cited in AGENTS.md and docs/agents/ci-and-checks.md.' },
       { value: 'https://itunes.apple.com', reason: 'iTunes lookup API cited by the LYB-97 storefront audit.' },
       { value: 'jov.ie', reason: 'First-party Jovie identity host (issuer contract is endpoints.auth).' },
       { value: 'https://github.com/JovieInc', reason: 'GitHub org page.' },

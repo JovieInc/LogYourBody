@@ -242,6 +242,24 @@ describe('release and phased rollout fixture actions', () => {
     expect(result.summary).not.toContain('requested release of 1.2.0');
   });
 
+  it('does not fail a scheduled run when the newest version is rejected but a live build remains', () => {
+    const result = run({ rejected_ahead_of_live: true, omit_app_version: true });
+    expect(result.exit_code).toBe(0);
+    expect(mutations(result)).toEqual([]);
+    expect(result.summary).not.toContain('REJECTED');
+  });
+
+  it('fails a manual run when app_version pins a rejected submission', () => {
+    const result = run({ rejected_only: true, app_version: '1.2.0' });
+    expect(result.exit_code).toBe(1);
+  });
+
+  it('exits cleanly on a scheduled run when every App Store version is rejected', () => {
+    const result = run({ rejected_only: true, omit_app_version: true });
+    expect(result.exit_code).toBe(0);
+    expect(mutations(result)).toEqual([]);
+  });
+
   it('retains a mandatory pre-release health gate in the submission and monitor workflows', () => {
     const submit = readFileSync(`${root}/.github/workflows/ios-release-loop.yml`, 'utf8');
     expect(submit).toContain('automatic_release:false');
