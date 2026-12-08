@@ -11,7 +11,7 @@ from pathlib import Path
 
 import repository_docs
 from dependency_lockfile_repair import dependency_lockfile_refresh_allowed
-from dependency_pr_body import dependency_pr_body
+from dependency_pr_body import register_dependency_pr_options, dispatch_dependency_pr
 from dependency_manifest_union import prepare_dependency_manifest_merge
 from json_union import _unmerged_texts, union_json
 from python_union import union_python
@@ -326,7 +326,7 @@ def apply_reviewed_audit_pins(root, expected):
     apply_pins(root, expected, resolve_staged)
 
 def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_project_sha256=None,
-            reviewed_audit_sha256=None, lockfile_seed=False):
+            reviewed_audit_sha256=None, lockfile_seed=False, install_output=None):
     root = Path(root).resolve()
     config = json.loads(repository_docs.local(root, "repository-docs.json").read_text())
     output = repository_docs.local(root, config["output"]).relative_to(root).as_posix()
@@ -339,7 +339,9 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
     unresolved = sorted(set(conflicts) - {"", output, LEDGER})
     conflicted_pin = None
     if reviewed_project_sha256 is not None and DIAGNOSTIC_WORKFLOW in unresolved:
-        conflicted_pin = reviewed_conflicted_pin(root, reviewed_project_sha256, reviewed_audit_sha256)
+        conflicted_pin = reviewed_conflicted_pin(
+            root, reviewed_project_sha256, reviewed_audit_sha256,
+        )
         drop = {DIAGNOSTIC_WORKFLOW}
         if conflicted_pin[2] is not None:
             drop.add("scripts/tests/test_runner_routing.py")
@@ -352,8 +354,13 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
         apply_reviewed_audit_pins(root, reviewed_audit_sha256)
         return
     # A conflicted source map is rebuilt from the merged index.
-    if (not refresh_lockfile and not verify_lockfile and reviewed_project_sha256 is None
-            and reviewed_audit_sha256 is None and projection_is_unmerged(root, output)):
+    if (
+        not refresh_lockfile
+        and not verify_lockfile
+        and reviewed_project_sha256 is None
+        and reviewed_audit_sha256 is None
+        and projection_is_unmerged(root, output)
+    ):
         errors = repository_docs.run(root)
         if errors and errors != ["source projection stale: " + output]:
             raise ValueError("; ".join(errors))
@@ -408,7 +415,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
                 else:
                     modes = []
             for mode in modes:
-                run_dependency_lockfile_install(root, mode).check_returncode()
+                run_dependency_lockfile_install(root, mode, stdout=install_output).check_returncode()
             # Refuse inputs changed during verification before staging dependency artifacts.
             if dependency_verification_drift(
                     root, inputs, verified_index, refresh_lockfile is False or verify_lockfile or not modes):
@@ -416,6 +423,7 @@ def resolve(root, refresh_lockfile=False, verify_lockfile=False, reviewed_projec
             # Dependency repairs fingerprint only staged sources, preserving unrelated edits.
             resolve_staged(root, ["pnpm-lock.yaml"] if refresh_lockfile else [], expected_index=verified_index,
                            expected_lockfile=read_verified_react_lockfile(root / "pnpm-lock.yaml"), dependency_inputs=inputs)
+            print("Machine: built scripts/resolve-repository-docs.py")
             return
         if pin_update:
             repository_docs.local(root, pin_update[0]).write_text(pin_update[1])
@@ -435,7 +443,7 @@ def main():
     mode.add_argument("--staged", action="store_true", help="refresh from the Git index before commit")
     mode.add_argument("--refresh-lockfile", action="store_true", help="repair and verify the pnpm lockfile before refreshing docs")
     mode.add_argument("--verify-lockfile", action="store_true", help="verify the frozen pnpm lockfile offline before refreshing docs")
-    parser.add_argument("--dependency-pr-body", metavar="PATH", help="print dependency release notes with HTML code converted to Markdown; never edit the PR (may accompany dependency verification)")
+    register_dependency_pr_options(mode)
     mode.add_argument("--merge-sections", metavar="PATH", help="print a proposed docs merge retaining additive paragraphs or new incoming sections; review and stage explicitly")
     mode.add_argument("--union-json", metavar="PATH", help="print an additive JSON merge from index stages; review and stage explicitly")
     mode.add_argument("--union-python", metavar="PATH", help="print an independent Python function union; review and stage explicitly")
@@ -446,23 +454,18 @@ def main():
     parser.add_argument("--reviewed-project-sha256", help="refresh the diagnostic project pin using an explicitly reviewed merged-project digest")
     parser.add_argument("--reviewed-audit-sha256", help="refresh every current reviewed audit pin using an explicitly reviewed audit digest")
     args = parser.parse_args()
-    if args.dependency_pr_body and any((args.staged, args.merge_sections, args.union_json, args.union_python,
-                                        args.union_manifests, args.union_project, args.merge_ledger,
-                                        args.reviewed_project_sha256, args.reviewed_audit_sha256)):
-        parser.error("--dependency-pr-body can only accompany dependency lockfile repair")
     if args.seed_incoming_lockfile and not args.refresh_lockfile:
         parser.error("--seed-incoming-lockfile requires --refresh-lockfile")
     exclusive = any((
         args.staged, args.refresh_lockfile, args.verify_lockfile, args.merge_sections, args.union_json, args.union_python,
-        args.union_manifests, args.union_project, args.dependency_pr_body,
+        args.union_manifests, args.union_project, args.dependency_pr_body, args.repair_dependency_pr,
     ))
     if exclusive and (args.reviewed_project_sha256 or args.reviewed_audit_sha256):
         parser.error("reviewed digests cannot be combined with another repair mode")
     try:
-        body = dependency_pr_body(Path(args.dependency_pr_body).read_text()) if args.dependency_pr_body else None
-        if args.dependency_pr_body and not (args.refresh_lockfile or args.verify_lockfile):
-            print(body, end="")
-        elif args.merge_sections:
+        if dispatch_dependency_pr(args, resolve):
+            return
+        if args.merge_sections:
             print(merge_sections(args.root, args.merge_sections), end="")
         elif args.union_json:
             print(union_json(args.root, args.union_json), end="")
@@ -490,8 +493,6 @@ def main():
         else:
             resolve(args.root, args.refresh_lockfile, args.verify_lockfile,
                     args.reviewed_project_sha256, args.reviewed_audit_sha256, args.seed_incoming_lockfile)
-            if body is not None:
-                print(body, end="")
     except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(1, "repository-docs: " + str(exc) + "\n")
 

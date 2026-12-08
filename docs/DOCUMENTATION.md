@@ -90,6 +90,8 @@ existing lockfile with pinned Corepack pnpm (frozen, offline, lockfile-only,
 lifecycle scripts disabled) before regenerating and staging only the source map.
 It retains the refusal of unstaged dependency/output edits and pinned-source drift
 without re-resolving unrelated dependencies.
+Successful dependency repair prints a `Machine:` receipt for the PR-owning
+harness; failures print no receipt. The command does not edit the PR body.
 The source registry also fingerprints `pnpm-lock.yaml`, so lockfile-only updates
 must refresh the projection even when no package manifest changes.
 When refresh regenerates the lockfile, the projection fingerprints the
@@ -106,6 +108,13 @@ applies it; the normal guard remains required.
 Pass `--dependency-pr-body body.md` with `--verify-lockfile` or
 `--refresh-lockfile` to prepare the proposal after successful repair. Invalid
 body metadata stops the operation before dependency verification or staging.
+
+For release notes with multiline or nested HTML, use
+`python3 scripts/resolve-repository-docs.py --repair-dependency-pr body.md` to
+validate the body, verify the staged lockfile, refresh the staged projection and
+print the unchanged body with the required machine line. It refuses conflicting
+metadata and verification failures print no body. It does not edit or publish the
+PR; the mention guard still applies.
 
 Both dependency modes also require staged `repository-docs.json` changes before
 invoking pnpm, keeping parity checks and output selection on reviewed configuration.

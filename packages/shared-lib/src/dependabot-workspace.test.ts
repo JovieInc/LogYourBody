@@ -23,6 +23,16 @@ describe('Dependabot pnpm workspace updates (LYB-357)', () => {
     expect(updates[0].directory).toBe('/');
     expect(updates[0].directories).toBeUndefined();
     expect(updates[0].groups?.['react-runtime']).toEqual({ patterns: ['react', 'react-dom'] });
+    // Safe bumps share one PR so they cannot conflict on the generated source map,
+    // and nobody is asked to review them (machines review code).
+    expect(updates[0].groups?.['npm-minor-patch']).toEqual({
+      patterns: ['*'],
+      'update-types': ['minor', 'patch'],
+    });
+    for (const update of config.updates) {
+      expect(update.reviewers).toBeUndefined();
+      expect(update.assignees).toBeUndefined();
+    }
     expect(updates[0].schedule.interval).toBe('weekly');
     expect(updates[0]['open-pull-requests-limit']).toBeGreaterThan(0);
     expect(updates[0].cooldown).toEqual({

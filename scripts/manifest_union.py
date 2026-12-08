@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import repository_docs
+from dependency_lockfile_repair import dependency_install_command
 from json_union import _skip, _parse_json_node
 from audit_registration_union import _resolve_registration
 
@@ -349,7 +350,7 @@ def run_dependency_lockfile_install(root, mode, **options):
     lockfile = repository_docs.local(root, "pnpm-lock.yaml")
     frozen_bytes = lockfile.read_bytes() if "--frozen-lockfile" in mode else None
     completed = subprocess.run(
-        ["corepack", "pnpm", "install", "--lockfile-only", "--ignore-scripts", *mode],
+        dependency_install_command(root, mode),
         cwd=root, **options,
     )
     if frozen_bytes is not None:
