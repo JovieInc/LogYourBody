@@ -1,0 +1,33 @@
+{
+  "docs/agents/repository-overview.md": ["## Repository Overview"],
+  "docs/agents/project-context.md": ["## Project Context"],
+  "docs/agents/gbrain.md": ["## Brain-First Knowledge (gbrain)"],
+  "docs/agents/workflow.md": [
+    "## Branching Model",
+    "## Fully Autonomous Development Cycles",
+    "## Commits and PRs"
+  ],
+  "docs/agents/ci-and-checks.md": ["## CI and Required Checks"],
+  "docs/agents/product-registry.md": ["## Canonical Product Registry"],
+  "docs/agents/feature-flags.md": ["## Feature Flags & Safety (Statsig)"],
+  "docs/agents/monorepo.md": ["## Monorepo + pnpm/Turbo Expectations"],
+  "docs/agents/ios.md": [
+    "## Platform-Specific Guidelines",
+    "## Working with the iOS App"
+  ],
+  "docs/agents/web.md": ["## Working with the Web App"],
+  "docs/agents/code-style.md": ["## Code Style Guidelines"],
+  "docs/agents/design-system.md": ["## Design System"],
+  "docs/agents/auth-and-data.md": ["## Authentication & Data"],
+  "docs/agents/testing.md": ["## Testing"],
+  "docs/agents/migration-notes.md": ["## Migration Notes"],
+  "docs/agents/ai-agents.md": ["## Working with AI Agents"],
+  "docs/agents/change-management.md": [
+    "## Change Management Discipline (formerly `.windsurf/rules/ios-rules.md`)"
+  ],
+  "docs/agents/vendor-adapters.md": ["## Vendor Adapter Rule (Platform Boundary)"],
+  "docs/agents/security.md": ["## Security Considerations"],
+  "docs/agents/getting-help.md": ["## Getting Help"],
+  "docs/agents/quick-reference.md": ["## Quick Reference for Agents"],
+  "docs/agents/repository-documentation.md": ["## Repository documentation"]
+}
