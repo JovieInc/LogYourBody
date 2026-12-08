@@ -69,3 +69,13 @@ Runs on **pushes to `main`** (after merge). Jobs:
 
 ---
 
+## Positive monitor → Linear invariant
+
+Scheduled health checks, synthetic probes, and remediation intakes must **dedupe** production signals before Linear intake. File or reopen **one** issue per stable fingerprint with a `remediation:<fingerprint>` label; never open a new issue per probe retry, per-check flake, or rate-limit backoff.
+
+When the Linear API is rate-limited, defer visibly (`unknown`, not healthy) and retry on the next schedule; do not resolve the underlying incident or claim the monitored surface is green.
+
+Before adding a monitor that files to Linear, fix aggregation at the source (batch failures, fingerprint idempotency) and add the invariant or test that would have caught one-off noise ([JOV-16988](https://linear.app/jovie/issue/JOV-16988)).
+
+---
+

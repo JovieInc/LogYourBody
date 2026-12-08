@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { proveAgentsSplit } from './prove-agents-split.mjs';
+import { proveFirstAttemptInvariants } from './first-attempt-invariants.mjs';
 
 export const budgets = {
   'AGENTS.md': 6000,
@@ -63,7 +64,17 @@ export function evaluate(root) {
   const proof = proveAgentsSplit(root);
   if (!proof.ok) errors.push(...proof.errors);
 
-  return { ok: errors.length === 0, sizes, errors, warnings, proof };
+  const firstAttempt = proveFirstAttemptInvariants(root);
+  if (!firstAttempt.ok) errors.push(...firstAttempt.errors);
+
+  return {
+    ok: errors.length === 0,
+    sizes,
+    errors,
+    warnings,
+    proof,
+    firstAttempt,
+  };
 }
 
 if (

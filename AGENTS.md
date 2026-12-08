@@ -12,6 +12,22 @@ Company canon: `JovieInc/ci canon/COMPANY.md` (applies in full). This file is th
 - Launch and core work ships **live** (contract v2 §1.16): no default-off, percentage, or allowlist flags; gate only non-core risky work with Statsig.
 - Never push to `main`, bypass required checks or the merge queue, use npm or yarn, hide launch/core work behind flags, relax security or quality gates, or change CI or branch protection unless explicitly requested.
 
+## Pre-generation
+
+Read **Load-bearing constraints** before generating or fixing code. Positive invariants live in core or the cited shard; `pnpm agent-context:check` enforces them ([JOV-16988](https://linear.app/jovie/issue/JOV-16988)).
+
+## Every-layer fix
+
+Never fix a problem with only a guardrail at one layer. Fix the code that generates the behavior, architecture that permits it, process/review that let it ship, and the invariant/check that should have caught it ([JOV-16988](https://linear.app/jovie/issue/JOV-16988)).
+
+## Load-bearing constraints
+
+| Constraint | Home | When |
+| --- | --- | --- |
+| CI, checks, monitor→Linear filing | [ci-and-checks](docs/agents/ci-and-checks.md) | Monitors, remediation intake, cron, CI edits |
+| Smart link `/l/{code}` URL shape | — | **N/A:** no smart-links generator in this repo (Jovie owns `POST /api/links`) |
+| iOS / web / monorepo / registry | [Load context on demand](#load-context-on-demand) | Platform and domain tasks |
+
 ## Load context on demand
 
 | When | Read |
@@ -20,7 +36,7 @@ Company canon: `JovieInc/ci canon/COMPANY.md` (applies in full). This file is th
 | Product mission and scope | [project-context](docs/agents/project-context.md) |
 | Prior decisions (gbrain) | [gbrain](docs/agents/gbrain.md) |
 | Branching, autonomous ship loop, commits, PRs | [workflow](docs/agents/workflow.md) |
-| CI and required checks | [ci-and-checks](docs/agents/ci-and-checks.md) |
+| CI, checks, monitor→Linear invariant | [ci-and-checks](docs/agents/ci-and-checks.md) |
 | Product registry | [product-registry](docs/agents/product-registry.md) |
 | Feature flags and §1.16 | [feature-flags](docs/agents/feature-flags.md) |
 | pnpm and Turborepo | [monorepo](docs/agents/monorepo.md) |

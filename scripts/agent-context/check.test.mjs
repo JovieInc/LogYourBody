@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { evaluate } from './check.mjs';
 import { proveAgentsSplit } from './prove-agents-split.mjs';
+import { proveFirstAttemptInvariants } from './first-attempt-invariants.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -13,6 +14,12 @@ test('agent context gate passes on repository tree', () => {
   const result = evaluate(root);
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.ok(result.sizes['AGENTS.md'] <= 6000);
+});
+
+test('first-attempt positive invariants are present', () => {
+  const result = proveFirstAttemptInvariants(root);
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.ok(result.rules > 0);
 });
 
 test('verbatim section proof covers every baseline heading', () => {
