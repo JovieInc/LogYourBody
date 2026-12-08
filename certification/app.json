@@ -6,13 +6,13 @@
   "policy": "JovieInc/ci canon/PUBLIC-APP-CERTIFICATION.md (applies in full; this file is the app config)",
   "goldenPath": {
     "stages": [
-      { "id": "visit", "kind": "entry", "surface": "web", "oracle": "A first-time visitor understands within the first screen that LogYourBody is an iPhone app that puts weight, body fat, lean mass and progress photos on one private timeline, sees the price, and has one working next step (install or request access). No error, offline or placeholder state is shown as the product." },
-      { "id": "install", "kind": "entry", "surface": "web", "oracle": "Download / iOS links lead to the App Store listing or TestFlight invite path for LogYourBody, never back to the same waitlist form." },
-      { "id": "sign-in", "kind": "signup", "surface": "ios", "oracle": "The canary signs in with Apple and lands as itself (its own name), never on the paid surface while unauthenticated." },
-      { "id": "onboarding", "kind": "onboarding", "surface": "ios", "oracle": "Onboarding takes the canary's weight and body-fat inputs and reflects them back (composition reveal shows the canary's own numbers, labelled measured or estimated); profile asks only what is missing." },
-      { "id": "first-value", "kind": "first-value", "surface": "ios", "oracle": "Today's logged weight appears on the body timeline at today's date as Measured, with the trend visible." },
-      { "id": "paywall", "kind": "paid-conversion", "surface": "ios", "oracle": "The paywall shows the live StoreKit price ($9.99/month or $69.99/year, 3-day trial) and what Premium adds over the free alternative; a sandbox purchase with the canary unlocks Premium." },
-      { "id": "survives", "kind": "retention", "surface": "ios", "oracle": "After relaunch the logged entry and the Premium entitlement are still there." }
+      { "id": "visit", "kind": "entry", "surface": "web", "oracle": "A first-time visitor understands within the first screen that LogYourBody is an iPhone app that puts weight, body fat, lean mass and progress photos on one private timeline, sees the price, and has one working next step (install or request access). No error, offline or placeholder state is shown as the product.", "oraclePattern": "private.*(timeline|iPhone).*(weight|body fat|progress photo)|Reference pricing:\\s*\\$[0-9]" },
+      { "id": "install", "kind": "entry", "surface": "web", "oracle": "Download / iOS links lead to the App Store listing or TestFlight invite path for LogYourBody, never back to the same waitlist form.", "oraclePattern": "(Request early access|Download for iPhone|LogYourBody for iPhone)" },
+      { "id": "sign-in", "kind": "signup", "surface": "ios", "oracle": "The canary signs in with Apple and lands as itself (its own name), never on the paid surface while unauthenticated.", "oraclePattern": "Sign in with Apple" },
+      { "id": "onboarding", "kind": "onboarding", "surface": "ios", "oracle": "Onboarding takes the canary's weight and body-fat inputs and reflects them back (composition reveal shows the canary's own numbers, labelled measured or estimated); profile asks only what is missing.", "oraclePattern": "(body_score_onboarding|Enter my numbers|body_score_reveal)" },
+      { "id": "first-value", "kind": "first-value", "surface": "ios", "oracle": "Today's logged weight appears on the body timeline at today's date as Measured, with the trend visible.", "oraclePattern": "Measured" },
+      { "id": "paywall", "kind": "paid-conversion", "surface": "ios", "oracle": "The paywall shows the live StoreKit price ($9.99/month or $69.99/year, 3-day trial) and what Premium adds over the free alternative; a sandbox purchase with the canary unlocks Premium.", "oraclePattern": "(\\$9\\.99|3-day trial|Premium)" },
+      { "id": "survives", "kind": "retention", "surface": "ios", "oracle": "After relaunch the logged entry and the Premium entitlement are still there.", "oraclePattern": "(Premium|Measured)" }
     ],
     "flows": {
       "web": "certification/flows/web.mjs",

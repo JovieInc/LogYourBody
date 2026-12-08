@@ -242,6 +242,9 @@ jobs:
       - name: Lint curated knowledge artifacts
         run: pnpm lint:knowledge
 
+      - name: Check agent context budgets and verbatim shards
+        run: pnpm agent-context:check
+
       - name: Test knowledge identity lint
         run: pnpm test:knowledge-lint
 
