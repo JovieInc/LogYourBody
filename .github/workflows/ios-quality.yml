@@ -114,12 +114,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          if ! digest="$(python3 .github/scripts/launch-quality-inputs.py)" || [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+          if ! digest="$(python3 -I .github/scripts/launch-quality-inputs.py)" || [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
             echo '::warning::Launch Quality inputs are not fully known; running the full audit.'
             exit 0
           fi
           if [[ "$RECEIPT_MODE" == 'ci' ]]; then
-            run_id="$(python3 .github/scripts/launch-quality-receipt.py "$digest")" || run_id=''
+            run_id="$(python3 -I .github/scripts/launch-quality-receipt.py "$digest")" || run_id=''
             if [[ "$run_id" =~ ^[0-9]+$ ]]; then
               echo 'reused=true' >> "$GITHUB_OUTPUT"
               echo "Launch Quality reused input hash \`$digest\` from [passing run $run_id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id). This is not fresh exact-SHA evidence." >> "$GITHUB_STEP_SUMMARY"

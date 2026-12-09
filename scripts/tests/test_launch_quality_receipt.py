@@ -138,6 +138,8 @@ def test_canary_uses_native_audit_but_cannot_read_or_skip_it():
     assert "github.ref == 'refs/heads/main'" in canary
     resolver = quality.split("id: launch-receipt", 1)[1].split("- name:", 1)[0]
     assert resolver.index("if [[ \"$RECEIPT_MODE\" == 'ci' ]]") < resolver.index("launch-quality-receipt.py")
+    assert "python3 -I .github/scripts/launch-quality-inputs.py" in resolver
+    assert "python3 -I .github/scripts/launch-quality-receipt.py" in resolver
     audit = quality.split("id: native-audit", 1)[1].split("- name:", 1)[0]
     assert "if: steps.launch-receipt.outputs.reused != 'true'" in audit
     assert "run: bash scripts/ios/launch-quality-audit.sh" in audit
