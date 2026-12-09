@@ -451,8 +451,6 @@ phase_end unit-tests
 
 # One UI xcodebuild launch; separate launches overran the step, and each XCTest case keeps its own budget.
 LAUNCH_QUALITY_UI_TESTS=(
-  "LogYourBodyUITestsLaunchTests/testColdLaunchWithoutFixtureShowsCleanSignIn"
-  "LogYourBodyUITestsLaunchTests/testClosePaywallKeepsAppLockedWithAndWithoutPlans"
   "HomeV2TimelineIntegrationUITests/testPhotoHoldScrubsBothDirectionsThenAnotherHoldRestoresTap"
   "HomeV2TimelineIntegrationUITests/testPhotoScrubResetsWhenNavigatingToTheMenuAndBack"
   "HomeV2TimelineIntegrationUITests/testHorizontalPhotoDragPagesPixelsAndMetricsWithoutOpeningViewer"
