@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -110,6 +111,15 @@ def test_swiftlint_download_handles_http_failures(
         tool = tools / name
         tool.write_text("#!/usr/bin/env bash\necho 'fixture-old-version'\n")
         tool.chmod(0o755)
+    swift_lib = tmp_path / "swift-toolchain" / "lib"
+    (swift_lib / "swift").mkdir(parents=True)
+    (swift_lib / "libsourcekitdInProc.so").touch()
+    target_info = json.dumps({"paths": {"runtimeResourcePath": str(swift_lib / "swift")}})
+    swift = tools / "swift"
+    swift.write_text("#!/usr/bin/env python3\nimport sys\n"
+                     "assert sys.argv[1:] == ['-print-target-info']\n"
+                     f"print({target_info!r})\n")
+    swift.chmod(0o755)
     path_output = tmp_path / "github-path"
     env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}",
            "RUNNER_TOOL_CACHE": str(tmp_path / "cache"), "GITHUB_PATH": str(path_output),
@@ -138,7 +148,9 @@ def test_swiftlint_download_handles_http_failures(
         if installer == "macos":
             assert path_output.read_text() == f"{installed.parent}\n"
         else:
-            assert f"SWIFTLINT={installed}\n" in path_output.read_text()
+            assert path_output.read_text() == (
+                f"SWIFTLINT={installed}\nLINUX_SOURCEKIT_LIB_PATH={swift_lib}\n"
+            )
     else:
         assert not installed.exists()
         assert not path_output.exists()

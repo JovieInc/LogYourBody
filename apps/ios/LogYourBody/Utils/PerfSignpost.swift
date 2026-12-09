@@ -22,7 +22,8 @@ enum PerfSignpost {
     /// if `timeline_photo_decode` drops out of this list.
     static let registeredNames = [
         "timeline_photo_decode",
-        "stats_series"
+        "stats_series",
+        "health_import_batch"
     ]
 
     #if LYB_PERF_TRACE

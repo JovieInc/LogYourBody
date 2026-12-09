@@ -176,4 +176,75 @@ final class DashboardViewModelHealthSyncWiringTests: XCTestCase {
         XCTAssertEqual(viewModel.bodyMetrics.first?.id, localMetric.id)
         XCTAssertEqual(viewModel.bodyMetrics.first?.dataSource, "manual")
     }
+
+
+    private final class RecordingErrorVendor: ErrorTrackingVendor {
+        private(set) var capturedErrors: [Error] = []
+
+        func start() {}
+        func setTag(value: String, key: String) {}
+        func setUser(id: String) {}
+        func setExtra(value: String, key: String) {}
+        func capture(error: Error) { capturedErrors.append(error) }
+        func addBreadcrumb(
+            level: ErrorTrackingService.BreadcrumbLevel, category: String,
+            message: String, data: [String: String]?
+        ) {}
+    }
+
+    private func stepReadFixture() throws -> (AuthManager, RecordingErrorVendor, ErrorReporter) {
+        let userId = "dashboard_locked_\(UUID().uuidString)"
+        let authManager = AuthManager()
+        authManager.currentUser = LocalUser(
+            id: userId, email: "locked@example.com", name: "Locked",
+            avatarUrl: nil, profile: nil, onboardingCompleted: true
+        )
+        authManager.authSession = .localFixture(
+            subject: userId, email: "locked@example.com", name: "Locked"
+        )
+        let vendor = RecordingErrorVendor()
+        let reporter = ErrorReporter(errorTracking: ErrorTrackingService(vendor: vendor))
+        return (authManager, vendor, reporter)
+    }
+
+    func testLockedStepReadWritesNothingAndReportsNothing() async throws {
+        let (authManager, vendor, reporter) = try stepReadFixture()
+        var writes: [DailyMetrics] = []
+        let locked = NSError(
+            domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue
+        )
+        let viewModel = DashboardViewModel(
+            healthSyncCoordinator: MockHealthSyncCoordinator(),
+            todayStepCountLoader: { throw locked },
+            dailyStepLoader: { _, _ in nil },
+            dailyStepWriter: { metrics, _ in writes.append(metrics) },
+            errorReporter: reporter
+        )
+
+        await viewModel.syncStepsFromHealthKit(
+            authManager: authManager, realtimeSyncManager: RealtimeSyncManager.shared
+        )
+
+        XCTAssertTrue(writes.isEmpty, "A locked read must not persist a partial count")
+        XCTAssertNil(viewModel.dailyMetrics)
+        XCTAssertTrue(vendor.capturedErrors.isEmpty, "A locked read is an expected pause, not an error")
+    }
+
+    func testOtherStepReadFailuresStillReport() async throws {
+        let (authManager, vendor, reporter) = try stepReadFixture()
+        let failure = NSError(domain: HKErrorDomain, code: HKError.Code.errorNoData.rawValue)
+        let viewModel = DashboardViewModel(
+            healthSyncCoordinator: MockHealthSyncCoordinator(),
+            todayStepCountLoader: { throw failure },
+            dailyStepLoader: { _, _ in nil },
+            dailyStepWriter: { _, _ in },
+            errorReporter: reporter
+        )
+
+        await viewModel.syncStepsFromHealthKit(
+            authManager: authManager, realtimeSyncManager: RealtimeSyncManager.shared
+        )
+
+        XCTAssertEqual(vendor.capturedErrors.count, 1)
+    }
 }

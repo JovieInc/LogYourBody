@@ -170,6 +170,9 @@ final class HealthSyncCoordinator: ObservableObject, HealthSyncCoordinating {
                 syncStatus.reduce(result.imported == 0 ? .noNewData(at: now()) : .refreshFinished(at: now()))
             case .denied:
                 recordPermissionLoss()
+            case .deferred:
+                // Locked device: the next unlock/foreground refresh retries.
+                break
             case .unavailable, .failed:
                 syncStatus.reduce(.refreshFailed)
             case .inactive, .busy:
@@ -391,6 +394,14 @@ final class HealthSyncCoordinator: ObservableObject, HealthSyncCoordinating {
             }
             syncStatus.reduce(hasNewData ? .refreshFinished(at: now()) : .noNewData(at: now()))
         } catch {
+            // A locked device returns `errorDatabaseInaccessible` from the read.
+            // Restore the status the attempt started from and leave the last
+            // success timestamp (and every import cursor) untouched; the next
+            // foreground or observer refresh retries.
+            if HealthKitReadFailurePolicy.isProtectedDataUnavailable(error) {
+                if refreshID == attempt { syncStatus.reduce(.refreshDeferred) }
+                return
+            }
             let event = failureEvent(for: error)
             if refreshID == attempt { syncStatus.reduce(event) }
             if event == .authorizationDenied || event == .authorizationRevoked { return }

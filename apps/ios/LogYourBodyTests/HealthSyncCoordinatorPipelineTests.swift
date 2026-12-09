@@ -305,7 +305,7 @@ final class HealthSyncCoordinatorPipelineTests: XCTestCase {
         let rows: [(HealthKitSmartScaleRefreshResult, HealthSyncState, Bool)] = [
             (.inactive, .unavailable, false), (.busy, .unavailable, false),
             (.denied, .permissionNeeded, false), (.unavailable, .unavailable, false),
-            (.failed, .unavailable, false),
+            (.failed, .unavailable, false), (.deferred, .unavailable, false),
             (HealthKitSmartScaleRefreshResult(outcome: .refreshed), .updated, true),
             (HealthKitSmartScaleRefreshResult(outcome: .refreshed, imported: 1), .updated, true)
         ]
@@ -330,6 +330,39 @@ final class HealthSyncCoordinatorPipelineTests: XCTestCase {
                 XCTAssertEqual(manager.smartScaleRefreshCallCount, 1, "Denial must not schedule another attempt")
             }
         }
+    }
+
+    func testLockedDeviceRefreshDefersWithoutFailureOrTimestampAdvance() async throws {
+        let manager = MockHealthKitSyncManager()
+        var now = Date(timeIntervalSince1970: 1_000)
+        let coordinator = HealthSyncCoordinator(healthKitManager: manager, now: { now })
+        try await coordinator.syncWeightFromHealthKit()
+        let previousSync = coordinator.lastSuccessfulSync
+        XCTAssertEqual(coordinator.syncState, .updated)
+
+        now = now.addingTimeInterval(60)
+        manager.syncWeightError = NSError(
+            domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue
+        )
+
+        try await coordinator.syncWeightFromHealthKit()
+
+        XCTAssertEqual(coordinator.syncState, .updated, "A locked read is not a failure")
+        XCTAssertEqual(coordinator.lastSuccessfulSync, previousSync)
+        XCTAssertEqual(manager.syncWeightFromHealthKitCallCount, 2, "No implicit retry")
+    }
+
+    func testLockedDeviceStepRefreshDoesNotThrowOrMarkUnavailableSuccess() async throws {
+        let manager = MockHealthKitSyncManager()
+        manager.syncStepsError = NSError(
+            domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue
+        )
+        let coordinator = HealthSyncCoordinator(healthKitManager: manager)
+
+        try await coordinator.syncStepsFromHealthKit()
+
+        XCTAssertEqual(coordinator.syncState, .unavailable)
+        XCTAssertNil(coordinator.lastSuccessfulSync)
     }
 
     func testBackgroundDeliveryDenialIsSilentAndDoesNotRetry() async {

@@ -21,6 +21,9 @@ enum HealthSyncState: Equatable, CaseIterable {
         /// A completed, successful read with no new samples; never evidence of denial.
         case noNewData(at: Date)
         case refreshFailed
+        /// The attempt stopped before reading because the device was locked.
+        /// Restores the state the refresh started from; never a failure.
+        case refreshDeferred
         case authorizationDenied
         case authorizationRevoked
         case authorizationGranted
@@ -31,6 +34,7 @@ enum HealthSyncState: Equatable, CaseIterable {
 struct HealthSyncStateReducer: Equatable {
     private(set) var state: HealthSyncState = .unavailable
     private(set) var lastSuccessfulSync: Date?
+    private var stateBeforeRefresh: HealthSyncState = .unavailable
 
     mutating func reduce(_ event: HealthSyncState.Event) {
         switch event {
@@ -48,6 +52,7 @@ struct HealthSyncStateReducer: Equatable {
     private mutating func reduceRefresh(_ event: HealthSyncState.Event) {
         switch event {
         case .refreshStarted:
+            if state != .checking { stateBeforeRefresh = state }
             state = .checking
         case .refreshFinished(let date), .noNewData(let date):
             guard state == .checking else { return }
@@ -57,6 +62,8 @@ struct HealthSyncStateReducer: Equatable {
             state = .unavailable
         case .noNetwork:
             state = .offline
+        case .refreshDeferred:
+            if state == .checking { state = stateBeforeRefresh }
         case .authorizationDenied, .authorizationRevoked, .authorizationGranted:
             break
         }

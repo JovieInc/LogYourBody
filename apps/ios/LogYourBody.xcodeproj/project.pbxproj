@@ -64,6 +64,7 @@
 		DB6F742008744039AA49CA01 /* HomeV2ShareRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6F742008744039AA49CA02 /* HomeV2ShareRecoveryUITests.swift */; };
 		A62E114302EC00A5A0070201 /* HealthKitImportOwnershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62E114302EC00A5A0070202 /* HealthKitImportOwnershipTests.swift */; };
 		C23900000000000000000001 /* HealthImportIdempotencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23900000000000000000002 /* HealthImportIdempotencyTests.swift */; };
+		C2A400000000000000000015 /* HealthKitImportBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A400000000000000000016 /* HealthKitImportBatchTests.swift */; };
 		E9A811932F40800000C0A701 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9A811922F40800000C0A701 /* PrivacyInfo.xcprivacy */; };
 		0183C845E0301D4B10100ACE /* BodyMetricAppIntentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC71479CEEDEAD772518C5E9 /* BodyMetricAppIntentsTests.swift */; };
 		022D79AC5B1840BC58FB7D70 /* BodyMetricContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB121088934BE398599BE39A /* BodyMetricContractTests.swift */; };
@@ -481,6 +482,9 @@
 		ADF1F6BC2ED4C69F00745F33 /* UnitConversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF1F6BB2ED4C69F00745F33 /* UnitConversion.swift */; };
 		ADF1F6BE2ED58E3F00745F33 /* HealthSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF1F6BD2ED58E3F00745F33 /* HealthSyncCoordinator.swift */; };
 		F1B245000000000000000002 /* HealthSyncPresentationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1B245000000000000000001 /* HealthSyncPresentationStore.swift */; };
+		C2A400000000000000000013 /* HealthKitSmartScaleRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A400000000000000000014 /* HealthKitSmartScaleRefresh.swift */; };
+		C2A400000000000000000011 /* HealthKitImportBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A400000000000000000012 /* HealthKitImportBatch.swift */; };
+		C2A400000000000000000017 /* HealthKitSampleBatchCommit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A400000000000000000018 /* HealthKitSampleBatchCommit.swift */; };
 		ADFC6A2D2E188FD5004FCE40 /* HKRawSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADFC6A2C2E188FD5004FCE40 /* HKRawSample.swift */; };
 		ADFF001E313D59B6006E3A22 /* BodyScoreOnboardingFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADFF001D313D59B6006E3A22 /* BodyScoreOnboardingFlowView.swift */; };
 		B0BCDE6BE3E9D61B8CF9F3B5 /* BackgroundPhotoUploadServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C616D3012947DD91D1BEF39 /* BackgroundPhotoUploadServiceTests.swift */; };
@@ -729,6 +733,7 @@
 		DB6F742008744039AA49CA02 /* HomeV2ShareRecoveryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeV2ShareRecoveryUITests.swift; sourceTree = "<group>"; };
 		A62E114302EC00A5A0070202 /* HealthKitImportOwnershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportOwnershipTests.swift; sourceTree = "<group>"; };
 		C23900000000000000000002 /* HealthImportIdempotencyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthImportIdempotencyTests.swift; sourceTree = "<group>"; };
+		C2A400000000000000000016 /* HealthKitImportBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportBatchTests.swift; sourceTree = "<group>"; };
 		E9A811922F40800000C0A701 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		012FFE30028F04055FFF6538 /* DSTrendIndicator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DSTrendIndicator.swift; path = DesignSystem/Atoms/DSTrendIndicator.swift; sourceTree = "<group>"; };
 		01BD02DCEF0318DCF497AA0D /* HomeV2SystemStates.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2SystemStates.swift; sourceTree = "<group>"; };
@@ -1188,6 +1193,9 @@
 		ADF1F6BB2ED4C69F00745F33 /* UnitConversion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnitConversion.swift; sourceTree = "<group>"; };
 		ADF1F6BD2ED58E3F00745F33 /* HealthSyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSyncCoordinator.swift; sourceTree = "<group>"; };
 		F1B245000000000000000001 /* HealthSyncPresentationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthSyncPresentationStore.swift; path = HealthSyncPresentationStore.swift; sourceTree = "<group>"; };
+		C2A400000000000000000014 /* HealthKitSmartScaleRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitSmartScaleRefresh.swift; sourceTree = "<group>"; };
+		C2A400000000000000000012 /* HealthKitImportBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportBatch.swift; sourceTree = "<group>"; };
+		C2A400000000000000000018 /* HealthKitSampleBatchCommit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitSampleBatchCommit.swift; sourceTree = "<group>"; };
 		ADF287A72E14AFA900198D6F /* LogYourBody.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LogYourBody.entitlements; sourceTree = "<group>"; };
 		ADF287A82E14AFB000198D6F /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ADF287AC2E1507AF00198D6F /* setup-xcode-config.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "setup-xcode-config.sh"; sourceTree = "<group>"; };
@@ -1710,6 +1718,7 @@
 				E84A7C68943959BD45325D9B /* HealthKitAuthorizationPolicyTests.swift */,
 				A62E114302EC00A5A0070202 /* HealthKitImportOwnershipTests.swift */,
 				C23900000000000000000002 /* HealthImportIdempotencyTests.swift */,
+				C2A400000000000000000016 /* HealthKitImportBatchTests.swift */,
 				18FA96B2F0B80609BBBC0DE1 /* HealthKitFullSyncCompletionPolicyTests.swift */,
 				DDACB9E8EEAB1EBF446F0F02 /* HealthSyncCoordinatorPipelineTests.swift */,
 				F1B241000000000000000003 /* HealthSyncStateTests.swift */,
@@ -1906,6 +1915,9 @@
 				AD8F12F42ED7C987003C4559 /* BugReportManager.swift */,
 				ADF1F6BD2ED58E3F00745F33 /* HealthSyncCoordinator.swift */,
 				F1B245000000000000000001 /* HealthSyncPresentationStore.swift */,
+				C2A400000000000000000014 /* HealthKitSmartScaleRefresh.swift */,
+				C2A400000000000000000012 /* HealthKitImportBatch.swift */,
+				C2A400000000000000000018 /* HealthKitSampleBatchCommit.swift */,
 				ADF1F6B52ED4C61400745F33 /* GlobalTimelineService.swift */,
 				ADA6003B2ED27D0000088042 /* PreAuthOnboardingStore.swift */,
 				ADA600332ED2602F00088042 /* BodySpecAPI.swift */,
@@ -2774,6 +2786,7 @@
 				1CCAD9C764D3D35B5BF0522B /* HealthKitAuthorizationPolicyTests.swift in Sources */,
 				A62E114302EC00A5A0070201 /* HealthKitImportOwnershipTests.swift in Sources */,
 				C23900000000000000000001 /* HealthImportIdempotencyTests.swift in Sources */,
+				C2A400000000000000000015 /* HealthKitImportBatchTests.swift in Sources */,
 				6200622347BFBBB809890E19 /* HealthKitFullSyncCompletionPolicyTests.swift in Sources */,
 				9BCEB21BE7B69676BCA5C211 /* HealthSyncCoordinatorPipelineTests.swift in Sources */,
 				F1B241000000000000000004 /* HealthSyncStateTests.swift in Sources */,
@@ -3073,6 +3086,9 @@
 				ADDC47DE2E2D89F3003C97E7 /* IntegrationsView.swift in Sources */,
 				ADF1F6BE2ED58E3F00745F33 /* HealthSyncCoordinator.swift in Sources */,
 				F1B245000000000000000002 /* HealthSyncPresentationStore.swift in Sources */,
+				C2A400000000000000000013 /* HealthKitSmartScaleRefresh.swift in Sources */,
+				C2A400000000000000000011 /* HealthKitImportBatch.swift in Sources */,
+				C2A400000000000000000017 /* HealthKitSampleBatchCommit.swift in Sources */,
 				F1B241000000000000000002 /* HealthSyncState.swift in Sources */,
 				ADDC47E02E2D89F3003C97E7 /* BulkPhotoImportView.swift in Sources */,
 				ADDC47E12E2D89F3003C97E7 /* DeleteAccountView.swift in Sources */,

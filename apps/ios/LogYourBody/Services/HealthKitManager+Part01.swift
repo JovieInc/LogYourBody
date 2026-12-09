@@ -108,64 +108,6 @@ func fetchLatestHeight() async throws -> (value: Double?, date: Date?) {
         }
     }
 
-@discardableResult
-func persistHealthKitSamples(
-        _ samples: [HKQuantitySample], unit: HKUnit, ownership: AuthManager.ProfileSessionOwnership?
-    ) -> Task<Void, Never>? {
-        guard !samples.isEmpty, let ownership else { return nil }
-
-        return Task.detached(priority: .background) { [weak self] in
-            guard let self = self else { return }
-            guard await self.ownsImport(ownership) else { return }
-            let userId = ownership.subject
-            var rawSamples: [HKRawSample] = []
-
-            for sample in samples {
-                let metadata = self.metadataDictionary(from: sample.metadata)
-                let storageUnit: HKUnit
-                switch sample.quantityType.identifier {
-                case HKQuantityTypeIdentifier.bodyMass.rawValue:
-                    storageUnit = .gramUnit(with: .kilo)
-                case HKQuantityTypeIdentifier.bodyFatPercentage.rawValue:
-                    storageUnit = .percent()
-                default:
-                    storageUnit = unit
-                }
-                let hkSample = HKRawSample(
-                    id: UUID().uuidString,
-                    userId: userId,
-                    hkUUID: sample.uuid.uuidString,
-                    quantityType: sample.quantityType.identifier,
-                    value: sample.quantity.doubleValue(for: storageUnit),
-                    unit: storageUnit.unitString,
-                    startDate: sample.startDate,
-                    endDate: sample.endDate,
-                    sourceName: sample.sourceRevision.source.name,
-                    sourceBundleId: sample.sourceRevision.source.bundleIdentifier,
-                    deviceManufacturer: sample.device?.manufacturer,
-                    deviceModel: sample.device?.model,
-                    deviceHardwareVersion: sample.device?.hardwareVersion,
-                    deviceFirmwareVersion: sample.device?.firmwareVersion,
-                    deviceSoftwareVersion: sample.device?.softwareVersion,
-                    deviceLocalIdentifier: sample.device?.localIdentifier,
-                    deviceUDI: sample.device?.udiDeviceIdentifier,
-                    metadata: metadata,
-                    createdAt: Date(),
-                    updatedAt: Date()
-                )
-
-                rawSamples.append(hkSample)
-            }
-
-            guard await self.ownsImport(ownership) else { return }
-            if let store = self.rawImportStore {
-                await store(rawSamples)
-            } else {
-                await (self.importCoreDataManager ?? .shared).saveHKSamples(rawSamples)
-            }
-        }
-    }
-
 func metadataDictionary(from metadata: [String: Any]?) -> [String: String]? {
         guard let metadata = metadata else { return nil }
         var result: [String: String] = [:]
