@@ -155,9 +155,8 @@ Both dependency modes also compare the verified lockfile bytes after rendering
 and before writing or staging artifacts. Lockfile changes during rendering refuse
 repair and restore the original artifacts; retry uses the reviewed inputs.
 Tracked dependency edits during rendering also refuse repair before artifact
-writes or staging, including edits hidden by assume-unchanged or skip-worktree
-index flags. The edits remain available for review; stage them and retry the
-same command.
+writes or staging. The edits remain available for review; stage them and retry
+the same command.
 Both modes recheck for new untracked or ignored dependency inputs after verification
 and rendering, before writing artifacts. A newly created hook, npmrc file, patch or
 manifest refuses repair; the local file survives and generated artifacts are restored.
