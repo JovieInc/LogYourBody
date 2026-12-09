@@ -101,6 +101,7 @@ class LaunchQualityInputsTests(unittest.TestCase):
         paths = (
             "apps/ios/LogYourBody/App.swift",
             "apps/ios/LogYourBody.xcodeproj/project.pbxproj",
+            "apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
             "scripts/ios/launch-quality-audit.sh",
             "scripts/ios/launch_quality_helper.py",
             ".github/actions/setup-ios-build/action.yml",
@@ -218,6 +219,14 @@ class LaunchQualityInputsTests(unittest.TestCase):
         git(self.root, "checkout", "main")
         with patch.dict(os.environ, {"BASE_SHA": base}):
             with self.assertRaisesRegex(ValueError, "comparison coverage baseline is missing"):
+                inputs.fingerprint(self.root, self.probe)
+
+    def test_missing_dependency_lock_fails_closed_even_after_a_commit(self):
+        lock = next(path for path in inputs.REQUIRED_PATHS if path.endswith("/Package.resolved"))
+        git(self.root, "rm", lock)
+        git(self.root, "commit", "-m", "drop dependency lock")
+        with patch.dict(os.environ, {"BASE_SHA": self.head}):
+            with self.assertRaisesRegex(ValueError, "required launch-quality inputs missing"):
                 inputs.fingerprint(self.root, self.probe)
 
 

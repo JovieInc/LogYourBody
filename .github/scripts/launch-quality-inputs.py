@@ -33,7 +33,10 @@ FILE_INPUTS = (
     "scripts/download-release-asset.sh",
 )
 REQUIRED_PATHS = FILE_INPUTS + (
+    "apps/ios/Gemfile",
+    "apps/ios/Gemfile.lock",
     "apps/ios/LogYourBody.xcodeproj/project.pbxproj",
+    "apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
     "apps/ios/LogYourBody.xcodeproj/xcshareddata/xcschemes/LogYourBody.xcscheme",
     "scripts/ios/launch-quality-audit.sh",
     "scripts/ios/native-coverage-baseline.json",
