@@ -28,6 +28,7 @@ struct HomeV2EntriesView: View {
                 }
             }
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)

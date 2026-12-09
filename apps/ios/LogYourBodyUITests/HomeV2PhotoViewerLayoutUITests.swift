@@ -1,3 +1,4 @@
+import UIKit
 import Vision
 import XCTest
 
@@ -243,5 +244,48 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    func testIPadHomeKeepsItsStageAndDockInAReaderColumnWhenRotated() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad simulator")
+        continueAfterFailure = false
+
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestSuppressWhatsNew"
+        ]
+        app.launch()
+
+        let window = app.windows.firstMatch
+        let stage = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
+        let dock = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 30))
+
+        assertReaderColumn(stage: stage, dock: dock, in: window)
+        capture(app, named: "iPad Home portrait")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            window.frame.width > window.frame.height
+        }, object: window)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
+
+        assertReaderColumn(stage: stage, dock: dock, in: window)
+        capture(app, named: "iPad Home landscape")
+    }
+
+    @MainActor
+    private func assertReaderColumn(stage: XCUIElement, dock: XCUIElement, in window: XCUIElement) {
+        XCTAssertGreaterThan(window.frame.width, 648)
+        XCTAssertEqual(stage.frame.width, 600, accuracy: 1)
+        XCTAssertEqual(stage.frame.midX, window.frame.midX, accuracy: 1)
+        XCTAssertTrue(dock.isHittable)
+        XCTAssertLessThanOrEqual(dock.frame.width, stage.frame.width)
+        XCTAssertEqual(dock.frame.midX, window.frame.midX, accuracy: 1)
+        XCTAssertLessThanOrEqual(dock.frame.maxY, window.frame.maxY)
     }
 }
