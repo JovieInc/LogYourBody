@@ -152,39 +152,6 @@ sys.exit(result)
   });
 }
 
-test('dependency PR repair refreshes bot lockfile commits and refuses unstaged sources', (t) => {
-  const f = sourceMapFixture(t);
-  const lockfile = 'apps/ios/Gemfile.lock';
-  const file = path.join(f.root, lockfile);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, 'addressable (2.9.1)\n');
-  const configPath = path.join(f.root, 'repository-docs.json');
-  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  config.sources.push({ path: lockfile, purpose: 'Bundler dependencies' });
-  fs.writeFileSync(configPath, JSON.stringify(config));
-  f.generate();
-  f.commit();
-  fs.writeFileSync(file, 'addressable (2.10.0)\n');
-  f.commit(); // Dependabot commits do not run the local hook.
-  const check = () => spawnSync('python3', [resolver.replace('resolve-repository-docs.py', 'repository_docs.py'),
-    '--root', f.root], { env, encoding: 'utf8' });
-  const repair = () => spawnSync('python3', [resolver, '--root', f.root, '--dependency-pr'],
-    { env, encoding: 'utf8' });
-  assert.notEqual(check().status, 0);
-  const index = f.git('write-tree');
-  fs.appendFileSync(file, 'unstaged\n');
-  const refused = repair();
-  assert.notEqual(refused.status, 0);
-  assert.match(refused.stderr, /stage reviewed source edits/);
-  assert.equal(f.git('write-tree'), index);
-  fs.writeFileSync(file, 'addressable (2.10.0)\n');
-  const fixed = repair();
-  assert.equal(fixed.status, 0, fixed.stderr);
-  assert.equal(check().status, 0);
-  assert.ok(f.git('show', `:${f.output}`).includes(createHash('sha256').update(fs.readFileSync(file)).digest('hex')));
-  assert.equal(repair().status, 0);
-});
-
 function fixture(t, verified = true) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lyb-merge-lint-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));

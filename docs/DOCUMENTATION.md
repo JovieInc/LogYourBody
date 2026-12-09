@@ -64,11 +64,6 @@ source edits, and refuses unstaged projection edits or pinned-source drift.
 Bot commits created outside local hooks still need this refresh during repair;
 CI continues to reject stale output.
 
-For a bot dependency PR with committed lockfile changes, run
-`python3 scripts/resolve-repository-docs.py --dependency-pr`. It refuses
-unstaged source inputs, refreshes the projection from the index, and verifies
-worktree parity. It does not resolve or verify dependency installations.
-
 The pre-merge-commit hook runs the same staged repair for clean automatic
 merges, which do not invoke pre-commit. If it changes the map, it stops the
 merge so the staged result can be reviewed and committed: Git has already

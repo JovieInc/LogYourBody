@@ -1,23 +1,5 @@
 [
   {
-    "fingerprint": "fix-red-f8dba15025",
-    "source": "https://github.com/JovieInc/LogYourBody/pull/1870",
-    "correction": "PR #1870: company size-500 rejected the 501-line documentation resolver after the dependency source-map repair; CI Summary failed as a consequence.",
-    "mechanization": "Extend the existing size repair tool with reviewed Python function extraction, reject invalid imports and oversized output, and use it to move documentation section merging to a sibling. The required iOS static audit runs its regression tests, which fail before the extension. Preserve the existing company size gate and dependency update. The harness must add exactly one PR-body line: Machine: built scripts/ios/split_size_ratchet.py.",
-    "classification": {
-      "codebase": {
-        "feasible": true,
-        "rationale": "The existing generator can prevent inaccessible extracted fixtures by refusing private declarations unless their names are explicitly reviewed for internal access, while retaining attributed test imports and member privacy in every generated sibling."
-      }
-    },
-    "guard": {
-      "path": "scripts/ios/split_size_ratchet.py",
-      "anchor": "review type access before extraction: "
-    },
-    "level": "codebase",
-    "ruleId": "code-prevention"
-  },
-  {
     "fingerprint": "dependency-repair-rendering-hidden-input-edits",
     "source": "https://github.com/JovieInc/LogYourBody/pull/1859",
     "correction": "PR #1859, fix-red-1423773703 occurrence 6: the read-excel-file update left the source map stale, failing Detect Changes and parity and consequently CI Summary. Dependency repair must reject manifest edits hidden by Git index flags during projection rendering.",
@@ -5904,7 +5886,7 @@
       }
     },
     "guard": {
-      "path": "scripts/repository_docs_sections.py",
+      "path": "scripts/resolve-repository-docs.py",
       "anchor": "def merge_sections(root, name):"
     },
     "level": "codebase",

@@ -8,7 +8,6 @@ type. This packs whole top-level Swift types, keeps the namesake type in the
 original file, and checks those gates. It does not edit the Xcode project.
 """
 import argparse
-import ast
 import json
 import re
 import subprocess
@@ -104,30 +103,6 @@ def extract_declarations(text, names, owner=None, internalize=()):
         body = body[:a].rstrip("\n") + "\n\n" + body[b:].lstrip("\n")
     kept = text.replace(chunk, chunk[:opening + 1] + body + chunk[closing:], 1)
     return kept, _import_header(text) + "extension " + owner + " {\n" + moved + "\n}\n"
-
-
-
-def extract_python_function(text, name, sibling, imports):
-    """Move one reviewed top-level function; callers supply its module imports."""
-    if not sibling.isidentifier() or not name.isidentifier():
-        raise ValueError("Python module and function names must be identifiers")
-    tree = ast.parse(text)
-    matches = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-               and node.name == name]
-    if len(matches) != 1 or matches[0].decorator_list:
-        raise ValueError("expected one undecorated top-level function")
-    for statement in imports:
-        parsed = ast.parse(statement)
-        if len(parsed.body) != 1 or not isinstance(parsed.body[0], (ast.Import, ast.ImportFrom)):
-            raise ValueError("Python dependencies must be import statements")
-    node = matches[0]
-    lines = text.splitlines(keepends=True)
-    function = "".join(lines[node.lineno - 1:node.end_lineno])
-    moved = "\n".join(imports) + ("\n\n\n" if imports else "") + function
-    kept = "".join(lines[:node.lineno - 1]) + f"from {sibling} import {name}\n" + "".join(lines[node.end_lineno:])
-    ast.parse(kept)
-    ast.parse(moved)
-    return kept, moved
 
 
 def relocate_prefix(text, marker, sibling):
@@ -329,8 +304,6 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--relocate-prefix", help="move the prefix before this exact line into --sibling")
     parser.add_argument("--sibling", type=Path)
-    parser.add_argument("--extract-python", help="move one reviewed top-level Python function to --sibling")
-    parser.add_argument("--python-import", action="append", default=[], help="import needed by the extracted function")
     parser.add_argument("--rehome-extension", type=Path,
                         help="move a cross-file XCTestCase extension to an independent superclass")
     parser.add_argument("--extract", nargs="+", help="move named types or --owner computed members to --sibling")
@@ -339,20 +312,6 @@ def main():
                         help="explicitly make selected private/fileprivate extracted types internal")
     args = parser.parse_args()
     try:
-        if args.extract_python:
-            if (args.source is None or args.sibling is None or args.sibling.exists()
-                    or args.source.suffix != ".py" or args.sibling.suffix != ".py"
-                    or args.source.parent != args.sibling.parent):
-                raise ValueError("extract-python needs a Python source and new sibling in the same directory")
-            kept, moved = extract_python_function(args.source.read_text(), args.extract_python,
-                                                   args.sibling.stem, args.python_import)
-            if source_lines(kept) > args.limit or source_lines(moved) > args.limit:
-                raise ValueError("extraction exceeds limit")
-            if not args.dry_run:
-                args.sibling.write_text(moved)
-                args.source.write_text(kept)
-            print(args.sibling.name + ": " + str(source_lines(moved)) + " lines")
-            return
         if args.extract:
             if args.source is None or args.sibling is None or args.sibling.exists():
                 raise ValueError("extract needs a source and a new --sibling")
