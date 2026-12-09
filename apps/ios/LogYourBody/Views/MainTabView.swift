@@ -1026,7 +1026,7 @@ struct ChatTabView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     accessibleRecoveryMessage(message)
-                    if failedTurn != nil || isConversationLoadRetryAvailable {
+                    if failedTurn != nil || historyAccess == .reloadRequired {
                         HStack {
                             Spacer(minLength: 0)
                             recoveryAction
@@ -2464,7 +2464,7 @@ struct ChatTabView: View {
         historyAccess = .deleting
 
         Task { @MainActor in
-            func isCurrent() -> Bool {
+            @MainActor func isCurrent() -> Bool {
                 authManager.ownsAccountSession(ownership) && historyAccess == .deleting && conversationId == targetId
             }
             defer { if isCurrent() { historyAccess = .ready } }
