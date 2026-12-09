@@ -44,8 +44,7 @@ extension DashboardViewLiquid {
     /// HUD values for metric-axis scrub. Companions without a recorded value may
     /// show interpolated numbers with the estimated icon note.
     func homeV2MetricAxisDisplay(
-        for metric: BodyMetrics,
-        heightCm: Double?
+        for metric: BodyMetrics
     ) -> (
         weightValue: String,
         ffmiValue: String?,
@@ -54,13 +53,7 @@ extension DashboardViewLiquid {
         ffmiEstimated: Bool,
         bodyFatEstimated: Bool
     ) {
-        let heightInches = heightCm.flatMap { value -> Double? in
-            guard value.isFinite, value > 0 else { return nil }
-            return value / 2.54
-        }
-        let interpolated = heroInterpolationCache.values(
-            for: metric, in: bodyMetrics, heightInches: heightInches
-        )
+        let interpolated = heroInterpolationCache.values(for: metric)
         let recordedWeight = HomeV2EditorialPolicy.displayWeight(
             in: metric, system: currentMeasurementSystem
         )

@@ -94,6 +94,7 @@ struct HomeV2LogWeightSheet: View {
                 onSave: save, onDelete: onDelete == nil ? nil : { isConfirmingDelete = true },
                 onAddPhoto: { onAddPhoto("Front") }, onClose: { dismiss() }, onStep: step
             )
+            .readerWidth(.form)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(HomeV2Tokens.Colors.canvas)
@@ -179,6 +180,7 @@ struct HomeV2LogWeightSheet: View {
         .padding(.top, HomeV2Tokens.Space.margin)
         .padding(.bottom, HomeV2Tokens.Space.tight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .readerWidth(.form)
         .background(HomeV2Tokens.Colors.elevated)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)

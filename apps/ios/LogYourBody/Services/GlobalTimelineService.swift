@@ -45,7 +45,7 @@ final class GlobalTimelineService {
         var metricIndex = 0
         var dailyMetricIndex = 0
 
-        while bucketStart <= latestBucketStart {
+        while bucketStart <= latestBucketStart, !Task.isCancelled {
             guard let bucketEnd = endOfBucket(startingAt: bucketStart, scale: scale) else {
                 break
             }

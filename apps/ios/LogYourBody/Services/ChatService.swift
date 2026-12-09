@@ -8,6 +8,7 @@ import Foundation
 enum ChatAPIContract {
     static let protocolVersion = 1
     static let endpointPath = "/api/auth/mobile/chat/v1"
+    static let messageLimit = 2_000
 }
 
 struct ChatConversationMessage: Identifiable, Equatable, Decodable, Sendable {
@@ -88,6 +89,27 @@ struct ChatConversationSnapshot: Equatable, Decodable, Sendable {
     }
 }
 
+struct ChatInterruptedTurn: Equatable {
+    let conversationId: String
+    let clientMessageId: String
+    let message: String
+
+    enum Reconciliation: Equatable {
+        case retry
+        case serverOwnsTurn
+        case anotherConversation
+    }
+
+    func reconcile(with history: ChatConversationSnapshot?) -> Reconciliation {
+        guard let history else { return .retry }
+        guard history.id.lowercased() == conversationId.lowercased() else { return .anotherConversation }
+        let found = history.messages.contains {
+            $0.role == .user && $0.clientMessageId?.lowercased() == clientMessageId.lowercased()
+        }
+        return found ? .serverOwnsTurn : .retry
+    }
+}
+
 /// Rejects a late history response even when a service does not cooperate with task cancellation.
 @MainActor
 enum ChatHistoryLoader {
@@ -115,18 +137,13 @@ enum ChatHistoryLoader {
     }
 }
 
-enum ChatStreamEvent: Equatable, Sendable {
-    case metadata(conversationId: String, clientMessageId: String, replayed: Bool)
-    case delta(String)
-    case completed(messageId: String, createdAt: String, replayed: Bool)
-    case failure(code: String, message: String, retryable: Bool)
-}
-
 enum ChatServiceError: LocalizedError, Equatable {
     case authenticationExpired
     case offline
+    case timedOut
     case rateLimited(retryAfterSeconds: Int)
     case requestInProgress
+    case conversationChanged
     case invalidResponse
     case server(message: String, retryable: Bool)
 
@@ -136,11 +153,15 @@ enum ChatServiceError: LocalizedError, Equatable {
             return "Your session expired. Sign in again to keep chatting."
         case .offline:
             return "You’re offline. Reconnect, then try again."
+        case .timedOut:
+            return "Chat took too long. Try again."
         case .rateLimited(let retryAfterSeconds):
             let minutes = max(1, Int(ceil(Double(retryAfterSeconds) / 60)))
             return "You’ve reached the chat limit. Try again in about \(minutes) minute\(minutes == 1 ? "" : "s")."
         case .requestInProgress:
-            return "That message is already being answered. Try again in a moment."
+            return "Coach is still replying. Reload to check."
+        case .conversationChanged:
+            return "Reload chat before sending again."
         case .invalidResponse:
             return "The answer could not be read. Please try again."
         case .server(let message, _):
@@ -150,12 +171,20 @@ enum ChatServiceError: LocalizedError, Equatable {
 
     var isRetryable: Bool {
         switch self {
-        case .offline, .requestInProgress, .invalidResponse:
+        case .offline, .timedOut, .requestInProgress, .invalidResponse:
             return true
         case .server(_, let retryable):
             return retryable
-        case .authenticationExpired, .rateLimited:
+        case .authenticationExpired, .rateLimited, .conversationChanged:
             return false
+        }
+    }
+
+    static func networkError(_ error: URLError) -> Error {
+        switch error.code {
+        case .notConnectedToInternet, .networkConnectionLost: return ChatServiceError.offline
+        case .timedOut: return ChatServiceError.timedOut
+        default: return error
         }
     }
 }
@@ -172,106 +201,6 @@ protocol ChatServicing {
     func deleteConversation(accessToken: String, conversationId: String) async throws
 }
 
-/// Checks account and turn ownership at every suspension before publishing stream state.
-@MainActor
-enum ChatTurnExecutor {
-    static func run(
-        accessToken: () async -> String?,
-        makeStream: (String) -> AsyncThrowingStream<ChatStreamEvent, Error>,
-        isCurrent: () -> Bool,
-        receive: (ChatStreamEvent) throws -> Void
-    ) async throws {
-        func requireCurrent() throws {
-            try Task.checkCancellation()
-            guard isCurrent() else { throw CancellationError() }
-        }
-        try requireCurrent()
-        let token = await accessToken()
-        try requireCurrent()
-        guard let token else { throw ChatServiceError.authenticationExpired }
-        do {
-            var completed = false
-            for try await event in makeStream(token) {
-                try requireCurrent()
-                try receive(event)
-                if case .completed = event { completed = true }
-            }
-            try requireCurrent()
-            guard completed else { throw ChatServiceError.invalidResponse }
-        } catch {
-            try requireCurrent()
-            throw error
-        }
-    }
-}
-
-struct ChatSSEParser {
-    private var eventName = ""
-    private var dataLines: [String] = []
-
-    mutating func consume(line: String) throws -> ChatStreamEvent? {
-        if line.hasPrefix("event:") {
-            let pendingEvent = try finish()
-            eventName = String(line.dropFirst("event:".count)).trimmingCharacters(in: .whitespaces)
-            return pendingEvent
-        }
-        if line.hasPrefix("data:") {
-            dataLines.append(String(line.dropFirst("data:".count)).trimmingCharacters(in: .whitespaces))
-            return nil
-        }
-        guard line.isEmpty else { return nil }
-        return try finish()
-    }
-
-    mutating func finish() throws -> ChatStreamEvent? {
-        guard !eventName.isEmpty else { return nil }
-
-        let name = eventName
-        let data = dataLines.joined(separator: "\n")
-        eventName = ""
-        dataLines = []
-        guard let payload = data.data(using: .utf8) else { throw ChatServiceError.invalidResponse }
-        let decoder = JSONDecoder()
-
-        switch name {
-        case "meta":
-            let value = try decoder.decode(MetadataPayload.self, from: payload)
-            guard value.version == ChatAPIContract.protocolVersion else {
-                throw ChatServiceError.invalidResponse
-            }
-            return .metadata(
-                conversationId: value.conversationId,
-                clientMessageId: value.clientMessageId,
-                replayed: value.replayed
-            )
-        case "delta":
-            let value = try decoder.decode(DeltaPayload.self, from: payload)
-            guard value.version == ChatAPIContract.protocolVersion else {
-                throw ChatServiceError.invalidResponse
-            }
-            return .delta(value.text)
-        case "done":
-            let value = try decoder.decode(DonePayload.self, from: payload)
-            guard value.version == ChatAPIContract.protocolVersion else {
-                throw ChatServiceError.invalidResponse
-            }
-            return .completed(
-                messageId: value.messageId,
-                createdAt: value.createdAt,
-                replayed: value.replayed
-            )
-        case "error":
-            let value = try decoder.decode(ErrorEventPayload.self, from: payload)
-            guard value.version == ChatAPIContract.protocolVersion else {
-                throw ChatServiceError.invalidResponse
-            }
-            return .failure(code: value.code, message: value.message, retryable: value.retryable)
-        default:
-            return nil
-        }
-    }
-}
-
 final class URLSessionChatService: ChatServicing {
     private let urlSession: URLSession
     private let baseURL: URL
@@ -285,7 +214,7 @@ final class URLSessionChatService: ChatServicing {
     }
 
     func loadLatest(accessToken: String) async throws -> ChatConversationSnapshot? {
-        var request = URLRequest(url: try endpointURL())
+        var request = URLRequest(url: try endpointURL(), timeoutInterval: 20)
         request.httpMethod = "GET"
         authorize(&request, accessToken: accessToken)
         let (data, response) = try await data(for: request)
@@ -307,7 +236,7 @@ final class URLSessionChatService: ChatServicing {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    var request = URLRequest(url: try endpointURL())
+                    var request = URLRequest(url: try endpointURL(), timeoutInterval: 60)
                     request.httpMethod = "POST"
                     authorize(&request, accessToken: accessToken)
                     request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
@@ -331,22 +260,26 @@ final class URLSessionChatService: ChatServicing {
                         throw serviceError(statusCode: http.statusCode, headers: http, data: data)
                     }
 
+                    guard http.mimeType == "text/event-stream" else { throw ChatServiceError.invalidResponse }
+
                     var parser = ChatSSEParser()
-                    for try await line in bytes.lines {
+                    for try await byte in bytes {
                         try Task.checkCancellation()
-                        if let event = try parser.consume(line: line) {
-                            continuation.yield(event)
+                        guard let event = try parser.consume(byte: byte) else { continue }
+                        if case .metadata(let serverConversationId, let serverMessageId, _) = event {
+                            guard serverConversationId.lowercased() == conversationId.lowercased(),
+                                  serverMessageId.lowercased() == clientMessageId.lowercased() else {
+                                throw ChatServiceError.invalidResponse
+                            }
                         }
-                    }
-                    try Task.checkCancellation()
-                    if let event = try parser.finish() {
                         continuation.yield(event)
+                        if event.isTerminal { break }
                     }
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish(throwing: CancellationError())
-                } catch let error as URLError where error.code == .notConnectedToInternet {
-                    continuation.finish(throwing: ChatServiceError.offline)
+                } catch let error as URLError {
+                    continuation.finish(throwing: ChatServiceError.networkError(error))
                 } catch {
                     continuation.finish(throwing: error)
                 }
@@ -365,7 +298,7 @@ final class URLSessionChatService: ChatServicing {
         components.queryItems = [URLQueryItem(name: "conversationId", value: conversationId)]
         guard let url = components.url else { throw ChatServiceError.invalidResponse }
 
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = "DELETE"
         authorize(&request, accessToken: accessToken)
         let (data, response) = try await data(for: request)
@@ -388,8 +321,8 @@ final class URLSessionChatService: ChatServicing {
     private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         do {
             return try await urlSession.data(for: request)
-        } catch let error as URLError where error.code == .notConnectedToInternet {
-            throw ChatServiceError.offline
+        } catch let error as URLError {
+            throw ChatServiceError.networkError(error)
         }
     }
 
@@ -415,12 +348,13 @@ final class URLSessionChatService: ChatServicing {
         if statusCode == 429 {
             return .rateLimited(retryAfterSeconds: Int(headers.value(forHTTPHeaderField: "Retry-After") ?? "60") ?? 60)
         }
-        if statusCode == 409 { return .requestInProgress }
         let payload = try? JSONDecoder().decode(HTTPErrorPayload.self, from: data)
+        if statusCode == 409 && payload?.error == "turn_in_progress" { return .requestInProgress }
+        if payload?.error == "conversation_not_found" || payload?.error == "idempotency_conflict" {
+            return .conversationChanged
+        }
         return .server(
-            message: payload?.error == "conversation_not_found"
-                ? "That conversation is no longer available. Start a new chat."
-                : "Chat is temporarily unavailable. Please try again.",
+            message: "Chat is temporarily unavailable. Please try again.",
             retryable: statusCode >= 500
         )
     }
@@ -438,6 +372,17 @@ final class URLSessionChatService: ChatServicing {
 private struct ConversationEnvelope: Decodable {
     let version: Int
     let conversation: ChatConversationSnapshot?
+
+    enum CodingKeys: String, CodingKey {
+        case version
+        case conversation
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        conversation = try values.decode(ChatConversationSnapshot?.self, forKey: .conversation)
+    }
 }
 
 private struct SendMessagePayload: Encodable {
@@ -446,32 +391,6 @@ private struct SendMessagePayload: Encodable {
     let clientMessageId: String
     let message: String
     let voiceMode: Bool
-}
-
-private struct MetadataPayload: Decodable {
-    let version: Int
-    let conversationId: String
-    let clientMessageId: String
-    let replayed: Bool
-}
-
-private struct DeltaPayload: Decodable {
-    let version: Int
-    let text: String
-}
-
-private struct DonePayload: Decodable {
-    let version: Int
-    let messageId: String
-    let createdAt: String
-    let replayed: Bool
-}
-
-private struct ErrorEventPayload: Decodable {
-    let version: Int
-    let code: String
-    let message: String
-    let retryable: Bool
 }
 
 private struct HTTPErrorPayload: Decodable {
@@ -619,6 +538,15 @@ final class ChatFixtureReplayStore {
     }
 }
 
+private actor ChatFixtureReconnect {
+    private var didFail = false
+
+    func failFirstLoad() -> Bool {
+        defer { didFail = true }
+        return !didFail
+    }
+}
+
 struct FixtureChatService: ChatServicing {
     enum Mode: Equatable {
         case success
@@ -627,12 +555,14 @@ struct FixtureChatService: ChatServicing {
         case slow
         case historyFailed
         case historyPending
+        case reconnect
         case invalidScope
     }
 
     let mode: Mode
     let replayStore: ChatFixtureReplayStore?
     private let slowTick: @MainActor () async throws -> Void
+    private let reconnect = ChatFixtureReconnect()
 
     init(mode: Mode, replayStore: ChatFixtureReplayStore? = nil,
          slowTick: @escaping @MainActor () async throws -> Void = {
@@ -650,6 +580,14 @@ struct FixtureChatService: ChatServicing {
             return try await replayStore.snapshot()
         }
         if mode == .offline { throw ChatServiceError.offline }
+        if mode == .reconnect {
+            if await reconnect.failFirstLoad() { throw ChatServiceError.offline }
+            return try JSONDecoder().decode(ChatConversationSnapshot.self, from: Data("""
+                {"id":"history-conversation","title":"Saved chat","createdAt":"2026-10-09",
+                 "updatedAt":"2026-10-09","expiresAt":"2026-11-09","messages":[
+                  {"id":"saved-reply","role":"assistant","content":"Saved coach reply","createdAt":"2026-10-09"}]}
+                """.utf8))
+        }
         if mode == .historyFailed || mode == .historyPending {
             let body = """
             {"id":"history-conversation","title":"How am I doing?","createdAt":"2026-10-09",
@@ -679,6 +617,10 @@ struct FixtureChatService: ChatServicing {
                                         store: replayStore, gate: gate, continuation: continuation)
                     return
                 }
+                if mode == .reconnect && conversationId != "history-conversation" {
+                    continuation.finish(throwing: ChatServiceError.invalidResponse)
+                    return
+                }
                 if mode == .historyFailed &&
                     (conversationId != "history-conversation" || clientMessageId != "history-client" ||
                      message != "How am I doing?") {
@@ -694,7 +636,7 @@ struct FixtureChatService: ChatServicing {
                 )
 
                 switch mode {
-                case .success, .historyFailed:
+                case .success, .historyFailed, .reconnect:
                     continuation.yield(.delta("Your fixture trend is stable. "))
                     continuation.yield(.delta("Open Timeline to inspect the selected day."))
                 case .providerError, .historyPending:
@@ -810,6 +752,8 @@ extension AppServicePorts {
                 mode = .historyFailed
             } else if arguments.contains("-lybUITestChatHistoryPendingFixture") {
                 mode = .historyPending
+            } else if arguments.contains("-lybUITestChatReconnectFixture") {
+                mode = .reconnect
             } else if arguments.contains("-lybUITestChatErrorFixture") {
                 mode = .providerError
             } else if arguments.contains("-lybUITestChatOfflineFixture") {

@@ -15,6 +15,12 @@ LogYourBody follows the company Swift ADR (JovieInc/Jovie `docs/architecture/swi
 - **Observation:** new stores use `@MainActor @Observable`. Do not add new `ObservableObject`, `@Published` or `@EnvironmentObject`.
 - **Mutations:** replace one item by id. Do not reassign whole arrays for one value. Use push over polling.
 
+For dashboard/history changes, test the first build on a worker as well as warm
+scrub lookups. Confirm corrected history and account resets cannot publish an old
+build. To close an App Hanging signal, replay cold launch, foreground and history
+scrubbing with a large history on a physical device, then check Sentry for the
+exact replayed build. An empty query before that build is exercised does not verify the fix.
+
 The `scripts/ios/swift-arch/guard.mjs` ratchet (CI: iOS Static Audits) fails on any new violation, and on a stale-high baseline. After you fix debt, run `node scripts/ios/swift-arch/guard.mjs --write-baseline` in the same PR. Never raise the baseline by hand. The guard is vendored from JovieInc/Jovie `scripts/swift-arch/`; change it there first.
 
 ### Key Directories
@@ -53,4 +59,3 @@ xcodebuild -project LogYourBody.xcodeproj \
   -destination 'platform=iOS Simulator,name=iPhone 16' \
   test
 ```
-

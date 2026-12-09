@@ -99,6 +99,7 @@ struct HomeV2AllPhotosView: View {
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
         }
+        .readerWidth(.media)
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
     }
 

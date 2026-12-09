@@ -1,3 +1,4 @@
+import UIKit
 import Vision
 import XCTest
 
@@ -216,12 +217,17 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
     /// Accessibility labels remain complete even when SwiftUI renders an ellipsis.
     /// Read the actual pixels in the text's frame to detect that visible regression.
     private func assertRenderedDate(_ text: XCUIElement, in app: XCUIApplication) throws {
-        XCTAssertTrue(app.frame.contains(text.frame))
+        let expectedDate = text.label.components(separatedBy: " since ").last ?? text.label
+        try assertRenderedText(expectedDate, at: text, in: app)
+    }
+
+    private func assertRenderedText(_ expected: String, at element: XCUIElement, in app: XCUIApplication) throws {
+        XCTAssertTrue(app.frame.contains(element.frame))
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.minimumTextHeight = 0
         request.recognitionLanguages = ["en-US"]
-        let frame = text.frame.insetBy(dx: -2, dy: -2).intersection(app.frame)
+        let frame = element.frame.insetBy(dx: -2, dy: -2).intersection(app.frame)
         request.regionOfInterest = CGRect(
             x: frame.minX / app.frame.width,
             y: 1 - frame.maxY / app.frame.height,
@@ -231,10 +237,9 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         try VNImageRequestHandler(data: app.screenshot().pngRepresentation).perform([request])
         let visible = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
         let normalize: (String) -> String = { $0.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let expectedDate = text.label.components(separatedBy: " since ").last ?? text.label
         XCTAssertTrue(
-            normalize(visible).contains(normalize(expectedDate)),
-            "The complete date \(expectedDate) must render without ellipsis; visible text: \(visible)"
+            normalize(visible).contains(normalize(expected)),
+            "Expected \(expected) to render without ellipsis; visible text: \(visible)"
         )
     }
 
@@ -243,5 +248,54 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    func testIPadHomeKeepsItsStageAndDockInAReaderColumnWhenRotated() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad simulator")
+        continueAfterFailure = false
+
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+            "-lybUITestHomeV2OfflineFixture", "-lybUITestSuppressWhatsNew"
+        ]
+        app.launch()
+
+        let window = app.windows.firstMatch
+        let stage = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
+        let dock = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 30))
+
+        assertReaderColumn(stage: stage, dock: dock, in: window)
+        let banner = app.descendants(matching: .any)["home_v2_offline_banner"].firstMatch
+        XCTAssertTrue(banner.label.contains("Offline. Showing what’s saved on this device."))
+        let source = app.buttons["home_v2_provenance_chip"]
+        XCTAssertTrue(source.isHittable)
+        try assertRenderedText("Typed", at: source, in: app)
+        capture(app, named: "iPad Home portrait")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            window.frame.width > window.frame.height
+        }, object: window)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
+
+        assertReaderColumn(stage: stage, dock: dock, in: window)
+        capture(app, named: "iPad Home landscape")
+    }
+
+    @MainActor
+    private func assertReaderColumn(stage: XCUIElement, dock: XCUIElement, in window: XCUIElement) {
+        XCTAssertGreaterThan(window.frame.width, 648)
+        XCTAssertEqual(stage.frame.width, 600, accuracy: 1)
+        XCTAssertEqual(stage.frame.midX, window.frame.midX, accuracy: 1)
+        XCTAssertTrue(dock.isHittable)
+        XCTAssertLessThanOrEqual(dock.frame.width, stage.frame.width)
+        XCTAssertEqual(dock.frame.midX, window.frame.midX, accuracy: 1)
+        XCTAssertLessThanOrEqual(dock.frame.maxY, window.frame.maxY)
     }
 }
