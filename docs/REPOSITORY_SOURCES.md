@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `8b54a1e5fdb290dd29ab1065dc0e1f0905054c490c89c244c42f415ef66ffed4`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `f72c6bba97558868fa920687e12fa14b768a7467281de904e3f005313c9c6aaa`)
 
 ### `apps/web/package.json`: engines
 
@@ -183,14 +183,14 @@ A changed fingerprint requires review of its related documentation; it does not 
   "jest": "^30.5.2",
   "jest-environment-jsdom": "^30.5.2",
   "playwright": "^1.65.0",
-  "postcss": "^8.5.32",
+  "postcss": "^8.5.34",
   "tailwindcss": "^4.3.3",
   "tsx": "^4.23.15",
   "typescript": "^5.9.3"
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `95a41180444c72c6bf9a64ecce954a9875f90a2b665edb6edf86d77d92d0d43d`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4d3684ea041cda28b7469edd3a9d2428d2256401aca5cc5a3e7609da237d7bc6`)
 
 ### `package.json`: packageManager
 
@@ -259,7 +259,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "ai": "^7.0.164",
+  "ai": "^7.1.1",
   "eve": "0.27.13",
   "zod": "^4.6.7"
 }
@@ -271,9 +271,9 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```json
 {
   "@commitlint/cli": "^19.8.1",
-  "@commitlint/config-conventional": "^21.2.3",
-  "@typescript-eslint/eslint-plugin": "^8.71.2",
-  "@typescript-eslint/parser": "^8.71.0",
+  "@commitlint/config-conventional": "^21.3.0",
+  "@typescript-eslint/eslint-plugin": "^8.74.0",
+  "@typescript-eslint/parser": "^8.74.0",
   "eslint": "^9.39.5",
   "eslint-config-prettier": "^9.1.2",
   "eslint-plugin-import": "^2.32.0",
@@ -281,12 +281,12 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-react-hooks": "^5.2.0",
   "husky": "^9.1.7",
   "lint-staged": "^17.6.2",
-  "prettier": "^3.9.10",
+  "prettier": "^3.10.2",
   "prettier-plugin-tailwindcss": "^0.8.1",
-  "rollup": "^4.67.5",
-  "turbo": "^2.11.10",
+  "rollup": "^4.70.0",
+  "turbo": "^2.11.14",
   "typescript": "^5.9.3",
-  "vitest": "^5.1.0"
+  "vitest": "^5.1.2"
 }
 ```
 
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `1ffa537797acd1ef86f4c7b8028481824b49383d02db7760796113134cd1acd7`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `b58c17c0b771303815a50fe40670975b52e77f211384c65ccacb47460685f9c6`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
