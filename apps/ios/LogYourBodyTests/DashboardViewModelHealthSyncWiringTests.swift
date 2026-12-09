@@ -102,6 +102,39 @@ final class DashboardViewModelHealthSyncWiringTests: XCTestCase {
         XCTAssertEqual(viewModel.sortedBodyMetricsAscending.count, 3)
     }
 
+    func testDashboardHistorySnapshotScopesOwnerOrdersDatesAndCarriesExcludedRows() async throws {
+        let userId = "dashboard_snapshot_\(UUID().uuidString)"
+        let otherId = "dashboard_snapshot_other_\(UUID().uuidString)"
+        let now = Date()
+        for index in 0..<3 {
+            try await saveHistoryMetric(userId: userId, index: index,
+                                        date: now.addingTimeInterval(Double(index) * 86_400))
+        }
+        try await saveHistoryMetric(userId: otherId, index: 9,
+                                    date: now.addingTimeInterval(9 * 86_400))
+        let excluded = BodyMetrics(
+            id: "\(userId)_excluded", userId: userId,
+            date: now.addingTimeInterval(-86_400),
+            weight: 90, weightUnit: "kg", bodyFatPercentage: nil, bodyFatMethod: nil,
+            muscleMass: nil, boneMass: nil, notes: nil, photoUrl: nil,
+            dataSource: "manual", isExcluded: true, createdAt: now, updatedAt: now
+        )
+        try await CoreDataManager.shared.saveBodyMetricsAndWait(
+            excluded, userId: userId, markAsSynced: true
+        )
+        let deleted = await CoreDataManager.shared.markBodyMetricDeleted(
+            id: "\(userId)_1", userId: userId
+        )
+        XCTAssertTrue(deleted)
+
+        let snapshot = await CoreDataManager.shared.fetchDashboardBodyMetricHistory(for: userId)
+
+        XCTAssertEqual(snapshot.descending.map(\.id), ["\(userId)_2", "\(userId)_0", "\(userId)_excluded"])
+        XCTAssertEqual(snapshot.ascending.map(\.id), ["\(userId)_excluded", "\(userId)_0", "\(userId)_2"])
+        XCTAssertEqual(snapshot.descending.first { $0.id == "\(userId)_excluded" }?.isExcluded, true)
+        XCTAssertTrue(snapshot.descending.allSatisfy { $0.userId == userId })
+    }
+
     private func saveHistoryMetric(userId: String, index: Int, date: Date) async throws {
         let metric = BodyMetrics(
             id: "\(userId)_\(index)", userId: userId, date: date,
