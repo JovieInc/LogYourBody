@@ -55,34 +55,15 @@ struct PreferenceStepGoalRow: View {
 struct PreferenceGoalRow: View {
     let goal: PreferenceGoalKind
     let valueText: String
-    let titleAccessibilityIdentifier: String?
     let edit: () -> Void
-
-    init(
-        goal: PreferenceGoalKind,
-        valueText: String,
-        titleAccessibilityIdentifier: String? = nil,
-        edit: @escaping () -> Void
-    ) {
-        self.goal = goal
-        self.valueText = valueText
-        self.titleAccessibilityIdentifier = titleAccessibilityIdentifier
-        self.edit = edit
-    }
 
     var body: some View {
         Button(action: edit) {
             Label {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Group {
-                            if let titleAccessibilityIdentifier {
-                                Text(goal.title).accessibilityIdentifier(titleAccessibilityIdentifier)
-                            } else {
-                                Text(goal.title)
-                            }
-                        }
-                        .foregroundStyle(.primary)
+                        Text(goal.title)
+                            .foregroundStyle(.primary)
                         Text(valueText)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

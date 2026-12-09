@@ -8,8 +8,7 @@ enum HomeV2SettingsCopy {
     static let bodyFat = "Body fat"
     static let circumference = "Circumference"
     static let unitsNote = "Apple Health keeps its own units. LogYourBody converts when it reads."
-    static let targetNote = "Your target is yours. It's used to show pace and to flag when a phase has likely gone on too long."
-    static let removeTarget = "Remove target"
+    static let removeTarget = "Remove body composition goals"
     static let days = "Days"
     static let everyDay = "Every day"
     static let remindersNote = "One notification, then quiet. No streaks, no nudges."
@@ -49,7 +48,7 @@ enum HomeV2SettingsRoute: String, Identifiable, Hashable {
     case subscription
     case appleHealth
     case units
-    case target
+    case tracking
     case reminders
     case exportData
     case deleteAccount
@@ -57,6 +56,6 @@ enum HomeV2SettingsRoute: String, Identifiable, Hashable {
     var id: String { rawValue }
 
     static let allRoutes: [HomeV2SettingsRoute] = [
-        .profile, .subscription, .appleHealth, .units, .target, .reminders, .exportData, .deleteAccount
+        .profile, .subscription, .appleHealth, .tracking, .units, .reminders, .exportData, .deleteAccount
     ]
 }
