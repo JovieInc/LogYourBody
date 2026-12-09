@@ -84,7 +84,7 @@ jobs:
     # Linux jobs already failed kept two macOS runners busy for 20-60 min
     # before the queue could eject it. Cancel the rest of the run instead:
     # CI Summary still runs (if: always()) and fails at once.
-    needs: [detect-changes, mac-runner-routing-tests, js]
+    needs: [detect-changes, mac-runner-routing-tests, js-lint-typecheck, js-test]
     if: github.event_name == 'merge_group' && failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,6 +142,9 @@ jobs:
         run: |
           node .github/scripts/dependabot-repair-policy.mjs --prime "$PWD"
           node --test .github/scripts/dependabot-pr-repair.test.mjs .github/scripts/dependabot-repair-policy.test.mjs
+
+      - name: Verify JavaScript CI test topology
+        run: node scripts/invariants/ci-test-topology.mjs
 
       - name: Verify repository merge queue policy
         run: node --test .github/scripts/verify-merge-queue-policy.test.mjs
@@ -225,24 +228,19 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft || false }}
         run: bash .github/scripts/detect-changes.sh
 
-  js:
-    name: JavaScript/TypeScript
-    # Disposable SQL qualification requires this image's PostgreSQL16 binaries.
+  js-lint-typecheck:
+    name: JavaScript Lint & Typecheck
     runs-on: ubuntu-24.04
     needs: detect-changes
     if: needs.detect-changes.outputs.web == 'true'
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+      - uses: ./.github/actions/setup-js-ci
 
       - name: Lint curated knowledge artifacts
         run: pnpm lint:knowledge
@@ -261,6 +259,57 @@ jobs:
 
       - name: Neon migration layout checks
         run: pnpm db:schema:check
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Test release source validation
+        run: >-
+          node --test --experimental-test-coverage
+          --test-coverage-include=.github/scripts/validate-release-checks.mjs
+          --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90
+          .github/scripts/validate-release-source.test.mjs
+          .github/scripts/ios-release-tag.test.mjs
+          .github/scripts/fastlane-log-failures.test.mjs
+
+      - name: Test App Store release health
+        run: pnpm --filter @logyourbody/shared-lib exec vitest run src/app-store-release-health.test.ts
+
+  js-test:
+    name: JavaScript Tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true'
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+      - uses: ./.github/actions/setup-js-ci
+
+      - name: Run test shard
+        run: node scripts/ci/run-js-test-shard.mjs --shard=${{ matrix.shard }}
+
+  # Disposable SQL qualification requires ubuntu-24.04 PostgreSQL16 binaries.
+  js-postgres:
+    name: JavaScript Postgres Contracts
+    runs-on: ubuntu-24.04
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true' && (github.event_name == 'merge_group' || github.event_name == 'push')
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+      - uses: ./.github/actions/setup-js-ci
 
       - name: Verify training mutations on disposable PostgreSQL16
         shell: bash
@@ -365,25 +414,49 @@ jobs:
           path: artifacts/reported-measurements
           if-no-files-found: warn
 
-      - name: Type check
-        run: pnpm typecheck
+  js-eve:
+    name: JavaScript Eve Smoke
+    runs-on: ubuntu-24.04
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true' && github.event_name == 'merge_group'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+      - uses: ./.github/actions/setup-js-ci
 
-      - name: Test release source validation
-        run: >-
-          node --test --experimental-test-coverage
-          --test-coverage-include=.github/scripts/validate-release-checks.mjs
-          --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90
-          .github/scripts/validate-release-source.test.mjs
-          .github/scripts/ios-release-tag.test.mjs
-          .github/scripts/fastlane-log-failures.test.mjs
+      - name: Build and smoke Eve
+        run: pnpm eve:build && pnpm eve:smoke
 
-      # These tests read release operations outside the package directory;
-      # execute them directly so Turbo cannot reuse a stale package receipt.
-      - name: Test App Store release health
-        run: pnpm --filter @logyourbody/shared-lib exec vitest run src/app-store-release-health.test.ts
+  js:
+    name: JavaScript/TypeScript
+    runs-on: ubuntu-24.04
+    needs:
+      - detect-changes
+      - js-lint-typecheck
+      - js-test
+      - js-postgres
+      - js-eve
+    if: always() && needs.detect-changes.outputs.web == 'true'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            scripts/lib
 
-      - name: Test
-        run: pnpm test:ci
+      - name: Aggregate JavaScript CI lanes
+        env:
+          LINT_TYPECHECK_RESULT: ${{ needs.js-lint-typecheck.result }}
+          TEST_SHARDS_RESULT: ${{ needs.js-test.result }}
+          POSTGRES_RESULT: ${{ needs.js-postgres.result }}
+          EVE_RESULT: ${{ needs.js-eve.result }}
+        run: node .github/scripts/assert-javascript-ci.mjs
 
   ios:
     name: iOS
@@ -561,7 +634,21 @@ jobs:
     name: CI Summary
     runs-on: ubuntu-latest
     if: always()
-    needs: [detect-changes, mac-runner-routing-tests, js, ios, ios_quality, ios_static, ios_storekit, release-signing]
+    needs:
+      [
+        detect-changes,
+        mac-runner-routing-tests,
+        js,
+        js-lint-typecheck,
+        js-test,
+        js-postgres,
+        js-eve,
+        ios,
+        ios_quality,
+        ios_static,
+        ios_storekit,
+        release-signing,
+      ]
     steps:
       - name: Check results
         run: |
