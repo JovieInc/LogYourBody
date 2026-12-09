@@ -29,7 +29,7 @@
     "@ai-sdk/elevenlabs": "^3.0.93",
     "@ai-sdk/gateway": "^4.0.163",
     "@headlessui/react": "^2.2.10",
-    "@hookform/resolvers": "^5.9.1",
+    "@hookform/resolvers": "^7.0.10",
     "@jovie/ui": "workspace:*",
     "@jovieinc/product-registry": "workspace:*",
     "@neondatabase/serverless": "1.0.2",

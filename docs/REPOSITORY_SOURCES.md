@@ -26,9 +26,9 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/ios-testflight-deploy.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `bf3cd24d39d6ff980d4bbc77b5ac72c1aa00aaeb7e92065e7bd467397ac1ac51`)
 - `.github/workflows/native-merge-queue.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `ddc9efbe68915f529f7b828c7df5a88a00b14d20883e4e7ac9268b9278780110`)
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
-- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `fd0362b4ab79293eab66642df785930d85b6ce1e580277917de9a06834920d67`)
+- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `447c0e9a8c2bdf74e6778ecd91e7a689ba08f39d2ebb0f724d1cc9cac20883c3`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `f8b8ff99f07c7026200aad163383a6eadbff84daa81fc9fc6249b32ce0626cac`)
 
 ### `apps/web/package.json`: engines
 
@@ -75,7 +75,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@ai-sdk/elevenlabs": "^3.0.93",
   "@ai-sdk/gateway": "^4.0.163",
   "@headlessui/react": "^2.2.10",
-  "@hookform/resolvers": "^5.9.1",
+  "@hookform/resolvers": "^7.0.10",
   "@jovie/ui": "workspace:*",
   "@jovieinc/product-registry": "workspace:*",
   "@neondatabase/serverless": "1.0.2",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `4111204f5324657ad4faa43cbaac1af015b50750570fa0f40cca3639d67a79ae`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `8ed736fe9e03e5c982a06ed70ea9ed92d106bc7b6f9827e6208a5ed715e6293a`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
