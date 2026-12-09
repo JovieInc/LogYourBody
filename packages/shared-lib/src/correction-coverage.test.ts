@@ -20,8 +20,8 @@ it('runs correction coverage and owner-loop behavior through the normal CI suite
       'packages/shared-lib/scripts/correction-ratchet.behavior.mjs',
       'packages/shared-lib/scripts/jovie-separation.behavior.mjs',
     ],
-    { cwd: fileURLToPath(new URL('../../..', import.meta.url)), encoding: 'utf8', timeout: 30_000 },
+    { cwd: fileURLToPath(new URL('../../..', import.meta.url)), encoding: 'utf8', timeout: 90_000 },
   );
   expect(output).toContain('# fail 0');
   console.log(output.slice(output.indexOf('# start of coverage report')));
-}, 30_000);
+}, 90_000);

@@ -5,6 +5,16 @@ import { chmodSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const RUBY_REQUIRED_MESSAGE =
+  'Ruby is required for shared-lib guard tests (fastlane/release scripts). Install Ruby before pnpm test or git push.';
+
+export function assertRubyPresent(options) {
+  const ruby = spawnSync('ruby', ['--version'], { ...options, stdio: 'pipe' });
+  if (ruby.error || ruby.status !== 0) {
+    throw new Error(RUBY_REQUIRED_MESSAGE);
+  }
+}
+
 export function bootstrap(root, env = process.env) {
   const pin = readFileSync(resolve(root, '.nvmrc'), 'utf8').trim();
   const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
@@ -17,6 +27,7 @@ export function bootstrap(root, env = process.env) {
     throw new Error('Expected an exact pnpm version in package.json packageManager.');
   }
   const options = { cwd: root, env, encoding: 'utf8' };
+  assertRubyPresent(options);
   const version = spawnSync('pnpm', ['--version'], options);
   if (version.error) throw version.error;
   if (version.status !== 0 || version.stdout.trim() !== pkg.packageManager.slice(5)) {
