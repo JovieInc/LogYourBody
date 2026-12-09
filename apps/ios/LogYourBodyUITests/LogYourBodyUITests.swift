@@ -1833,9 +1833,9 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     func testLaunchQualityGateCapturesCriticalSurfaces() throws {
+        executionTimeAllowance = 180
+        LogYourBodyUITestsLaunchTests.verifySignInAndPaywall()
         let app = XCUIApplication()
-
-        // Verify the ordinary default before explicitly exercising rollback surfaces.
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
         XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_weight_value"].waitForExistence(timeout: 5))

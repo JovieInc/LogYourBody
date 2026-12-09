@@ -82,6 +82,8 @@ enum UIAccessibilityContract {
         "mvp_weight_validation_message",
         "mvp_settings_button",
         "paywall_title",
+        "paywall_close_button",
+        "subscription_gate_view_plans_button",
         "paywall_plans_unavailable_state",
         "paywall_contact_support_button",
         "paywall_retry_offerings_button",
