@@ -80,7 +80,6 @@ extension DashboardViewLiquid {
             metric: metric,
             bodyMetrics: axis.surfaceTimeline.metrics,
             timeline: axis.surfaceTimeline,
-            hasAnyPhotoInHistory: bodyMetrics.contains { PhotoTimelineHUDPolicy.hasUsablePhoto($0) },
             selectedID: Binding(get: { HomeV2TimelinePolicy.EntryID(metric) }, set: selectHomeV2TimelineEntry),
             weightValue: weightValue,
             weightUnit: unit,
@@ -107,7 +106,6 @@ extension DashboardViewLiquid {
             onViewProgress: { openHomeV2Progress() },
             onViewMetric: { openHomeV2Progress(metric: $0) },
             onTodayDetails: { openHomeV2Context() },
-            onAllPhotos: { isHomeV2AllPhotosPresented = true },
             onLogWeight: { presentHomeV2LogSheet(for: metric.date, initialTab: 1) },
             onConnectHealth: {
                 Task { _ = await HealthKitManager.shared.requestAuthorization() }

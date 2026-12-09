@@ -64,6 +64,21 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 5))
         stage.tap()
         XCTAssertTrue(app.buttons["home_v2_viewer_close"].waitForExistence(timeout: 5))
+        app.buttons["home_v2_viewer_close"].tap()
+        assertPhotoLibraryLivesInSidebar(in: app)
+    }
+
+    private func assertPhotoLibraryLivesInSidebar(in app: XCUIApplication) {
+        let menu = app.buttons["photo_timeline_root_menu"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: menu)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        XCTAssertFalse(app.buttons["home_v2_all_photos_row"].exists)
+        menu.tap()
+        let photos = app.buttons["home_v2_sidebar_photos"]
+        XCTAssertTrue(photos.waitForExistence(timeout: 5))
+        photos.tap()
+        XCTAssertTrue(app.staticTexts["home_v2_all_photos"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["home_v2_all_photos_cell"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testHorizontalPhotoDragPagesPixelsAndMetricsWithoutOpeningViewer() throws {

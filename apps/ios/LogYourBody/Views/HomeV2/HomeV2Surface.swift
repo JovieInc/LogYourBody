@@ -12,7 +12,6 @@ struct HomeV2Surface: View {
     let metric: BodyMetrics
     let bodyMetrics: [BodyMetrics]
     let timeline: HomeV2TimelinePolicy.Snapshot
-    let hasAnyPhotoInHistory: Bool
     @Binding var selectedID: HomeV2TimelinePolicy.EntryID
     let weightValue: String
     let weightUnit: String
@@ -32,7 +31,6 @@ struct HomeV2Surface: View {
     let onViewProgress: () -> Void
     let onViewMetric: (HomeV2ProgressMetric) -> Void
     let onTodayDetails: () -> Void
-    let onAllPhotos: () -> Void
     let onLogWeight: () -> Void
     var onConnectHealth: () -> Void = {}
     let onDone: () -> Void
@@ -114,14 +112,6 @@ struct HomeV2Surface: View {
                         action: onAddWeeklyPhoto
                     )
                     .frame(maxWidth: .infinity)
-                    if hasAnyPhotoInHistory {
-                        HomeV2DisclosureLink(
-                            title: HomeV2PhotoCopy.allPhotos,
-                            identifier: "home_v2_all_photos_row",
-                            action: onAllPhotos
-                        )
-                        .frame(maxWidth: .infinity)
-                    }
                     rangeRow
                     if !hasPhoto || isHealthOff { todayDetailsRow }
                     if !coachDismissed {
