@@ -77,6 +77,13 @@ export async function probeHomepages(fetchImpl) {
   ];
 }
 
+export function acceptanceReport(signals) {
+  const lines = signals.map(({ hostname, kind, detail }) =>
+    kind ? `FAIL ${hostname}: ${kind} — ${detail}` : `PASS ${hostname}: canonical contract`,
+  );
+  return { ok: signals.every((signal) => !signal.kind), lines };
+}
+
 // Use the same caller-supplied UUID format as Linear correction intake.
 // The hostname and failure class keep the ID stable across runner restarts.
 function incidentId(hostname, kind) {
@@ -279,7 +286,11 @@ export function liveProbeEnabled(env) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (!liveProbeEnabled(process.env)) {
+  if (process.argv.includes('--check')) {
+    const report = acceptanceReport(await probeHomepages(fetch));
+    console.log(report.lines.join('\n'));
+    if (!report.ok) process.exitCode = 1;
+  } else if (!liveProbeEnabled(process.env)) {
     console.error(
       'LYB uptime live execution requires the enabled Symphony workflow on main. Use the fixture tests for drills.',
     );

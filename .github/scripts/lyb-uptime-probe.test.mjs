@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { liveProbeEnabled, probeHomepages, runUptimeProbe } from './lyb-uptime-probe.mjs';
+import {
+  acceptanceReport,
+  liveProbeEnabled,
+  probeHomepages,
+  runUptimeProbe,
+} from './lyb-uptime-probe.mjs';
 
 const www = 'https://www.logyourbody.com/';
 const apex = 'https://logyourbody.com/';
@@ -289,4 +294,35 @@ test('live CLI gate requires the enabled Symphony workflow on main', () => {
     false,
   );
   assert.equal(liveProbeEnabled({ ...env, LYB_UPTIME_PROBE_ENABLED: '' }), false);
+});
+
+test('operator acceptance report reads both hosts and never files incidents', async () => {
+  const requests = [];
+  const respond = async (url) => {
+    requests.push(url);
+    return url === apex
+      ? new Response(null, redirect(308, www))
+      : new Response(null, { status: 200 });
+  };
+
+  const healthyReport = acceptanceReport(await probeHomepages(respond));
+  assert.deepEqual(healthyReport, {
+    ok: true,
+    lines: [
+      'PASS www.logyourbody.com: canonical contract',
+      'PASS logyourbody.com: canonical contract',
+    ],
+  });
+  assert.deepEqual(requests, [www, apex]);
+
+  const loopingReport = acceptanceReport(
+    await probeHomepages(async (url) =>
+      url === apex ? new Response(null, redirect(308, apex)) : new Response(null, { status: 200 }),
+    ),
+  );
+  assert.equal(loopingReport.ok, false);
+  assert.equal(
+    loopingReport.lines[1],
+    'FAIL logyourbody.com: redirect-loop — HTTP 308, redirect loop',
+  );
 });
