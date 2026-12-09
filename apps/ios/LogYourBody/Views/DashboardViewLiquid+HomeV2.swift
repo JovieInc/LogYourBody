@@ -69,7 +69,7 @@ extension DashboardViewLiquid {
             owner: owner
         )
         let axis = homeV2MetricAxisContext(todayTimeline: todayTimeline)
-        let hero = axis.enabled ? homeV2MetricAxisDisplay(for: metric, heightCm: heightCm) : nil
+        let hero = axis.enabled ? homeV2MetricAxisDisplay(for: metric) : nil
         let weightValue = hero?.weightValue
             ?? HomeV2EditorialPolicy.displayWeight(in: metric, system: currentMeasurementSystem)
                 .map { String(format: "%.1f", $0) }

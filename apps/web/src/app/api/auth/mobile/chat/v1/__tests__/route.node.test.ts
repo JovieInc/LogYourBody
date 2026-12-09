@@ -129,6 +129,22 @@ function makeHarness(
   return { handlers, store, model, getUser, listMetrics, reportStreamOutcome, getTrainingOutput };
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+async function settle(predicate: () => boolean) {
+  for (let tick = 0; tick < 50; tick += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error('condition never settled');
+}
+
 function request(method: 'GET' | 'POST' | 'DELETE', token = 'user-a', body?: unknown, query = '') {
   return new NextRequest(`http://localhost/api/auth/mobile/chat/v1${query}`, {
     method,
@@ -596,6 +612,77 @@ describe('/api/auth/mobile/chat/v1', () => {
     expect([...store.turns.values()][0]?.status).toBe('cancelled');
   });
 
+  it('finalizes a cancelled stream turn exactly once', async () => {
+    const { handlers, model, store, reportStreamOutcome } = makeHarness();
+    jest.spyOn(model, 'streamText').mockImplementation(async function* (streamRequest) {
+      yield { type: 'text_delta', text: 'Partial answer' };
+      await new Promise<void>((_resolve, reject) => {
+        streamRequest.signal.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+    const failTurn = jest.spyOn(store, 'failTurn');
+
+    const response = await handlers.POST(request('POST', 'user-a', chatBody('Say hello.')));
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await settle(() => failTurn.mock.calls.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(failTurn).toHaveBeenCalledTimes(1);
+    expect([...store.turns.values()][0]?.status).toBe('cancelled');
+    expect(reportStreamOutcome.mock.calls).toEqual([['started'], ['client_cancelled']]);
+  });
+
+  it('keeps a completion that is durable before the client disconnects and replays its idempotency key', async () => {
+    const { handlers, store, model, reportStreamOutcome } = makeHarness();
+    const committed = deferred();
+    const released = deferred();
+    const persistCompletion = store.completeTurn.bind(store);
+    jest.spyOn(store, 'completeTurn').mockImplementation(async (input) => {
+      const message = await persistCompletion(input);
+      committed.resolve();
+      await released.promise;
+      return message;
+    });
+    const failTurn = jest.spyOn(store, 'failTurn');
+
+    const response = await handlers.POST(request('POST', 'user-a', chatBody('Say hello.')));
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let streamed = '';
+    const pump = (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        streamed += decoder.decode(value);
+      }
+    })();
+
+    await committed.promise;
+    expect(streamed).toContain('event: delta');
+    expect(streamed).not.toContain('event: done');
+
+    await reader.cancel();
+    released.resolve();
+    await pump;
+    await settle(() => reportStreamOutcome.mock.calls.length === 2);
+
+    expect(failTurn).not.toHaveBeenCalled();
+    expect(reportStreamOutcome.mock.calls).toEqual([['started'], ['completed']]);
+    expect([...store.turns.values()][0]?.status).toBe('completed');
+
+    const replayed = await handlers.POST(request('POST', 'user-a', chatBody('Say hello.')));
+    const replayStream = await replayed.text();
+    expect(replayStream).toContain('"replayed":true');
+    expect(replayStream).toContain('event: done');
+    expect(model.calls).toHaveLength(1);
+  });
+
   it('surfaces provider failure and permits a same-key retry without duplicating the user message', async () => {
     const { handlers, model, store } = makeHarness();
     model.shouldFail = true;
@@ -626,16 +713,25 @@ describe('/api/auth/mobile/chat/v1', () => {
     });
   });
 
-  it('delivers a terminal stream error even when failure persistence is unavailable', async () => {
+  it('delivers a terminal stream error before waiting for unavailable failure persistence', async () => {
     const { handlers, model, store, reportStreamOutcome } = makeHarness();
     model.shouldFail = true;
-    jest.spyOn(store, 'failTurn').mockRejectedValue(new Error('synthetic persistence outage'));
+    const release = deferred();
+    jest.spyOn(store, 'failTurn').mockImplementation(async () => {
+      await release.promise;
+      throw new Error('synthetic persistence outage');
+    });
     const response = await handlers.POST(request('POST', 'user-a', chatBody('Say hello.')));
-    const stream = await response.text();
-    expect(stream).toContain('event: meta');
-    expect(stream).toContain('event: error');
-    expect(stream).not.toContain('event: done');
-    expect(stream).not.toContain('synthetic persistence outage');
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    expect(decoder.decode((await reader.read()).value)).toContain('event: meta');
+    const terminal = decoder.decode((await reader.read()).value);
+    expect(terminal).toContain('event: error');
+    expect(terminal).toContain('"retryable":true');
+    expect(terminal).not.toContain('event: done');
+    expect(terminal).not.toContain('synthetic persistence outage');
+    release.resolve();
+    expect((await reader.read()).done).toBe(true);
     expect(reportStreamOutcome.mock.calls).toEqual([
       ['started'],
       ['provider_error'],
@@ -651,6 +747,7 @@ describe('/api/auth/mobile/chat/v1', () => {
     expect(stream).toContain('event: error');
     expect(stream).not.toContain('event: done');
     expect(stream).not.toContain('private database detail');
+    expect(stream).toContain('"code":"completion_persistence_error"');
     expect(reportStreamOutcome.mock.calls).toEqual([['started'], ['completion_persistence_error']]);
     expect([...store.turns.values()][0]?.status).toBe('failed');
   });

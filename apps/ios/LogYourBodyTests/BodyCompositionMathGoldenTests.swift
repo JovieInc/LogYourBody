@@ -387,18 +387,18 @@ final class BodyCompositionMathGoldenTests: XCTestCase {
         }
     }
 
-    func testFFMIAndActualHeroCachePreserveIntradayQueryIdentity() throws {
+    func testFFMIAndActualHeroCachePreserveIntradayQueryIdentity() async throws {
         let metrics = intradayMetrics([(0, 9, 80), (0, 18, 100)])
         // Independently: weight*0.8/1.8², normalized-height adjustment=0.
         let expected = [19.8, 24.7]
         for order in [[0, 1, 0, 1], [1, 0, 1, 0]] {
-            let context = try XCTUnwrap(
-                MetricsInterpolationService.shared.makeFFMIInterpolationContext(for: metrics, heightInches: 180 / 2.54)
-            )
-            let hero = HeroMetricInterpolationCache()
+            let context = try XCTUnwrap(MetricsInterpolationService.shared
+                .makeFFMIInterpolationContext(for: metrics, heightInches: 180 / 2.54))
+            let hero = await HeroMetricInterpolationCache()
+            await hero.refresh(metrics: metrics, heightInches: 180 / 2.54).value
             for index in order {
                 let result = try XCTUnwrap(context.estimate(for: metrics[index].date))
-                let cached = hero.values(for: metrics[index], in: metrics, heightInches: 180 / 2.54)
+                let cached = await hero.values(for: metrics[index])
                 XCTAssertEqual(result.value, expected[index], accuracy: 0.001)
                 XCTAssertEqual(try XCTUnwrap(cached.ffmi), expected[index], accuracy: 0.001)
                 XCTAssertEqual(cached.weight, metrics[index].weight)

@@ -1424,28 +1424,26 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testChatOfflineStateIsVisibleAndRetryable() throws {
         let app = XCUIApplication()
-        launch(app, with: [
-            "-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestChatFirstFixture",
-            "-lybUITestChatOfflineFixture"
-        ])
-
+        launch(app, with: ["-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
+                           "-lybUITestChatFirstFixture", "-lybUITestChatReconnectFixture"])
         try waitForHomeChatComposer(in: app)
-
-        let offlineCopy = app.staticTexts["You’re offline. Reconnect, then try again."]
-        XCTAssertTrue(offlineCopy.waitForExistence(timeout: 12))
-
-        let prompt = app.buttons["How am I doing?"]
-        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
-        prompt.tap()
-
-        let retry = app.buttons["chat_retry_button"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 8))
-        XCTAssertTrue(retry.isHittable)
-        XCTAssertFalse(app.descendants(matching: .any)["chat_thinking_indicator"].exists)
-        attachScreenshot(named: "chat-offline-retry", from: app)
+        XCTAssertTrue(app.staticTexts["You’re offline. Reconnect, then try again."].waitForExistence(timeout: 12))
+        let composer = app.textFields["chat_composer"]
+        composer.tap()
+        composer.typeText("What changed?")
+        let send = app.buttons["chat_send_button"]
+        XCTAssertFalse(send.isEnabled, "A failed history fetch must not start a replacement conversation")
+        XCTAssertTrue(app.buttons["chat_reload_button"].isHittable)
+        app.buttons["chat_reload_button"].tap()
+        XCTAssertEqual(composer.value as? String, "What changed?")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"),
+                                                                      object: send)], timeout: 8), .completed)
+        send.tap()
+        let text = app.descendants(matching: .any)
+        XCTAssertTrue(text.matching(NSPredicate(format: "label CONTAINS %@", "Saved coach reply")).firstMatch.exists)
+        let reply = text.matching(NSPredicate(format: "label CONTAINS %@", "Your fixture trend is stable")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 8))
     }
-
     func testChatCanCancelStreamingAnswer() throws {
         let app = XCUIApplication()
         launch(app, with: [
@@ -3454,6 +3452,8 @@ final class LogYourBodyUITests: XCTestCase {
         let recovery = app.staticTexts["chat_recovery_message"]
         XCTAssertTrue(recovery.exists)
         XCTAssertEqual(recovery.label, "The answer could not be read. Please try again.")
+        let fullReply = NSPredicate(format: "label CONTAINS %@", "Your fixture trend is stable.")
+        XCTAssertFalse(app.descendants(matching: .any).matching(fullReply).firstMatch.exists)
         XCTAssertFalse(app.descendants(matching: .any)["chat_thinking_indicator"].exists)
         retry.tap()
         assertSyntheticChatCompleted(in: app, capture: "chat-synthetic-original-id-retry")

@@ -99,7 +99,7 @@ extension DashboardViewLiquid {
                 isOnStats: selectedPhotoTimelineRootPage == .analytics
             ) {
                 ChatTabView(
-                    draft: homeChatDraftBinding,
+                    chatSession: homeChatSessionBinding,
                     showsTranscript: isHomeChatExpanded,
                     onExpandRequest: {
                         isHomeChatExpanded = true

@@ -102,7 +102,7 @@ final class MetricCorrectionTests: XCTestCase {
         // Exercise the same exclusion contract before correction, after correction,
         // and after undo, including invalidation of the reused hero cache.
         for (reading, expectedEstimate) in [(earlier, 81.2), (corrected.metrics, 79.9), (restored.metrics, 81.2)] {
-            try assertExcludedReadingIgnored(
+            try await assertExcludedReadingIgnored(
                 excluded.metrics, eligible: reading, expectedEstimate: expectedEstimate, cache: cache
             )
         }
@@ -113,7 +113,7 @@ final class MetricCorrectionTests: XCTestCase {
     private func assertExcludedReadingIgnored(
         _ excluded: BodyMetrics, eligible: BodyMetrics, expectedEstimate: Double,
         cache: HeroMetricInterpolationCache, file: StaticString = #filePath, line: UInt = #line
-    ) throws {
+    ) async throws {
         let all = [eligible, excluded]
         let stats = try XCTUnwrap(computeRangeStats(metrics: all) { $0.weight })
         XCTAssertEqual(stats.average, eligible.weight, file: file, line: line)
@@ -121,9 +121,10 @@ final class MetricCorrectionTests: XCTestCase {
         // Estimates round to tenths; stored and effective measurements keep precision.
         XCTAssertEqual(estimate?.value, expectedEstimate, file: file, line: line)
         XCTAssertEqual(estimate?.isLastKnown, true, file: file, line: line)
-        let hero = cache.values(for: excluded, in: all, heightInches: nil)
+        await cache.refresh(metrics: all, heightInches: nil).value
+        let hero = cache.values(for: excluded)
         XCTAssertEqual(hero.weight, expectedEstimate, file: file, line: line)
-        let measured = cache.values(for: eligible, in: all, heightInches: nil)
+        let measured = cache.values(for: eligible)
         XCTAssertEqual(measured.weight, eligible.weight, file: file, line: line)
         XCTAssertEqual(eligible.originalWeight, 81.234567, file: file, line: line)
         let snapshot = HomeV2TimelinePolicy.Snapshot(metrics: all, owner: owner)

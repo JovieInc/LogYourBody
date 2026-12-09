@@ -52,10 +52,6 @@ struct DashboardViewLiquid: View {
     @State var glp1Medications: [Glp1Medication] = []
     @State var dailyMetricsLookupCache: [Date: DailyMetrics] = [:]
 
-    // Reused interpolation contexts for the hero weight/body-fat/FFMI values so
-    // scrubbing doesn't rebuild them per index change. Reference type: mutating its
-    // internals does not invalidate the view. (Accessed from the +MetricsHelpers
-    // extension, so not file-private.)
     @State var heroInterpolationCache = HeroMetricInterpolationCache()
 
     // Animated metric values for tweening
@@ -287,9 +283,13 @@ struct DashboardViewLiquid: View {
             }
             .onChange(of: authManager.currentUser?.profile?.height) { _, _ in
                 scheduleDatedTimelineRefresh()
+                refreshDashboardHistoryDerivations()
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                 scheduleDatedTimelineRefresh()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: RunLoop.main)) { _ in
+                refreshDashboardHistoryDerivations()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { scheduleDatedTimelineRefresh() }
@@ -303,7 +303,7 @@ struct DashboardViewLiquid: View {
             }
             .onReceive(viewModel.$bodyMetrics, perform: handleDashboardBodyMetricsChange)
             .onChange(of: authManager.captureAccountSession()) { _, owner in
-                clearDatedTimelineContext()
+                resetDashboardHistoryForAccountChange()
                 scheduleDatedTimelineRefresh()
                 invalidateDashboardShareContext(currentOwner: owner)
                 homeV2EditingSession = nil

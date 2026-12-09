@@ -513,6 +513,8 @@
 		C6C89B5EB7601C19F712D015 /* LogoutButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED9F05E697F00813F824903 /* LogoutButton.swift */; };
 		C7A700022F20000000C0A702 /* ChatService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A700012F20000000C0A701 /* ChatService.swift */; };
 		C7A700042F20000000C0A704 /* ChatServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A700032F20000000C0A703 /* ChatServiceTests.swift */; };
+		C7A700052F20000000C0A705 /* ChatReplyStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A700062F20000000C0A706 /* ChatReplyStream.swift */; };
+		C7A700072F20000000C0A707 /* ChatReplyStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A700082F20000000C0A708 /* ChatReplyStreamTests.swift */; };
 		C7B9E48E55256B991FBCDEF0 /* HomeV2TrendChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9844F348C4675E22E4592F /* HomeV2TrendChart.swift */; };
 		CB2DAC6AFD2CCDD76F568339 /* HomeV2PolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4877512DEE0F7236151A15AA /* HomeV2PolicyTests.swift */; };
 		CB4A7A11426D64B74959C447 /* HealthKitManager+Part02.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1DE682AE51BF7A3EFF75FF /* HealthKitManager+Part02.swift */; };
@@ -1246,6 +1248,8 @@
 		C639B8116483011892C95543 /* BodyMetricLoggingServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BodyMetricLoggingServiceTests.swift; sourceTree = "<group>"; };
 		C7A700012F20000000C0A701 /* ChatService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatService.swift; sourceTree = "<group>"; };
 		C7A700032F20000000C0A703 /* ChatServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatServiceTests.swift; sourceTree = "<group>"; };
+		C7A700062F20000000C0A706 /* ChatReplyStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatReplyStream.swift; sourceTree = "<group>"; };
+		C7A700082F20000000C0A708 /* ChatReplyStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatReplyStreamTests.swift; sourceTree = "<group>"; };
 		C7CC52C2F710012ABB7E7219 /* EditEntrySavePolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditEntrySavePolicy.swift; sourceTree = "<group>"; };
 		C7E0D5025A2839599F4E281D /* PhotoMetadataAndImportPolicyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoMetadataAndImportPolicyTests.swift; sourceTree = "<group>"; };
 		C8D57BE85A4043A0A831CFE4 /* SkeletonLoaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SkeletonLoaders.swift; path = Components/SkeletonLoaders.swift; sourceTree = "<group>"; };
@@ -1901,6 +1905,7 @@
 				B18320261101000000000005 /* LaunchJourneyUI.swift */,
 				B27020261029000000000001 /* OutcomeFeasibility.swift */,
 				C7A700012F20000000C0A701 /* ChatService.swift */,
+				C7A700062F20000000C0A706 /* ChatReplyStream.swift */,
 				A26100000000000000000002 /* QuickPillRanker.swift */,
 				D0C0DE000000000000000002 /* VoiceCaptureService.swift */,
 				B31820261107000000000001 /* VoicePlaybackService.swift */,
@@ -2206,6 +2211,7 @@
 			children = (
 				A19900000000000000000002 /* StoreKitPurchaseRestoreTests.swift */,
 				C7A700032F20000000C0A703 /* ChatServiceTests.swift */,
+				C7A700082F20000000C0A708 /* ChatReplyStreamTests.swift */,
 				E4C0A5110000000000000003 /* MesocycleCanvasTests.swift */,
 				153A00000000000000000003 /* TrainingNumericScrubTests.swift */,
 				F00720261007000100000005 /* TrainingSessionDraftTests.swift */,
@@ -2709,6 +2715,7 @@
 				B34420261109000000000002 /* DatedOutcomeStoreFixtures.swift in Sources */,
 				B27020261029000000000004 /* OutcomeFeasibilityTests.swift in Sources */,
 				C7A700042F20000000C0A704 /* ChatServiceTests.swift in Sources */,
+				C7A700072F20000000C0A707 /* ChatReplyStreamTests.swift in Sources */,
 				E4C0A5110000000000000004 /* MesocycleCanvasTests.swift in Sources */,
 				153A00000000000000000004 /* TrainingNumericScrubTests.swift in Sources */,
 				F00720261007000100000006 /* TrainingSessionDraftTests.swift in Sources */,
@@ -2979,6 +2986,7 @@
 				B04020261025000000000001 /* BodyScoreShareExport.swift in Sources */,
 				84230C7F619A7210787206E8 /* AppReviewNativeAdapter.swift in Sources */,
 				C7A700022F20000000C0A702 /* ChatService.swift in Sources */,
+				C7A700052F20000000C0A705 /* ChatReplyStream.swift in Sources */,
 				A26100000000000000000001 /* QuickPillRanker.swift in Sources */,
 				D0C0DE000000000000000001 /* VoiceCaptureService.swift in Sources */,
 				B31820261107000000000002 /* VoicePlaybackService.swift in Sources */,

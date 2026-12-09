@@ -214,42 +214,41 @@ final class GlobalTimelineServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testUnchangedTimelineContentDoesNotRebuildBucketsDuringScrub() throws {
-        var builds = 0
-        let store = GlobalTimelineStore(service: service) { scale, metrics, daily, height in
-            builds += 1
-            return self.service.makeBuckets(for: scale, metrics: metrics, dailyMetrics: daily, heightInches: height)
+    func testUnchangedTimelineContentDoesNotRebuildBucketsDuringScrub() async throws {
+        let calendar = try XCTUnwrap(self.calendar)
+        let store = GlobalTimelineStore(calendar: calendar) { scale, metrics, daily, height in
+            XCTAssertFalse(Thread.isMainThread)
+            return GlobalTimelineService(calendar: calendar).makeBuckets(
+                for: scale, metrics: metrics, dailyMetrics: daily, heightInches: height
+            )
         }
         let date = makeDate(year: 2_026, month: 4, day: 8)
         let metrics = [makeTimelineMetric(date: date, weight: 80, bodyFatPercentage: 20)]
-        store.updateMetrics(metrics, heightInches: 70)
+        await store.updateMetrics(metrics, heightInches: 70)?.value
         let bucket = try XCTUnwrap(store.weeklyBuckets.first)
-        builds = 0
 
         for tick in 0..<100 {
             store.updateCursor(GlobalTimelineCursor(
                 date: date.addingTimeInterval(Double(tick)), scale: .week, bucketId: bucket.id
             ))
-            store.updateMetrics(metrics, heightInches: 70)
+            XCTAssertNil(store.updateMetrics(metrics, heightInches: 70), "Selection must reuse the existing buckets")
         }
 
-        XCTAssertEqual(builds, 0, "Selection and identical content must reuse the existing buckets")
         XCTAssertEqual(store.cursor?.date, date.addingTimeInterval(99))
 
         store.updateCursor(GlobalTimelineCursor(date: date, scale: .week, bucketId: "removed"))
-        store.updateMetrics(metrics, heightInches: 70)
-        XCTAssertEqual(builds, 0)
+        XCTAssertNil(store.updateMetrics(metrics, heightInches: 70))
         XCTAssertEqual(store.cursor?.bucketId, bucket.id)
     }
 
     @MainActor
-    func testRepeatedThousandMeasurementRefreshStaysWithinScrubBudget() {
-        let store = GlobalTimelineStore(service: service)
+    func testRepeatedThousandMeasurementRefreshStaysWithinScrubBudget() async {
+        let store = GlobalTimelineStore(calendar: calendar)
         let start = makeDate(year: 2_026, month: 1, day: 1)
         let metrics = (0..<1_000).map { index in
             makeTimelineMetric(date: start.addingTimeInterval(Double(index) * 86_400), weight: 80)
         }
-        store.updateMetrics(metrics, heightInches: 70)
+        await store.updateMetrics(metrics, heightInches: 70)?.value
         let clockStart = ProcessInfo.processInfo.systemUptime
         for _ in 0..<100 {
             store.updateMetrics(metrics, heightInches: 70)
@@ -263,17 +262,17 @@ final class GlobalTimelineServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testStoreInvalidatesCorrectedMeasurementAndHeightWithoutTimestampChange() throws {
-        let store = GlobalTimelineStore(service: service)
+    func testStoreInvalidatesCorrectedMeasurementAndHeightWithoutTimestampChange() async throws {
+        let store = GlobalTimelineStore(calendar: calendar)
         let date = makeDate(year: 2_026, month: 4, day: 8)
         let original = makeTimelineMetric(id: "same", date: date, weight: 80, bodyFatPercentage: 20)
         let corrected = makeTimelineMetric(
             id: "same", date: date, weight: 82, bodyFatPercentage: 18,
             bodyFatMethod: "visual_estimate", photoUrl: "https://example.com/corrected.jpg"
         )
-        store.updateMetrics([original], heightInches: 70)
+        await store.updateMetrics([original], heightInches: 70)?.value
         let initialFFMI = try XCTUnwrap(store.monthlyBuckets.first?.metrics.ffmi.value)
-        store.updateMetrics([corrected], heightInches: 70)
+        await store.updateMetrics([corrected], heightInches: 70)?.value
         let snapshot = try XCTUnwrap(store.monthlyBuckets.first?.metrics)
         XCTAssertEqual(snapshot.weight.value, 82)
         XCTAssertEqual(snapshot.bodyFat.value, 18)
@@ -281,44 +280,42 @@ final class GlobalTimelineServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.canonicalPhotoId, corrected.photoUrl)
         XCTAssertNotEqual(snapshot.ffmi.value, initialFFMI)
 
-        store.updateMetrics([corrected], heightInches: 76)
+        await store.updateMetrics([corrected], heightInches: 76)?.value
         XCTAssertNotEqual(store.monthlyBuckets.first?.metrics.ffmi.value, snapshot.ffmi.value)
-        store.updateMetrics([corrected], heightInches: nil)
+        await store.updateMetrics([corrected], heightInches: nil)?.value
         XCTAssertNil(store.monthlyBuckets.first?.metrics.ffmi.value)
     }
 
     @MainActor
-    func testStoreInvalidatesWhenInterpolationTimeZoneChanges() {
+    func testStoreInvalidatesWhenInterpolationTimeZoneChanges() async throws {
         let originalZone = NSTimeZone.default
         defer { NSTimeZone.default = originalZone }
         NSTimeZone.default = TimeZone(secondsFromGMT: 0)!
-        var builds = 0
-        let store = GlobalTimelineStore(service: service) { scale, metrics, daily, height in
-            builds += 1
-            return self.service.makeBuckets(for: scale, metrics: metrics, dailyMetrics: daily, heightInches: height)
-        }
+        let store = GlobalTimelineStore(calendar: calendar)
         let metric = makeTimelineMetric(date: makeDate(year: 2_026, month: 4, day: 8), weight: 80)
-        store.updateMetrics([metric])
-        builds = 0
+        await store.updateMetrics([metric])?.value
         NSTimeZone.default = TimeZone(secondsFromGMT: 18_000)!
-        store.updateMetrics([metric])
-        XCTAssertEqual(builds, 3)
+        let rebuild = try XCTUnwrap(store.updateMetrics([metric]))
+        await rebuild.value
+        XCTAssertFalse(store.weeklyBuckets.isEmpty)
+        XCTAssertFalse(store.monthlyBuckets.isEmpty)
+        XCTAssertFalse(store.yearlyBuckets.isEmpty)
     }
 
     @MainActor
-    func testStoreInvalidatesStepEditsDatesAndEmptyHistory() throws {
-        let store = GlobalTimelineStore(service: service)
+    func testStoreInvalidatesStepEditsDatesAndEmptyHistory() async throws {
+        let store = GlobalTimelineStore(calendar: calendar)
         let april = makeDate(year: 2_026, month: 4, day: 8)
         let may = makeDate(year: 2_026, month: 5, day: 8)
-        store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: april, steps: 100)])
+        await store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: april, steps: 100)])?.value
         XCTAssertEqual(store.monthlyBuckets.first?.metrics.steps.value, 100)
-        store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: april, steps: 200)])
+        await store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: april, steps: 200)])?.value
         XCTAssertEqual(store.monthlyBuckets.first?.metrics.steps.value, 200)
-        store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: may, steps: 200)])
+        await store.updateMetrics([], dailyMetrics: [makeTimelineDailyMetric(id: "same", date: may, steps: 200)])?.value
         XCTAssertEqual(store.monthlyBuckets.map(\.id), ["2026-M05"])
         XCTAssertEqual(store.cursor?.bucketId, store.weeklyBuckets.last?.id)
 
-        store.updateMetrics([])
+        await store.updateMetrics([])?.value
         XCTAssertTrue(store.weeklyBuckets.isEmpty)
         XCTAssertTrue(store.monthlyBuckets.isEmpty)
         XCTAssertTrue(store.yearlyBuckets.isEmpty)

@@ -289,7 +289,7 @@ extension DashboardViewLiquid {
         return LaunchJourney.isEnabled()
     }
 
-    var homeChatDraftBinding: Binding<String> {
+    var homeChatSessionBinding: Binding<AccountSessionChatDraft.Values> {
         let ownership = authManager.captureAccountSession()
         return AccountSessionChatDraft.binding(storage: $homeChatDraft, owner: ownership) {
             guard let ownership else { return false }
