@@ -196,7 +196,6 @@
       "apps/ios/LogYourBody/Services/CoreDataManager+Part04.swift": 3,
       "apps/ios/LogYourBody/Services/GymRegistry.swift": 2,
       "apps/ios/LogYourBody/Services/HealthKitManager+Part01.swift": 2,
-      "apps/ios/LogYourBody/Services/HealthKitManager+Part02.swift": 1,
       "apps/ios/LogYourBody/Services/NotificationManager.swift": 1,
       "apps/ios/LogYourBody/Services/PhotoMetadataService.swift": 1,
       "apps/ios/LogYourBody/Services/ProductAPIClient+Part01.swift": 5,

@@ -367,6 +367,17 @@ func captureHealthKitError(
         contextDescription: String,
         userIdOverride: String? = nil
     ) async {
+        // A locked device is an expected pause, not an app failure. Record a
+        // breadcrumb and let the next foreground or observer refresh retry.
+        guard !HealthKitReadFailurePolicy.isProtectedDataUnavailable(error) else {
+            ErrorTrackingService.shared.addBreadcrumb(
+                message: "HealthKit protected data unavailable; import deferred until unlock",
+                category: "healthKit",
+                data: ["operation": operation]
+            )
+            return
+        }
+
         let appError: AppError
         if let hkError = error as? HealthKitError {
             appError = .healthKit(hkError)
