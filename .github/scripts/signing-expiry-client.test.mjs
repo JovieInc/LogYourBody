@@ -131,6 +131,10 @@ test('asset load keeps distribution certs, retries profiles without bundle inclu
       }
       if (String(query.include || '').includes('certificates')) throw new Error('include rejected');
       if (!query.include) throw new Error('bundle id required');
+      // Apple only returns the relationships the sparse fieldset names, so the
+      // fixture has to do the same or it cannot catch a profile that looks
+      // unreadable because bundleId was left out of fields[profiles].
+      const profileFields = String(query['fields[profiles]'] ?? '').split(',');
       const bundle = (id, identifier) => ({
         type: 'bundleIds',
         id,
@@ -146,8 +150,12 @@ test('asset load keeps distribution certs, retries profiles without bundle inclu
             uuid: SECRET_SERIAL,
           },
           relationships: {
-            bundleId: { data: { id: identifier, type: 'bundleIds' } },
-            certificates: { data: [{ id: 'dist-20', type: 'certificates' }] },
+            ...(profileFields.includes('bundleId')
+              ? { bundleId: { data: { id: identifier, type: 'bundleIds' } } }
+              : {}),
+            ...(profileFields.includes('certificates')
+              ? { certificates: { data: [{ id: 'dist-20', type: 'certificates' }] } }
+              : {}),
           },
         })),
         included: REQUIRED_BUNDLE_IDS.map((identifier) => bundle(identifier, identifier)),
@@ -163,6 +171,12 @@ test('asset load keeps distribution certs, retries profiles without bundle inclu
     String(calls[0].query['fields[certificates]']).includes('certificateContent'),
     false,
   );
+  const profileFields = String(calls[1].query['fields[profiles]']).split(',');
+  assert.ok(
+    profileFields.includes('bundleId'),
+    'fields[profiles] must name bundleId; Apple omits relationships a sparse fieldset leaves out',
+  );
+  assert.ok(profileFields.includes('certificates'));
   assert.equal(assets.apiKey.authenticated, true);
   assert.equal(assets.apiKey.expirationDate, null);
   assert.equal(assets.certificates.length, 2);

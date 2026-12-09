@@ -4,134 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-const directory = path.dirname(fileURLToPath(import.meta.url));
-const nativeWorkflow = fs.readFileSync(
-  path.join(directory, '../workflows/native-merge-queue.yml'),
-  'utf8',
-);
-const tokenWorkflow = fs.readFileSync(
-  path.join(directory, '../workflows/merge-queue-token-enrollment.yml'),
-  'utf8',
-);
-const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const head = 'a'.repeat(40);
-const repository = 'JovieInc/LogYourBody';
-
-function inlineScript(workflow) {
-  const match = workflow.match(/          script: \|\n([\s\S]*)/);
-  assert.ok(match, 'Execute the production inline script without checking out privileged code');
-  return new AsyncFunction(
-    'github',
-    'context',
-    'core',
-    match[1]
-      .split('\n')
-      .map((line) => line.slice(12))
-      .join('\n'),
-  );
-}
-
-function recordingCore() {
-  const messages = [];
-  const tables = [];
-  const summary = {
-    addHeading() {
-      return this;
-    },
-    addTable(rows) {
-      tables.push(rows);
-      return this;
-    },
-    async write() {},
-  };
-  return {
-    messages,
-    tables,
-    summary,
-    info: (message) => messages.push(message),
-    notice: (message) => messages.push(message),
-  };
-}
-
-async function nativeScenario({
-  mutate = () => {},
-  enqueueError,
-  queuedMutate = () => {},
-  removals = [],
-} = {}) {
-  const run = {
-    name: 'CI',
-    event: 'pull_request',
-    status: 'completed',
-    conclusion: 'success',
-    head_sha: head,
-    created_at: '2026-10-10T00:00:00Z',
-    repository: { full_name: repository },
-    pull_requests: [{ number: 1284 }],
-  };
-  const pull = {
-    number: 1284,
-    node_id: 'PR_fixture',
-    draft: false,
-    state: 'open',
-    labels: [],
-    base: { ref: 'main', repo: { full_name: repository } },
-    head: { sha: head, repo: { full_name: repository } },
-  };
-  const context = {
-    repo: { owner: 'JovieInc', repo: 'LogYourBody' },
-    eventName: 'workflow_run',
-    payload: { workflow_run: run, action: 'completed', pull_request: pull },
-  };
-  const queued = {
-    number: 1284,
-    state: 'OPEN',
-    isDraft: false,
-    baseRefName: 'main',
-    headRefOid: head,
-    headRepository: { nameWithOwner: repository },
-    mergeQueueEntry: { id: 'MQ_fixture', position: 1 },
-  };
-  mutate({ run, pull, context });
-  queuedMutate(queued);
-  const calls = [];
-  const core = recordingCore();
-  const github = {
-    rest: {
-      actions: {
-        async listWorkflowRuns() {
-          return { data: { workflow_runs: [run] } };
-        },
-      },
-      pulls: {
-        async get() {
-          return { data: pull };
-        },
-      },
-    },
-    async graphql(query, variables) {
-      calls.push({ query, variables });
-      if (query.includes('mutation Enqueue')) {
-        if (enqueueError) throw enqueueError;
-        return { enqueuePullRequest: { mergeQueueEntry: queued.mergeQueueEntry } };
-      }
-      if (query.includes('query Removals')) {
-        return { repository: { pullRequest: { timelineItems: { nodes: removals } } } };
-      }
-      return { repository: { pullRequest: queued } };
-    },
-  };
-  await inlineScript(nativeWorkflow)(github, context, core);
-  return { calls, core };
-}
-
-const dequeued = ({ context }) => {
-  context.eventName = 'pull_request_target';
-  context.payload.action = 'dequeued';
-};
-const removal = (reason, createdAt = '2026-10-11T00:00:00Z') => ({ reason, createdAt });
+import {
+  alreadyQueuedError,
+  dequeued,
+  graphqlFailure,
+  head,
+  inlineScript,
+  nativeScenario,
+  nativeWorkflow,
+  recordingCore,
+  removal,
+  repository,
+  tokenWorkflow,
+} from './merge-queue-enrollment-harness.mjs';
 
 test('a dropped green head re-enters after a check timeout or a first failed group', async () => {
   for (const removals of [
@@ -319,12 +205,6 @@ test('same-head concurrency retains pending draft withdrawals instead of replaci
   assert.match(concurrency, /queue: max/);
 });
 
-function alreadyQueuedError(type = 'UNPROCESSABLE') {
-  return Object.assign(new Error('GraphQL enrollment failed'), {
-    errors: [{ type, message: 'Pull request is already in the queue' }],
-  });
-}
-
 test('native enrollment mutates only the exact eligible head', async () => {
   const { calls, core } = await nativeScenario();
   assert.equal(calls.length, 1);
@@ -347,6 +227,40 @@ test('already-enqueued exact head is idempotent success with fresh queue readbac
   assert.equal(calls.length, 2);
   assert.match(calls[1].query, /mergeQueueEntry/);
   assert.ok(core.messages.some((message) => message.startsWith('ENQUEUED:')));
+});
+
+test('an already-queued refusal carrying a mergeability clause still proves the exact head', async () => {
+  for (const messages of [
+    [`Pull request is already in the queue and ${notMergeable}`],
+    ['Pull request is already in the queue', notMergeable],
+  ]) {
+    const { calls, core } = await nativeScenario({
+      enqueueError: graphqlFailure(messages.map((message) => ({ type: 'UNPROCESSABLE', message }))),
+    });
+    assert.equal(calls.length, 2, 're-prove the queued head instead of failing the job');
+    assert.match(calls[1].query, /mergeQueueEntry/);
+    assert.ok(core.messages.some((message) => message.startsWith('ENQUEUED:')));
+  }
+
+  const unverifiable = graphqlFailure([{
+    type: 'UNPROCESSABLE',
+    message: `Pull request is already in the queue and ${notMergeable}`,
+  }]);
+  await assert.rejects(
+    nativeScenario({
+      enqueueError: unverifiable,
+      queuedMutate: (pull) => {
+        pull.headRefOid = 'b'.repeat(40);
+      },
+    }),
+    (error) => error === unverifiable,
+  );
+
+  const unknownClause = graphqlFailure([{
+    type: 'UNPROCESSABLE',
+    message: 'Pull request is already in the queue and Pull request is a draft.',
+  }]);
+  await assert.rejects(nativeScenario({ enqueueError: unknownClause }), (error) => error === unknownClause);
 });
 
 test('an already-queued error cannot certify a changed head or absent queue entry', async () => {
@@ -374,10 +288,6 @@ test('unrelated GraphQL failures are retained', async () => {
 
 const changesRequested =
   'Pull request 1 review requesting changes by reviewers with write access.';
-
-function graphqlFailure(errors) {
-  return Object.assign(new Error('GraphQL enrollment failed'), { errors });
-}
 
 test('GitHub review blockers leave the PR ineligible without failing enrollment', async () => {
   for (const message of [
@@ -950,3 +860,4 @@ test('token enrollment preserves a denied fresh source read as a real failure', 
   };
   await assert.rejects(inlineScript(tokenWorkflow)(github, context, recordingCore()), error => error === denial);
 });
+
