@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `3e733ea344f32714d4cfdeee2370b4b90d8e387f5a81ce00b58f28ec9c5fbf3c`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4d3684ea041cda28b7469edd3a9d2428d2256401aca5cc5a3e7609da237d7bc6`)
 
 ### `package.json`: packageManager
 
@@ -280,7 +280,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-react": "^7.37.5",
   "eslint-plugin-react-hooks": "^5.2.0",
   "husky": "^9.1.7",
-  "lint-staged": "^15.5.2",
+  "lint-staged": "^17.6.2",
   "prettier": "^3.10.2",
   "prettier-plugin-tailwindcss": "^0.8.1",
   "rollup": "^4.70.0",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `50839a8ed8735fdb4a016fdc4c61e3e0a17396b7c1e0c5154129f39d9d4f7c9a`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `34989b0ee36709b40c19c4e7a2ee4a0e470cdfa973f2f1b283fd916e7cdb805c`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
