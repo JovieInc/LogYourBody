@@ -97,7 +97,9 @@ printf '%s\\n' "$SWIFT_TEST_TARGET_INFO"
   for (const command of ['curl', 'unzip']) {
     writeFileSync(join(bin, command), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
   }
-  const step = staticJob.match(/      - name: Install SwiftLint \(version pinned with setup-ios-build\)\n        run: \|\n((?:          .*\n)+)/);
+  const step = staticJob.match(
+    /      - name: Install SwiftLint \(version pinned with setup-ios-build\)\n(?:        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n)?        run: \|\n((?:          .*\n)+)/,
+  );
   assert.ok(step, 'exercise the SwiftLint installation step from CI');
   const envFile = join(root, 'github-env');
   const run = (targetInfo = { paths: { runtimeResourcePath: join(lib, 'swift') } }) => {
@@ -105,7 +107,7 @@ printf '%s\\n' "$SWIFT_TEST_TARGET_INFO"
     return spawnSync('bash', ['-c', step[1].replace(/^          /gm, '')], {
       cwd: new URL('../../', import.meta.url), encoding: 'utf8',
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: root,
-        GITHUB_ENV: envFile, SWIFT_TEST_TARGET_INFO: JSON.stringify(targetInfo) },
+        GITHUB_ENV: envFile, GH_TOKEN: 'ci-fixture', SWIFT_TEST_TARGET_INFO: JSON.stringify(targetInfo) },
     });
   };
   return { run, lib, library, envFile };
