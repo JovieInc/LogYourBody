@@ -178,6 +178,8 @@ struct BodyScoreShareCardView: View {
     let aspect: BodyScoreShareAspect
     let options: BodyScoreShareOptions
 
+    @ScaledMetric(relativeTo: .body) private var previewTypeScale: CGFloat = 1
+
     init(
         payload: BodyScoreSharePayload,
         aspect: BodyScoreShareAspect,
@@ -194,7 +196,7 @@ struct BodyScoreShareCardView: View {
                 size: geometry.size,
                 aspect: aspect,
                 includesMetrics: options.hasMetrics,
-                composition: options.cardComposition
+                composition: options.cardComposition, typeScale: min(previewTypeScale, ShareCardLayout.maximumTypeScale)
             )
 
             ZStack {
@@ -207,9 +209,7 @@ struct BodyScoreShareCardView: View {
                 }
             }
         }
-        .aspectRatio(aspectRatioValue, contentMode: .fit)
-        .clipped()
-        .dynamicTypeSize(.medium)
+        .aspectRatio(aspectRatioValue, contentMode: .fit).clipped()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Share card. Includes \(options.includedSummary).")
         .accessibilityIdentifier("body_score_share_card")
@@ -564,21 +564,23 @@ struct BodyScoreShareCardView: View {
 }
 
 struct ShareCardLayout {
+    static let maximumTypeScale: CGFloat = 1.4
     let size: CGSize
     let aspect: BodyScoreShareAspect
     let includesMetrics: Bool
     let composition: ShareCardComposition
+    let typeScale: CGFloat // Preview type only; the export pins Dynamic Type and renders at 1.
 
     init(
-        size: CGSize,
-        aspect: BodyScoreShareAspect,
+        size: CGSize, aspect: BodyScoreShareAspect,
         includesMetrics: Bool = true,
-        composition: ShareCardComposition = .visualOverlay
+        composition: ShareCardComposition = .visualOverlay, typeScale: CGFloat = 1
     ) {
         self.size = size
         self.aspect = aspect
         self.includesMetrics = includesMetrics
         self.composition = composition
+        self.typeScale = typeScale
     }
 
     /// Fit into the export canvas. Preview and export share this scale with no clamp.
@@ -628,31 +630,30 @@ struct ShareCardLayout {
     var headerSpacing: CGFloat { composition.isScoreComposition ? px(14) : overlay(12) }
     var headerTextSpacing: CGFloat { composition.isScoreComposition ? px(2) : overlay(2) }
     var logoSize: CGFloat { composition.isScoreComposition ? px(52) : overlay(36) }
-    var logoTextSize: CGFloat { composition.isScoreComposition ? px(32) : overlay(16) }
-    var brandFontSize: CGFloat { composition.isScoreComposition ? px(32) : overlay(16) }
-    var badgeFontSize: CGFloat { composition.isScoreComposition ? px(22) : overlay(11) }
+    var brandFontSize: CGFloat { (composition.isScoreComposition ? px(32) : overlay(16)) * typeScale }
+    var badgeFontSize: CGFloat { (composition.isScoreComposition ? px(22) : overlay(11)) * typeScale }
     var summarySpacing: CGFloat { composition.isScoreComposition ? px(20) : overlay(17) }
     var scoreSpacing: CGFloat { composition.isScoreComposition ? px(12) : overlay(13) }
     var scoreLabelSpacing: CGFloat { composition.isScoreComposition ? px(6) : overlay(4) }
     var scoreFontSize: CGFloat {
         switch composition {
         case .visualOverlay:
-            return overlay(54)
+            return overlay(54) * typeScale
         case .scoreOnly:
-            return px(min(aspect.pixelSize.height * 0.24, 360))
+            return px(min(aspect.pixelSize.height * 0.24, 360)) * typeScale
         case .scoreWithDetails:
-            return px(min(aspect.pixelSize.height * 0.16, 240))
+            return px(min(aspect.pixelSize.height * 0.16, 240)) * typeScale
         }
     }
-    var scoreLabelFontSize: CGFloat { composition.isScoreComposition ? px(24) : overlay(11) }
-    var taglineFontSize: CGFloat { composition.isScoreComposition ? px(30) : overlay(15) }
-    var deltaFontSize: CGFloat { composition.isScoreComposition ? px(24) : overlay(12) }
+    var scoreLabelFontSize: CGFloat { (composition.isScoreComposition ? px(24) : overlay(11)) * typeScale }
+    var taglineFontSize: CGFloat { (composition.isScoreComposition ? px(30) : overlay(15)) * typeScale }
+    var deltaFontSize: CGFloat { (composition.isScoreComposition ? px(24) : overlay(12)) * typeScale }
     var metricSpacing: CGFloat { composition.isScoreComposition ? px(16) : overlay(13) }
     var metricTextSpacing: CGFloat { composition.isScoreComposition ? px(4) : overlay(4) }
-    var metricTitleFontSize: CGFloat { composition.isScoreComposition ? px(16) : overlay(10) }
-    var metricValueFontSize: CGFloat { composition.isScoreComposition ? px(34) : overlay(18) }
-    var metricCaptionFontSize: CGFloat { composition.isScoreComposition ? px(16) : overlay(10) }
-    var footerFontSize: CGFloat { composition.isScoreComposition ? px(22) : overlay(11) }
+    var metricTitleFontSize: CGFloat { (composition.isScoreComposition ? px(16) : overlay(10)) * typeScale }
+    var metricValueFontSize: CGFloat { (composition.isScoreComposition ? px(34) : overlay(18)) * typeScale }
+    var metricCaptionFontSize: CGFloat { (composition.isScoreComposition ? px(16) : overlay(10)) * typeScale }
+    var footerFontSize: CGFloat { (composition.isScoreComposition ? px(22) : overlay(11)) * typeScale }
 
     var visualTopOffset: CGFloat {
         switch aspect {

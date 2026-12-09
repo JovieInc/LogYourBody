@@ -48,7 +48,7 @@ var body: some View {
                         onAdd()
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
+                            .scaledSystemFont(size: 16, weight: .semibold, relativeTo: .callout)
                             .foregroundColor(Color.metricAccent)
                     }
                     .accessibilityLabel("Add Entry")
@@ -128,7 +128,7 @@ var headlineBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
+                    .scaledSystemFont(size: 16, weight: .semibold, relativeTo: .callout)
                     .foregroundColor(iconColor)
                     .frame(width: 30, height: 30)
                     .background(
@@ -137,7 +137,7 @@ var headlineBlock: some View {
                     )
 
                 Text(usesStatsTruth ? "Observation" : "Latest")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledSystemFont(size: 14, weight: .semibold, relativeTo: .footnote)
                     .foregroundColor(Color.metricTextSecondary)
             }
 
@@ -154,7 +154,7 @@ var headlineBlock: some View {
 
                     if !unit.isEmpty {
                         Text(unit)
-                            .font(.system(size: 16, weight: .medium))
+                            .scaledSystemFont(size: 16, weight: .medium, relativeTo: .callout)
                             .foregroundColor(Color.metricTextSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -162,7 +162,7 @@ var headlineBlock: some View {
                 }
 
                 Text(usesStatsTruth ? headlineDateText : (activePoint == nil ? "Updated \(headlineDateText)" : headlineDateText))
-                    .font(.system(size: 15, weight: .medium))
+                    .scaledSystemFont(size: 15, weight: .medium, relativeTo: .subheadline)
                     .foregroundColor(Color.white.opacity(0.65))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -208,16 +208,16 @@ var headlineBlock: some View {
             spacing: 2
         ) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .scaledSystemFont(size: 11, weight: .medium, relativeTo: .caption2)
                 .foregroundColor(Color.metricTextSecondary)
 
             Text(value)
-                .font(.system(size: 15, weight: .semibold))
+                .scaledSystemFont(size: 15, weight: .semibold, relativeTo: .subheadline)
                 .foregroundColor(valueColor)
                 .multilineTextAlignment(alignRight ? .trailing : .leading)
 
             Text(caption)
-                .font(.system(size: 11, weight: .medium))
+                .scaledSystemFont(size: 11, weight: .medium, relativeTo: .caption2)
                 .foregroundColor(Color.metricTextTertiary)
         }
         .frame(maxWidth: .infinity, alignment: alignRight ? .trailing : .leading)
@@ -283,7 +283,7 @@ var chartCard: some View {
                 chartSkeleton
             } else if activeSeries.isEmpty {
                 Text("No data available for this range.")
-                    .font(.system(size: 15, weight: .medium))
+                    .scaledSystemFont(size: 15, weight: .medium, relativeTo: .subheadline)
                     .foregroundColor(Color.white.opacity(0.6))
                     .frame(maxWidth: .infinity, minHeight: chartHeight, alignment: .center)
             } else {
@@ -300,7 +300,7 @@ var chartCard: some View {
         if !relatedMetrics.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Related")
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledSystemFont(size: 17, weight: .semibold, relativeTo: .headline)
                     .foregroundColor(.white)
 
                 if dynamicTypeSize.isAccessibilitySize {
@@ -345,25 +345,25 @@ func relatedMetricTile(_ metric: MetricDetailRelatedMetric) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: metric.systemImageName)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledSystemFont(size: 12, weight: .semibold, relativeTo: .caption)
                     .foregroundColor(relatedMetricAccent(for: metric.id))
 
                 Text(metric.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledSystemFont(size: 12, weight: .semibold, relativeTo: .caption)
                     .foregroundColor(Color.metricTextSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
 
             Text(metric.value)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(.white)
                 .monospacedDigit()
+                .scaledSystemFont(size: 18, weight: .semibold, relativeTo: .headline)
+                .foregroundColor(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(metric.caption)
-                .font(.system(size: 11, weight: .medium))
+                .scaledSystemFont(size: 11, weight: .medium, relativeTo: .caption2)
                 .foregroundColor(Color.metricTextTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -449,12 +449,12 @@ var chartPresenceLegend: some View {
                             .frame(width: 7, height: 7)
 
                         Text(item.label)
-                            .font(.system(size: 11, weight: .semibold))
+                            .scaledSystemFont(size: 11, weight: .semibold, relativeTo: .caption2)
                             .foregroundColor(Color.metricTextSecondary)
 
                         if item.total > 0 {
                             Text("\(item.total)")
-                                .font(.system(size: 11, weight: .semibold))
+                                .scaledSystemFont(size: 11, weight: .semibold, relativeTo: .caption2)
                                 .foregroundColor(Color.metricTextTertiary)
                         }
                     }
@@ -695,16 +695,16 @@ var chartView: some View {
 func selectedPointCallout(for point: MetricChartDataPoint) -> some View {
         VStack(spacing: 4) {
             Text(formatHeadlineValue(point.value))
-                .font(.system(size: 13, weight: .semibold))
+                .scaledSystemFont(size: 13, weight: .semibold, relativeTo: .footnote)
                 .foregroundColor(.black)
             Text(point.date.formatted(.dateTime.month().day()))
-                .font(.system(size: 11, weight: .medium))
+                .scaledSystemFont(size: 11, weight: .medium, relativeTo: .caption2)
                 .foregroundColor(.black.opacity(0.7))
             Text(presenceLabel(for: point.presence))
-                .font(.system(size: 10, weight: .semibold))
+                .scaledSystemFont(size: 10, weight: .semibold, relativeTo: .caption2)
                 .foregroundColor(.black.opacity(0.62))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 12).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.vertical, 8)
         .background(
             Capsule()

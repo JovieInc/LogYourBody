@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DashboardHeaderCompact: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let scrollProgress: CGFloat
     let avatarURL: URL?
@@ -40,16 +41,17 @@ struct DashboardHeaderCompact: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Welcome back")
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledSystemFont(size: 12, weight: .medium, relativeTo: .caption)
                         .foregroundColor(
                             Color.liquidTextPrimary.opacity(0.7 - 0.2 * clampedScrollProgress)
                         )
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
 
                     Text(userFirstName)
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledSystemFont(size: 16, weight: .semibold, relativeTo: .callout)
                         .foregroundColor(Color.liquidTextPrimary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                        .minimumScaleFactor(0.8)
                         .offset(y: -3 * clampedScrollProgress)
                 }
                 .animation(
@@ -63,9 +65,9 @@ struct DashboardHeaderCompact: View {
                     onAddEntry()
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .semibold))
+                        .scaledSystemFont(size: 16, weight: .semibold, relativeTo: .callout)
                         .foregroundColor(Color.white)
-                        .frame(width: 28, height: 28)
+                        .frame(minWidth: 28, minHeight: 28)
                         .dashboardChromeGlass(
                             in: Circle(),
                             cornerRadius: 14,
@@ -73,7 +75,7 @@ struct DashboardHeaderCompact: View {
                             tintOpacity: 0.28
                         )
                 }
-                .frame(width: 44, height: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())
                 .buttonStyle(.plain)
                 .accessibilityLabel("New Entry")
@@ -85,39 +87,45 @@ struct DashboardHeaderCompact: View {
             }
 
             if !hasAge || !hasHeight {
-                HStack(spacing: 8) {
-                    if !hasAge {
-                        NavigationLink(destination: PreferencesView()) {
-                            Text("Add age")
-                                .font(.system(size: 12, weight: .medium))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 4)
-                                .foregroundColor(Color.liquidTextPrimary.opacity(0.8))
-                                .dashboardChromeGlass(in: Capsule(style: .continuous), cornerRadius: 999)
-                        }
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
-                        .accessibilityLabel("Add your age")
-                    }
-
-                    if !hasHeight {
-                        NavigationLink(destination: PreferencesView()) {
-                            Text("Add height")
-                                .font(.system(size: 12, weight: .medium))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 4)
-                                .foregroundColor(Color.liquidTextPrimary.opacity(0.8))
-                                .dashboardChromeGlass(in: Capsule(style: .continuous), cornerRadius: 999)
-                        }
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
-                        .accessibilityLabel("Add your height")
-                    }
-                }
+                profileCompletionBadges
             }
         }
+    }
+
+    /// Two capsules cannot share one row at accessibility sizes, so the completion
+    /// links stack instead of truncating.
+    @ViewBuilder
+    private var profileCompletionBadges: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { completionLinks }
+        } else {
+            HStack(spacing: 8) { completionLinks }
+        }
+    }
+
+    @ViewBuilder
+    private var completionLinks: some View {
+        if !hasAge {
+            profileBadge("Add age", label: "Add your age")
+        }
+        if !hasHeight {
+            profileBadge("Add height", label: "Add your height")
+        }
+    }
+
+    private func profileBadge(_ title: String, label: String) -> some View {
+        NavigationLink(destination: PreferencesView()) {
+            Text(title)
+                .scaledSystemFont(size: 12, weight: .medium, relativeTo: .caption)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .foregroundColor(Color.liquidTextPrimary.opacity(0.8))
+                .dashboardChromeGlass(in: Capsule(style: .continuous), cornerRadius: 999)
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .contentShape(Capsule())
+        .accessibilityLabel(label)
     }
 
     private var avatarView: some View {
@@ -163,9 +171,9 @@ struct DashboardHeaderCompact: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: syncStatusSymbolName)
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledSystemFont(size: 15, weight: .semibold, relativeTo: .subheadline)
                     .foregroundColor(syncStatusColor)
-                    .frame(width: 20, height: 20)
+                    .frame(minWidth: 20, minHeight: 20)
                     .padding(.top, 1)
 
                 VStack(alignment: .leading, spacing: 4) {

@@ -70,7 +70,7 @@ final class MetricAccentContrastTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(
                 contrast(foreground, background, file: file, line: line),
                 minimum,
-                "\(name) must clear \(minimum):1 on card surface and canvas",
+                "\(name) must clear \(minimum):1 on each tested surface",
                 file: file,
                 line: line
             )
@@ -86,6 +86,12 @@ final class MetricAccentContrastTests: XCTestCase {
         assertContrast(colors.accentTeal, on: surfaces, minimum: 4.5, name: "accentTeal")
         assertContrast(colors.accentOrange, on: surfaces, minimum: 4.5, name: "accentOrange")
         assertContrast(colors.accentGreen, on: surfaces, minimum: 4.5, name: "accentGreen")
+    }
+
+    func testHomeV2CaptionsAndBodyFatAccentMeetAAOnRaisedSurfaces() {
+        let surfaces = [HomeV2Palette.card, HomeV2Palette.elevated, HomeV2Palette.floating]
+        assertContrast(HomeV2Tokens.Colors.quiet, on: surfaces, minimum: 4.5, name: "Home V2 quiet")
+        assertContrast(HomeV2Tokens.Metric.bodyFat, on: surfaces, minimum: 4.5, name: "Home V2 body fat")
     }
 
     // MARK: - Text hierarchy (small text → 4.5:1)

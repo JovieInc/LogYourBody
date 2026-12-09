@@ -279,7 +279,9 @@ final class BodyScoreShareExport: ObservableObject {
         let size = snapshot.aspect.pixelSize
         let renderer = ImageRenderer(content: BodyScoreShareCardView(
             payload: snapshot.payload, aspect: snapshot.aspect, options: snapshot.options)
-            .frame(width: size.width, height: size.height).environment(\.colorScheme, .dark))
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .dark)
+            .environment(\.dynamicTypeSize, .large))
         renderer.scale = 1
         return renderer.uiImage
     }
