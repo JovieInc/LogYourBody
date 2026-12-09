@@ -69,4 +69,5 @@ Repo root `CLAUDE.md` is a symlink to `AGENTS.md` (company guard). Claude reads 
 
 - Branch off `main`; reference **JOV-17157** in PR title/body.
 - Before push: `pnpm lint`, `pnpm typecheck`, `pnpm test` (scoped when possible).
-- Merge through the merge queue when required checks are green; never bypass hooks or branch protection.
+- Merge through the merge queue when **`CI Summary`** is green (see `.github/merge-queue-policy.json`); the legacy **`Vercel`** commit status may fail when preview deploys are team-blocked and is not MQ-blocking.
+- Never bypass hooks or branch protection.
