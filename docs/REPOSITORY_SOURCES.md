@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a042a46bd27d1a7a968302923694fd3750b6562ec8ac92505d777be0820eec05`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `2b7a9a4712ab9a57781306e15ffeff6a896b39c8d02c9ef02fe948775f950375`)
 
 ### `apps/web/package.json`: engines
 
@@ -115,7 +115,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@tanstack/react-query": "^5.104.5",
   "@types/react-syntax-highlighter": "^15.5.13",
   "@vercel/analytics": "^1.6.1",
-  "@vercel/speed-insights": "^1.3.1",
+  "@vercel/speed-insights": "^2.0.0",
   "ai": "^7.0.164",
   "class-variance-authority": "^0.7.1",
   "clsx": "^2.1.1",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `df0facd8be59064dd2325e329980e5d5e89e6adcc134d7fd5f3f05e274e92f59`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `6940f4f7093bd4b83b3301b006264c07a1331d57ebdb580d5eb1e5055971ada4`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
