@@ -112,7 +112,7 @@ jobs:
     name: Bind Release Version
     if: github.event.inputs.release_type != 'app_store'
     needs: [pin-release-tag, validate-release]
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     permissions:
       contents: read
@@ -139,6 +139,9 @@ jobs:
         run: |
           node --test .github/scripts/verify-ios-auth-contract.test.mjs
           node .github/scripts/verify-ios-auth-contract.mjs
+
+      - name: Select pinned Xcode and check App Store SDK
+        run: python3 -I scripts/ios/app-store-sdk.py setup
 
       - name: Extract version info
         id: version
@@ -185,7 +188,7 @@ jobs:
     name: Build Release
     needs: bind-release-version
     if: github.event.inputs.release_type != 'app_store'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     environment:
       name: production-testflight
@@ -196,7 +199,6 @@ jobs:
       - name: Setup iOS Build Environment
         uses: ./.github/actions/setup-ios-build
         with:
-          xcode-version: 'latest-stable'
           working-directory: apps/ios
           create-config-files: 'false'
 

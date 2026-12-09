@@ -55,6 +55,11 @@ jobs:
           bashcov --command-name mac-runner-routing -- -c 'python3 -m pytest -p no:cacheprovider scripts/tests/test_runner_routing.py -q'
           python3 scripts/tests/test_runner_routing.py
 
+      - name: Test App Store SDK cutoff and Fastlane upload ordering
+        run: |
+          python3 -B scripts/tests/test_app_store_sdk.py
+          ruby scripts/ios/test_distribution_cert_identity.rb
+
   cancel-superseded-merge-groups:
     name: Cancel Superseded Merge Groups
     # When the queue drops or rebuilds a group it deletes the gh-readonly-queue ref, but
@@ -494,7 +499,7 @@ jobs:
     # Not on pull_request: the merge group reruns it on the exact tree that lands, so a PR run was a
     # third hosted-macOS pass (13 min p50) over the same change. CI Summary still requires it in the queue.
     if: github.event_name == 'push' || (github.event_name == 'merge_group' && needs.detect-changes.outputs.ios_changed == 'true')
-    runs-on: macos-15
+    runs-on: xcode-27
     # Main run 40937070309 exceeded 45 minutes after the fourth method passed,
     # before XCTest finalization and receipt upload completed. Allow 15 minutes
     # of headroom for cold simulator/launch variance and complete receipts.
@@ -510,7 +515,6 @@ jobs:
       - name: Setup simulator build environment
         uses: ./.github/actions/setup-ios-build
         with:
-          xcode-version: 'latest-stable'
           working-directory: apps/ios
           setup-ruby: 'false'
           create-config-files: 'true'
