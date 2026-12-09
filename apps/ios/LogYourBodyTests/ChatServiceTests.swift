@@ -513,10 +513,15 @@ final class ChatServiceTests: XCTestCase {
             XCTAssertEqual(body["clientMessageId"] as? String, "client-1")
             XCTAssertEqual(body["message"] as? String, "How am I doing?")
             let response = """
+            event: meta
+            data: {"version":1,"conversationId":"conversation-1","clientMessageId":"client-1","replayed":false}
+
+            event: delta
+            data: {"version":1,"text":"Your trend is stable."}
+
             event: done
             data: {"version":1,"messageId":"answer","createdAt":"2026-10-09","replayed":false}
-
-            """
+            """ + "\n\n"
             return (200, ["Content-Type": "text/event-stream"], Data(response.utf8))
         }
         let service = URLSessionChatService(urlSession: makeSession(), baseURL: URL(string: ProductRegistry.Hosts.api)!)
@@ -527,7 +532,11 @@ final class ChatServiceTests: XCTestCase {
             accessToken: "fixture-token", conversationId: try XCTUnwrap(loaded?.id),
             clientMessageId: recovery.clientMessageId, message: recovery.message, voiceMode: false
         ) { events.append(event) }
-        XCTAssertEqual(events, [.completed(messageId: "answer", createdAt: "2026-10-09", replayed: false)])
+        XCTAssertEqual(events, [
+            .metadata(conversationId: "conversation-1", clientMessageId: "client-1", replayed: false),
+            .delta("Your trend is stable."),
+            .completed(messageId: "answer", createdAt: "2026-10-09", replayed: false)
+        ])
     }
 
     @MainActor
@@ -1102,8 +1111,7 @@ final class ChatServiceTests: XCTestCase {
 
             event: done
             data: {"version":1,"messageId":"assistant-1","createdAt":"2026-08-02T22:00:00.000Z","replayed":false}
-
-            """
+            """ + "\n\n"
             return (200, ["Content-Type": "text/event-stream"], Data(body.utf8))
         }
 
