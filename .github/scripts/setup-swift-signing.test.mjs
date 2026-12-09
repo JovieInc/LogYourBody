@@ -107,6 +107,7 @@ printf '%s\\n' "$SWIFT_TEST_TARGET_INFO"
     return spawnSync('bash', ['-c', step[1].replace(/^          /gm, '')], {
       cwd: new URL('../../', import.meta.url), encoding: 'utf8',
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: root,
+        GITHUB_WORKSPACE: new URL('../../', import.meta.url).pathname,
         GITHUB_ENV: envFile, GH_TOKEN: 'ci-fixture', SWIFT_TEST_TARGET_INFO: JSON.stringify(targetInfo) },
     });
   };
