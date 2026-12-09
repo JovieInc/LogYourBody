@@ -180,6 +180,61 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         capture(app, named: "share-options-largest-text")
     }
 
+    func testBodyScoreShareCardAtLargestTextStaysWholeAndExportStaysReachable() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestPhaseInsightFixture",
+            "-lybUITestGlp1WeeklyCheckInFixture", "-lybUITestSuppressWhatsNew",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+
+        let shareButton = app.descendants(matching: .any)["body_score_hero_share_button"]
+        XCTAssertTrue(shareButton.waitForExistence(timeout: 30))
+        var attempts = 0
+        while !shareButton.isHittable, attempts < 8 {
+            app.swipeUp()
+            attempts += 1
+        }
+        XCTAssertTrue(shareButton.isHittable, "Share must stay reachable at the largest text size")
+        shareButton.tap()
+
+        let sheet = app.descendants(matching: .any)["body_score_share_sheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        let close = app.buttons["body_score_share_close_button"]
+        XCTAssertTrue(close.isHittable, "Close must stay outside the safe area at the largest text size")
+
+        let card = app.descendants(matching: .any)["body_score_share_card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        attempts = 0
+        while !app.frame.contains(card.frame), attempts < 10 {
+            if card.frame.minY < app.frame.minY { card.swipeDown() } else { card.swipeUp() }
+            attempts += 1
+        }
+        XCTAssertTrue(app.frame.contains(card.frame), "The whole preview must be reachable without clipping")
+        XCTAssertGreaterThan(card.frame.width, 150)
+        XCTAssertGreaterThan(card.frame.height, card.frame.width * 0.95, "The preview keeps its export shape")
+
+        let score = app.descendants(matching: .any)["body_score_share_score"].firstMatch
+        let footer = app.descendants(matching: .any)["body_score_share_footer"].firstMatch
+        XCTAssertTrue(score.exists, "The score must stay in the card at the largest text size")
+        XCTAssertTrue(footer.exists, "The footer must stay in the card at the largest text size")
+        XCTAssertTrue(card.frame.contains(score.frame), "Bounded type must not clip the score")
+        XCTAssertTrue(card.frame.contains(footer.frame), "Bounded type must not clip the footer")
+        XCTAssertLessThan(score.frame.maxY, footer.frame.minY, "Bounded type must not overlap the summary rows")
+
+        let save = app.buttons["body_score_share_save_button"]
+        let share = app.buttons["body_score_share_system_button"]
+        attempts = 0
+        while !save.isHittable, attempts < 8 {
+            card.swipeUp()
+            attempts += 1
+        }
+        XCTAssertTrue(save.isHittable, "Save must stay reachable at the largest text size")
+        XCTAssertTrue(share.exists, "Share must stay in the export row at the largest text size")
+        capture(app, named: "body-score-share-largest-text")
+    }
+
     private func launch(fixture: String? = nil, largestText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [

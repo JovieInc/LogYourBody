@@ -66,21 +66,21 @@ struct MetricChartView: View {
             if let currentValue = getCurrentValue() {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(formatValue(currentValue))
-                        .font(.system(size: 64, weight: .bold))
-                        .foregroundColor(.appText)
+                        .scaledSystemFont(size: 64, weight: .bold, relativeTo: .largeTitle)
+                        .foregroundColor(.appText).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
 
                     Text(getUnit())
-                        .font(.system(size: 26, weight: .medium))
+                        .scaledSystemFont(size: 26, weight: .medium, relativeTo: .title2)
                         .foregroundColor(.appTextSecondary)
                 }
             } else {
                 Text("No data")
-                    .font(.system(size: 32, weight: .semibold))
+                    .scaledSystemFont(size: 32, weight: .semibold, relativeTo: .title)
                     .foregroundColor(.appTextSecondary)
             }
 
             Text(displayMode.title)
-                .font(.system(size: 15, weight: .medium))
+                .scaledSystemFont(size: 15, weight: .medium, relativeTo: .subheadline)
                 .foregroundColor(.appTextSecondary)
         }
         .padding(.top, 20)
@@ -98,7 +98,7 @@ struct MetricChartView: View {
                     .tint(.liquidAccent)
 
                 Text("Loading chart data...")
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledSystemFont(size: 14, weight: .medium, relativeTo: .footnote)
                     .foregroundColor(.appTextSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -163,7 +163,7 @@ struct MetricChartView: View {
                     // Hide grid lines by default (only show during interaction)
                     AxisValueLabel()
                         .foregroundStyle(Color.appTextSecondary)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.caption2.weight(.medium))
                 }
             }
             .chartYAxis {
@@ -171,7 +171,7 @@ struct MetricChartView: View {
                     // Hide grid lines by default (only show during interaction)
                     AxisValueLabel()
                         .foregroundStyle(Color.appTextSecondary)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.footnote.weight(.medium))
                 }
             }
             .chartYScale(domain: .automatic(includesZero: false))
@@ -189,15 +189,15 @@ struct MetricChartView: View {
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Image(systemName: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 60))
+                .scaledSystemFont(size: 60, relativeTo: .largeTitle)
                 .foregroundColor(.appTextSecondary.opacity(0.5))
 
             Text("No data yet")
-                .font(.system(size: 18, weight: .semibold))
+                .scaledSystemFont(size: 18, weight: .semibold, relativeTo: .headline)
                 .foregroundColor(.appText)
 
             Text("Start tracking your \(displayMode.title.lowercased()) to see trends")
-                .font(.system(size: 14))
+                .scaledSystemFont(size: 14, relativeTo: .footnote)
                 .foregroundColor(.appTextSecondary)
                 .multilineTextAlignment(.center)
         }
@@ -209,15 +209,15 @@ struct MetricChartView: View {
     private var trendIndicator: some View {
         HStack(spacing: 8) {
             Image(systemName: trendDirection.icon)
-                .font(.system(size: 14, weight: .semibold))
+                .scaledSystemFont(size: 14, weight: .semibold, relativeTo: .footnote)
                 .foregroundColor(trendDirection.color)
 
             Text(trendDirection.description(percentage: trendPercentage))
-                .font(.system(size: 14, weight: .medium))
+                .scaledSystemFont(size: 14, weight: .medium, relativeTo: .footnote)
                 .foregroundColor(.appTextSecondary)
 
             Text("this month")
-                .font(.system(size: 14))
+                .scaledSystemFont(size: 14, relativeTo: .footnote)
                 .foregroundColor(.appTextSecondary.opacity(0.7))
         }
         .padding(.horizontal, 12)

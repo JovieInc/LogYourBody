@@ -1614,7 +1614,7 @@ final class BodyScoreShareCardTests: XCTestCase {
         let renderer = ImageRenderer(
             content: BodyScoreShareCardView(payload: payload, aspect: aspect, options: options)
                 .frame(width: size.width, height: size.height)
-                .environment(\.colorScheme, .dark)
+                .environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large)
         )
         renderer.scale = preview == nil ? 1 : renderScale(for: size)
         let image = try XCTUnwrap(renderer.uiImage, "Missing render for \(name)")

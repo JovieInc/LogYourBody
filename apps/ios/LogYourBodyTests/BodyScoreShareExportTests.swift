@@ -471,6 +471,16 @@ final class BodyScoreShareExportTests: XCTestCase {
         BodyScoreShareExport(prepare: prepare, render: render, encode: encode, remove: remove, save: save)
     }
 
+    func testPreviewTypeStepStaysBoundedInsideTheExportCanvas() {
+        let size = CGSize(width: 320, height: 400)
+        let base = ShareCardLayout(size: size, aspect: .portrait, composition: .scoreWithDetails)
+        let large = ShareCardLayout(size: size, aspect: .portrait, composition: .scoreWithDetails,
+                                    typeScale: ShareCardLayout.maximumTypeScale)
+        XCTAssertGreaterThan(large.scoreFontSize, base.scoreFontSize)
+        XCTAssertEqual(large.metricSpacing, base.metricSpacing, "The preview step may not move the export grid")
+        XCTAssertLessThanOrEqual(large.estimatedSummaryContentHeight + large.topPadding + large.bottomPadding, large.size.height)
+    }
+
     private func makeSnapshot(
         score: String = "82", aspect: BodyScoreShareAspect = .portrait, options: BodyScoreShareOptions = .init()
     ) -> BodyScoreShareSnapshot {
