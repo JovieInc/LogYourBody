@@ -62,68 +62,81 @@ struct HomeV2SidebarView: View {
     let onHelp: () -> Void
     let onClose: () -> Void
 
-    private static let drawerWidth: CGFloat = 306
+    static func drawerWidth(in viewportWidth: CGFloat) -> CGFloat {
+        min(306, max(0, viewportWidth - JovieTokens.minimumHitTarget))
+    }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Color.black.opacity(0.55)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onClose)
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                drawer
+                    .frame(width: Self.drawerWidth(in: geometry.size.width))
+                    .frame(maxHeight: .infinity)
+                    .background(HomeV2Tokens.Colors.shell)
+
+                Button(action: onClose) {
+                    Color.clear
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 .accessibilityLabel(HomeV2SidebarCopy.closeSidebar)
-                .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("home_v2_sidebar_scrim")
-
-            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
-                profile
-                    .padding(.bottom, HomeV2Tokens.Space.tight)
-
-                ForEach(HomeV2SidebarDestination.allCases) { destination in
-                    row(destination)
-                }
-
-                if !recentConversations.isEmpty {
-                    Text(HomeV2SidebarCopy.recent)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, weight: .medium, relativeTo: .caption)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        .padding(.horizontal, HomeV2Tokens.Space.row)
-                        .padding(.top, HomeV2Tokens.Space.compact)
-                        .padding(.bottom, HomeV2Tokens.Space.tight / 2)
-
-                    ForEach(recentConversations.prefix(3), id: \.self) { title in
-                        Button {
-                            onConversation(title)
-                        } label: {
-                            Text(title)
-                                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
-                                .padding(.horizontal, HomeV2Tokens.Space.row)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                Spacer(minLength: 0)
-
-                quietRow(
-                    HomeV2SidebarCopy.settings,
-                    systemImage: "gearshape",
-                    identifier: "home_v2_sidebar_settings",
-                    action: onSettings
-                )
-                quietRow(HomeV2SidebarCopy.help, systemImage: "lifepreserver", identifier: "home_v2_sidebar_help", action: onHelp)
             }
-            .padding(.horizontal, HomeV2Tokens.Space.row)
-            .padding(.top, HomeV2Tokens.Space.compact)
-            .padding(.bottom, HomeV2Tokens.Space.compact)
-            .frame(width: Self.drawerWidth)
-            .frame(maxHeight: .infinity)
-            .background(HomeV2Tokens.Colors.shell)
+            .background {
+                Color.black.opacity(0.55)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+            .gesture(HomeV2SidebarDismissSwipe(onClose: onClose))
         }
-        .gesture(HomeV2SidebarDismissSwipe(onClose: onClose))
+    }
+
+    private var drawer: some View {
+        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
+            profile
+                .padding(.bottom, HomeV2Tokens.Space.tight)
+
+            ForEach(HomeV2SidebarDestination.allCases) { destination in
+                row(destination)
+            }
+
+            if !recentConversations.isEmpty {
+                Text(HomeV2SidebarCopy.recent)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, weight: .medium, relativeTo: .caption)
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .padding(.horizontal, HomeV2Tokens.Space.row)
+                    .padding(.top, HomeV2Tokens.Space.compact)
+                    .padding(.bottom, HomeV2Tokens.Space.tight / 2)
+
+                ForEach(recentConversations.prefix(3), id: \.self) { title in
+                    Button {
+                        onConversation(title)
+                    } label: {
+                        Text(title)
+                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
+                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
+                            .padding(.horizontal, HomeV2Tokens.Space.row)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            quietRow(
+                HomeV2SidebarCopy.settings,
+                systemImage: "gearshape",
+                identifier: "home_v2_sidebar_settings",
+                action: onSettings
+            )
+            quietRow(HomeV2SidebarCopy.help, systemImage: "lifepreserver", identifier: "home_v2_sidebar_help", action: onHelp)
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.row)
+        .padding(.vertical, HomeV2Tokens.Space.compact)
     }
 
     private var profile: some View {

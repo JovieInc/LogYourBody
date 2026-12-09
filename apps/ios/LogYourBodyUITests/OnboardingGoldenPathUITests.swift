@@ -30,6 +30,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         app.launch()
 
         assertHookStep(in: app)
+        attachScreenshot(named: "body-score-onboarding-layout", from: app)
         app.buttons["body_score_onboarding_start_button"].tap()
         completeManualWeightStep(in: app)
         completeBodyFatChoiceStep(in: app)
@@ -203,15 +204,22 @@ final class OnboardingGoldenPathUITests: XCTestCase {
     }
 
     private func assertHookStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["Your body-composition goal, planned around your next date."].waitForExistence(timeout: 10))
+        let headline = app.staticTexts["Your body-composition goal, planned around your next date."]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_bodyScoreIntro"].exists)
 
         // One primary path (the scan), Apple Health second, typing last.
-        XCTAssertTrue(app.buttons["body_score_onboarding_import_scan_button"].waitForExistence(timeout: 5))
+        let scan = app.buttons["body_score_onboarding_import_scan_button"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        XCTAssertTrue(scan.isHittable)
         XCTAssertTrue(app.buttons["body_score_onboarding_use_health_button"].isHittable)
         let startButton = app.buttons["body_score_onboarding_start_button"]
         XCTAssertTrue(startButton.waitForExistence(timeout: 5))
         XCTAssertTrue(startButton.isHittable)
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue([headline, scan, startButton].allSatisfy { window.contains($0.frame) })
+        XCTAssertLessThanOrEqual(scan.frame.width, min(560, window.width))
+        XCTAssertEqual(scan.frame.midX, window.midX, accuracy: 2)
     }
 
     /// Scan path: importing two DEXA scans goes straight to the reveal, which

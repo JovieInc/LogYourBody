@@ -39,7 +39,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["home_v2_photo_scrub_mode"].exists)
         let menu = app.buttons["photo_timeline_root_menu"]
         let scrim = app.buttons["home_v2_sidebar_scrim"]
-        for _ in 0..<3 {
+        for cycle in 0..<3 {
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: menu)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
             menu.tap()
@@ -47,7 +47,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
                 scrim.waitForExistence(timeout: 5),
                 "Each single menu tap must open the sidebar. Hierarchy: \(app.debugDescription)"
             )
-            dismissSidebar(scrim, in: app)
+            dismissSidebar(scrim, in: app, captureTarget: cycle == 0)
             XCTAssertEqual(pager.value as? String, "Entry 1 of 1")
             XCTAssertFalse(app.staticTexts["home_v2_photo_scrub_mode"].exists)
         }
@@ -185,19 +185,17 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertEqual(caption.label, firstCaption)
     }
 
-    private func dismissSidebar(_ scrim: XCUIElement, in app: XCUIApplication) {
-        let window = app.windows.firstMatch
-        var previousFrame = CGRect.null
-        // A cover can exist before presentation settles. Verify two native
-        // frame samples before sending the one dismissal tap from the window.
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard scrim.exists, scrim.isHittable else { return false }
-            let frame = scrim.frame
-            defer { previousFrame = frame }
-            return !frame.isEmpty && window.frame.contains(frame) && frame == previousFrame
-        }, object: nil)
+    private func dismissSidebar(_ scrim: XCUIElement, in app: XCUIApplication, captureTarget: Bool = false) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: scrim)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let frame = scrim.frame
+        XCTAssertGreaterThanOrEqual(frame.width, 44)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))
+        let settings = app.buttons["home_v2_sidebar_settings"]
+        XCTAssertTrue(settings.exists)
+        XCTAssertFalse(frame.intersects(settings.frame), "The dismiss button must not extend under the drawer")
+        if captureTarget { capture(app, "home-v2-sidebar-dismiss-target") }
+        scrim.tap()
         XCTAssertTrue(scrim.waitForNonExistence(timeout: 5))
     }
 
@@ -249,6 +247,12 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
             "Today must stay on today's entry after history loads"
         )
         XCTAssertEqual(pager.value as? String, "Entry 1 of 1")
+    }
+
+    func testPhotoTimelineSourceAndRulerFitAboveCheckIn() {
+        let app = launchHome(["-lybUITestPhotoTimelineHUDFixture", "-lybUITestSuppressWhatsNew"])
+        assertPhotoTimelineFooterLayout(in: app)
+        capture(app, "photo-timeline-check-in-layout")
     }
 
     func testStageFrameMatchesAcrossPhotoEmptyLoadingFailedAndOffline() {
@@ -451,5 +455,29 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_editorial_card"].waitForExistence(timeout: 30))
         return app
+    }
+}
+
+extension XCTestCase {
+    func assertPhotoTimelineFooterLayout(in app: XCUIApplication) {
+        let source = app.buttons["home_v2_provenance_chip"]
+        let ruler = app.descendants(matching: .any)["home_v2_timeline_scrubber"]
+        let log = app.buttons["home_v2_log_weight"]
+        let scroll = app.scrollViews["home_v2_content_scroll"]
+        XCTAssertTrue(log.waitForExistence(timeout: 30))
+        XCTAssertTrue(source.waitForExistence(timeout: 8))
+        XCTAssertTrue(scroll.exists)
+        XCTAssertTrue(ruler.exists)
+        XCTAssertEqual(source.label, "Source, Typed")
+        let window = app.windows.firstMatch.frame
+        for element in [source, ruler, log] {
+            XCTAssertTrue(window.contains(element.frame))
+            XCTAssertFalse(element.frame.isEmpty)
+        }
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, ruler.frame.minY, "The scroll viewport must end above the pinned strip")
+        XCTAssertLessThanOrEqual(source.frame.maxY, scroll.frame.maxY, "The full source target must fit without scrolling")
+        XCTAssertLessThanOrEqual(ruler.frame.maxY, log.frame.minY, "The entire ruler must clear Log check-in")
+        XCTAssertTrue(source.isHittable)
+        XCTAssertTrue(log.isHittable)
     }
 }

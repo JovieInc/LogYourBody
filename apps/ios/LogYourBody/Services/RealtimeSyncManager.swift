@@ -175,7 +175,8 @@ class RealtimeSyncManager: ObservableObject {
         "-lybUITestFullDashboardFixture",
         "-lybUITestPhotoTimelineHUDFixture",
         "-lybUITestBodyScoreOnboardingFixture",
-        "-lybUITestBodyScoreFirstPhotoFixture"
+        "-lybUITestBodyScoreFirstPhotoFixture",
+        "-lybUITestDailyReminderPromptFixture"
     ]
 }
 

@@ -1086,13 +1086,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         let candidates = buttons ?? ["Back", "Close", "Cancel", "Done"].map { app.buttons[$0] }
             + [app.navigationBars.buttons.element(boundBy: 0)]
         for button in candidates where button.exists && button.isHittable && !isDenylisted(button) {
-            if button.identifier == "home_v2_sidebar_scrim" {
-                // The drawer covers the scrim's center; dismiss through its exposed right edge.
-                button.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-                    .withOffset(CGVector(dx: -8, dy: 0)).tap()
-            } else {
-                button.tap()
-            }
+            button.tap()
             return .executed(.dismiss)
         }
         return .skipped("no safe dismissal control")

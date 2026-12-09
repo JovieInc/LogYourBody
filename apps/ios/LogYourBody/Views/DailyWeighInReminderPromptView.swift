@@ -102,6 +102,7 @@ struct DailyWeighInReminderPromptView: View {
             )
         }
         .worldClassScreen(.dailyReminder)
+        .presentationSizing(.form)
     }
 
     private var reminderTimePicker: some View {
