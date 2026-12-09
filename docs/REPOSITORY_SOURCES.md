@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `157c6171cbc620541bbf3c979acb1e5ad20fb81c16132e35c8378c202398c790`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `8b54a1e5fdb290dd29ab1065dc0e1f0905054c490c89c244c42f415ef66ffed4`)
 
 ### `apps/web/package.json`: engines
 
@@ -95,7 +95,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@radix-ui/react-popover": "^1.1.23",
   "@radix-ui/react-progress": "^1.2.1",
   "@radix-ui/react-radio-group": "^1.5.1",
-  "@radix-ui/react-scroll-area": "^1.2.18",
+  "@radix-ui/react-scroll-area": "^1.4.0",
   "@radix-ui/react-select": "^2.3.8",
   "@radix-ui/react-separator": "^1.2.0",
   "@radix-ui/react-slider": "^1.6.1",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `7c1ce90a3dca89569251c94786889b5ba4ccfeac97a7bf089e1bebf05d6020cb`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `1ffa537797acd1ef86f4c7b8028481824b49383d02db7760796113134cd1acd7`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
