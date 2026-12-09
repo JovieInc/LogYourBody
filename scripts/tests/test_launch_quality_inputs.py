@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -70,7 +71,8 @@ class LaunchQualityInputsTests(unittest.TestCase):
                     {"identifier": "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11"},
                 ],
                 "devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-2": [
-                    {"name": "iPhone 17", "isAvailable": True, "udid": "unstable-uuid", "state": "Booted"}
+                    {"name": "iPhone 17", "isAvailable": True, "udid": "unstable-uuid", "state": "Booted",
+                     "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}
                 ]},
             }).encode()
         raise AssertionError(args)
@@ -199,6 +201,48 @@ class LaunchQualityInputsTests(unittest.TestCase):
         self.assertNotIn("unstable-uuid", serialized)
         self.assertNotIn("Booted", serialized)
 
+    def probe_with_inventory(self, mutate):
+        def probe(root, *args):
+            result = self.probe(root, *args)
+            if args == ("xcrun", "simctl", "list", "--json"):
+                inventory = json.loads(result)
+                mutate(inventory)
+                return json.dumps(inventory).encode()
+            return result
+
+        return probe
+
+    def test_simulator_identity_must_include_runtime_build_and_device_type(self):
+        runtime = "com.apple.CoreSimulator.SimRuntime.iOS-26-2"
+        for mutate in (
+            lambda inventory: inventory["runtimes"][0].pop("buildversion"),
+            lambda inventory: inventory["devices"][runtime][0].update(deviceTypeIdentifier=""),
+            lambda inventory: inventory["devices"][runtime].clear(),
+        ):
+            with self.assertRaisesRegex(ValueError, "available|destination"):
+                inputs.xcode_facts(self.root, self.probe_with_inventory(mutate))
+
+    def test_same_inventory_with_a_different_selected_iphone_has_a_different_key(self):
+        def add_device(inventory, state):
+            device_type = "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro"
+            inventory["devicetypes"].append({"identifier": device_type})
+            inventory["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-2"].append(
+                {"name": "iPhone 17 Pro", "isAvailable": True, "udid": "1", "state": state,
+                 "deviceTypeIdentifier": device_type}
+            )
+            inventory["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][0]["state"] = "Shutdown"
+            if state == "Shutdown":
+                inventory["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][0]["state"] = "Booted"
+
+        with patch.dict(os.environ, {"BASE_SHA": self.head}):
+            first = inputs.fingerprint(
+                self.root, self.probe_with_inventory(lambda inv: add_device(inv, "Shutdown")),
+            )
+            second = inputs.fingerprint(
+                self.root, self.probe_with_inventory(lambda inv: add_device(inv, "Booted")),
+            )
+        self.assertNotEqual(first, second)
+
     def test_declared_dirty_and_untracked_inputs_fail_closed(self):
         with patch.dict(os.environ, {"BASE_SHA": self.head}):
             (self.root / "apps/ios/fixture.txt").write_text("changed")
@@ -228,6 +272,19 @@ class LaunchQualityInputsTests(unittest.TestCase):
         with patch.dict(os.environ, {"BASE_SHA": self.head}):
             with self.assertRaisesRegex(ValueError, "required launch-quality inputs missing"):
                 inputs.fingerprint(self.root, self.probe)
+
+    def test_audit_that_rewrites_dependency_inputs_cannot_publish_a_receipt(self):
+        quality = (ROOT / ".github/workflows/ios-quality.yml").read_text()
+        step = quality.split("id: receipt-source", 1)[1].split("run: |\n", 1)[1].split("\n\n", 1)[0]
+        output = self.root / "receipt-output"
+        env = {**os.environ, "GITHUB_SHA": self.head, "GITHUB_OUTPUT": str(output)}
+        subprocess.run(["bash", "-c", textwrap.dedent(step)], cwd=self.root, env=env, check=True)
+        self.assertEqual("unchanged=true\n", output.read_text())
+        output.write_text("")
+        lock = next(path for path in inputs.REQUIRED_PATHS if path.endswith("/Package.resolved"))
+        (self.root / lock).write_text("Xcode updated package resolution")
+        subprocess.run(["bash", "-c", textwrap.dedent(step)], cwd=self.root, env=env, check=True)
+        self.assertEqual("", output.read_text())
 
 
 if __name__ == "__main__":

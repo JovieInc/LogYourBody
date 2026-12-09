@@ -176,14 +176,24 @@ jobs:
           RUN_OPTICAL_GRID_AUDIT: ${{ format('{0}', inputs.static-audits) }}
         run: bash scripts/ios/launch-quality-audit.sh
 
-      - name: Record ${{ steps.launch-receipt.outputs.name }}
+      - name: Confirm Launch Quality receipt inputs stayed unchanged
+        id: receipt-source
         if: steps.native-audit.outcome == 'success' && steps.launch-receipt.outputs.name != ''
+        run: |
+          if [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] && git diff --quiet HEAD --; then
+            echo 'unchanged=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Launch Quality changed tracked inputs; not publishing a receipt.'
+          fi
+
+      - name: Record ${{ steps.launch-receipt.outputs.name }}
+        if: steps.receipt-source.outputs.unchanged == 'true'
         env:
           RECEIPT_NAME: ${{ steps.launch-receipt.outputs.name }}
         run: printf '%s %s %s\n' "$RECEIPT_NAME" "$(git rev-parse HEAD)" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/launch-quality-receipt.txt"
 
       - name: Publish passing Launch Quality receipt
-        if: steps.native-audit.outcome == 'success' && steps.launch-receipt.outputs.name != ''
+        if: steps.receipt-source.outputs.unchanged == 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:

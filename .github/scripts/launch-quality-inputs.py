@@ -101,6 +101,13 @@ def comparison_baseline(root: Path, head: str) -> bytes:
     return run(root, "git", "cat-file", "blob", oid)
 
 
+def simulator_rank(name: str) -> int:
+    if name == "iPhone 16":
+        return 0
+    return next((rank for rank, model in enumerate(("iPhone 16", "iPhone 17", "iPhone 15"), 1)
+                 if model in name), 4)
+
+
 def xcode_facts(root: Path, probe=run) -> dict[str, object]:
     xcode = probe(root, "xcodebuild", "-version").decode().strip()
     if not re.search(r"(?m)^Build version \S+$", xcode):
@@ -110,13 +117,14 @@ def xcode_facts(root: Path, probe=run) -> dict[str, object]:
     if not sw_version or not sw_build:
         raise ValueError("sw_vers did not report macOS version and build")
     simctl = json.loads(probe(root, "xcrun", "simctl", "list", "--json"))
-    runtimes = sorted({
-        (item["identifier"], item["version"], item.get("buildversion", ""))
-        for item in simctl.get("runtimes", [])
-        if item.get("isAvailable") is True
-        and isinstance(item.get("identifier"), str)
-        and item["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")
-    })
+    runtimes = {}
+    for item in simctl["runtimes"]:
+        identifier = item["identifier"]
+        if item.get("isAvailable") is True and identifier.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
+            version, build = item["version"], item.get("buildversion") or item.get("buildVersion")
+            if not re.fullmatch(r"\d+(?:\.\d+)*", version) or not isinstance(build, str) or not build.strip():
+                raise ValueError("available iOS simulator runtime lacks an exact version or build")
+            runtimes[identifier] = (version, build)
     device_types = sorted({
         item["identifier"]
         for item in simctl.get("devicetypes", simctl.get("deviceTypes", []))
@@ -130,19 +138,26 @@ def xcode_facts(root: Path, probe=run) -> dict[str, object]:
             )
         )
     })
-    devices = sorted({
-        (runtime, item["name"], item.get("deviceTypeIdentifier", ""))
-        for runtime, rows in simctl["devices"].items()
-        if runtime in {item[0] for item in runtimes}
-        for item in rows
-        if item.get("isAvailable") is True
-    })
+    devices = []
+    for runtime, (version, _) in runtimes.items():
+        for item in simctl["devices"].get(runtime, []):
+            name = item["name"]
+            if item.get("isAvailable") is not True or not name.startswith("iPhone"):
+                continue
+            device_type, udid, state = item["deviceTypeIdentifier"], item["udid"], item["state"]
+            if device_type not in device_types or not udid or not state:
+                raise ValueError("available iPhone simulator lacks an exact identity")
+            identity = (runtime, name, device_type)
+            order = (simulator_rank(name), tuple(map(int, version.split("."))), state != "Booted", udid)
+            devices.append((order, identity))
     if not runtimes or not device_types or not devices:
-        raise ValueError("simctl did not report available iOS runtimes and device types")
+        raise ValueError("simctl did not report a reusable iPhone destination; running the full audit")
     return {
         "xcode": xcode,
         "macOS": {"version": sw_version, "build": sw_build},
-        "iOSSimulator": {"runtimes": runtimes, "deviceTypes": device_types, "devices": devices},
+        "iOSSimulator": {"runtimes": runtimes, "deviceTypes": device_types,
+                         "devices": sorted({identity for _, identity in devices}),
+                         "destination": min(devices)[1]},
     }
 
 

@@ -28,7 +28,19 @@ def audited_names(api, run_id, job_name):
     }
 
 
-def find_receipt(api, same_policy, digest, event_name, repository_id, pr, current_run_id, now):
+def audited_policy_revision(run, repository, pr_number):
+    ref = f"refs/pull/{pr_number}/merge"
+    path = f"{repository}/.github/workflows/ios-quality.yml"
+    matches = [
+        workflow["sha"] for workflow in run.get("referenced_workflows", [])
+        if workflow.get("ref") == ref
+        and re.fullmatch(r"[a-f0-9]{40}", workflow.get("sha") or "")
+        and workflow.get("path") == f"{path}@{workflow['sha']}"
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def find_receipt(api, same_policy, digest, event_name, repository, repository_id, pr, current_run_id, now):
     if event_name != "pull_request":
         return None
 
@@ -65,7 +77,7 @@ def find_receipt(api, same_policy, digest, event_name, repository_id, pr, curren
         run = api(f"actions/runs/{source['id']}")
         if (run["event"] == "pull_request" and run["path"] == ".github/workflows/ci.yml"
                 and run["conclusion"] == "success" and run["created_at"] >= pr["created_at"]
-                and same_policy(run["head_sha"])
+                and same_policy(audited_policy_revision(run, repository, pr["number"]))
                 and name in audited_names(api, source["id"], "iOS Launch Quality Gate / Launch Quality")):
             return source["id"]
     return None
@@ -84,7 +96,17 @@ def main():
             return json.loads(subprocess.check_output(cmd, timeout=10, stderr=subprocess.DEVNULL))
 
         def same_policy(sha):
-            return bool(re.fullmatch(r"[a-f0-9]{40}", sha)) and subprocess.run(
+            if not sha:
+                return False
+            if subprocess.run(
+                ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+                stderr=subprocess.DEVNULL, timeout=5, check=False,
+            ).returncode:
+                subprocess.run(
+                    ["git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", sha],
+                    stderr=subprocess.DEVNULL, timeout=10, check=True,
+                )
+            return subprocess.run(
                 ["git", "diff", "--quiet", sha, "HEAD", "--", ".github/workflows/ci.yml",
                  ".github/workflows/ios-quality.yml", ".github/scripts/launch-quality-inputs.py",
                  ".github/scripts/launch-quality-receipt.py"],
@@ -92,7 +114,7 @@ def main():
             ).returncode == 0
 
         run_id = find_receipt(
-            api, same_policy, digest, os.environ["GITHUB_EVENT_NAME"], event["repository"]["id"],
+            api, same_policy, digest, os.environ["GITHUB_EVENT_NAME"], repository, event["repository"]["id"],
             pr=event.get("pull_request"), current_run_id=int(os.environ["GITHUB_RUN_ID"]),
             now=datetime.now(timezone.utc),
         )

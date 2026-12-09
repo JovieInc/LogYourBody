@@ -19,6 +19,8 @@ PR = {"number": 42, "created_at": "2026-12-01T12:00:01Z",
       "head": {"repo": {"id": 1}, "ref": "feature"}}
 NOW = datetime.fromisoformat("2026-12-03T12:00:01Z")
 CANARY = {"id": 7, "conclusion": "success", "created_at": "2026-12-01T01:00:01Z"}
+REPO = "JovieInc/LogYourBody"
+MERGE_SHA = "c" * 40
 
 
 def job(name, artifact_name, audit_result="success", proof_result="success"):
@@ -31,7 +33,9 @@ def lookup(responses, *, event="pull_request", digest=DIGEST, same_policy=True):
     def api(path, **params):
         return responses[(path, params.get("name", ""))]
 
-    return receipt.find_receipt(api, lambda _: same_policy, digest, event, 1, PR, 100, NOW)
+    return receipt.find_receipt(
+        api, lambda sha: same_policy and sha == MERGE_SHA, digest, event, REPO, 1, PR, 100, NOW,
+    )
 
 
 def passing_pr():
@@ -46,7 +50,11 @@ def passing_pr():
                                             "head_branch": "feature"}}]},
         ("actions/runs/99", ""): {"event": "pull_request", "path": ".github/workflows/ci.yml",
                                  "conclusion": "success", "head_sha": "b" * 40,
-                                 "created_at": "2026-12-02T12:00:01Z"},
+                                 "created_at": "2026-12-02T12:00:01Z",
+                                 "referenced_workflows": [
+                                     {"path": f"{REPO}/.github/workflows/ios-quality.yml@{MERGE_SHA}",
+                                      "ref": "refs/pull/42/merge", "sha": MERGE_SHA}
+                                 ]},
         ("actions/runs/99/jobs", ""): {"jobs": [job("iOS Launch Quality Gate / Launch Quality", name)]},
     }
 
@@ -93,6 +101,18 @@ def test_artifact_cannot_substitute_for_a_successful_native_step_or_exact_step_r
     assert lookup(fixture) is None
     job_data["steps"][0]["conclusion"] = "success"
     job_data["steps"][1]["name"] = f"Record {receipt.receipt_name('b' * 64, 42)}"
+    assert lookup(fixture) is None
+
+
+@pytest.mark.parametrize("change", [
+    {"ref": "refs/pull/21/merge"}, {"ref": "refs/heads/main"},
+    {"path": "other/.github/workflows/ios-quality.yml"}, {"sha": "b" * 40},
+])
+def test_policy_requires_the_server_recorded_execution_revision_for_this_pr(change):
+    fixture = passing_pr()
+    fixture["actions/runs/99", ""]["referenced_workflows"][0].update(change)
+    assert lookup(fixture) is None
+    fixture["actions/runs/99", ""]["referenced_workflows"] = []
     assert lookup(fixture) is None
 
 
@@ -143,4 +163,5 @@ def test_canary_uses_native_audit_but_cannot_read_or_skip_it():
     audit = quality.split("id: native-audit", 1)[1].split("- name:", 1)[0]
     assert "if: steps.launch-receipt.outputs.reused != 'true'" in audit
     assert "run: bash scripts/ios/launch-quality-audit.sh" in audit
-    assert "steps.native-audit.outcome == 'success'" in quality
+    assert "steps.native-audit.outcome == 'success'" in quality.split("id: receipt-source", 1)[1].split("- name:", 1)[0]
+    assert quality.count("if: steps.receipt-source.outputs.unchanged == 'true'") == 2
