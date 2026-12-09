@@ -185,7 +185,12 @@ struct HomeV2TimelinePage: View {
             if PhotoTimelineHUDPolicy.hasUsablePhoto(metric), let photoURL = metric.photoUrl {
                 photo(url: photoURL)
             } else {
-                HomeV2DataHero(metric: metric, metrics: metrics, unit: unit)
+                HomeV2DataHero(
+                    metric: metric,
+                    metrics: metrics,
+                    unit: unit,
+                    showsTorso: !showsAlternateBody
+                )
                     .frame(width: size.width, height: size.height)
                     .accessibilityIdentifier("home_v2_metric_first")
             }
@@ -203,6 +208,11 @@ struct HomeV2TimelinePage: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_v2_editorial_card")
         .id(HomeV2TimelinePolicy.EntryID(metric))
+    }
+
+    private var showsAlternateBody: Bool {
+        (stageMode == "estimate" && drawableOutline != nil) ||
+            (stageMode == "appearance" && drawableAppearance != nil)
     }
 
     @ViewBuilder
@@ -258,7 +268,7 @@ struct HomeV2TimelinePage: View {
                         }
                     }
             } else {
-                HomeV2DataHero(metric: metric, metrics: metrics, unit: unit)
+                HomeV2DataHero(metric: metric, metrics: metrics, unit: unit, showsTorso: false)
                 if !failed {
                     Text("Loading photo…")
                         .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)

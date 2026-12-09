@@ -96,6 +96,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let firstStepsLabel = steps.label
         XCTAssertTrue(firstCaption.hasPrefix(firstStepsLabel.replacingOccurrences(of: "Steps · ", with: "")))
         try assertPhotoColor(stage, red: true)
+        XCTAssertFalse(app.staticTexts["home_v2_body_stage"].exists)
         drag(stage, from: 0.85, to: 0.3)
         XCTAssertEqual(caption.label, firstCaption, "A drag on Today cannot page into older samples")
         XCTAssertEqual(weight.label, firstWeight)

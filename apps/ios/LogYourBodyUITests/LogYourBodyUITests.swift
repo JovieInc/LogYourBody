@@ -1836,9 +1836,7 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
         assertPhotoTimelineFooterLayout(in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_weight_value"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["home_chat_composer_dock"].exists)
+        assertAndCaptureHomeTorsoStage(in: app)
 
         launch(app, with: [
             "-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
