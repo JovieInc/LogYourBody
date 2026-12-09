@@ -646,38 +646,7 @@ private struct PaidWeightLoggerMVPView: View {
     }
 }
 
-struct ChatRecoveryPresentation: Equatable {
-    enum Kind: Equatable {
-        case pending
-        case warning
-    }
-
-    var message: String? {
-        didSet { kind = .warning }
-    }
-    private(set) var kind: Kind = .warning
-
-    mutating func restore(_ recovery: ChatHistoryRecovery?) {
-        message = recovery?.errorMessage
-        kind = recovery?.shouldReload == true ? .pending : .warning
-    }
-}
-
-private struct ChatMessage: Identifiable, Equatable {
-    enum Role: Equatable {
-        case assistant
-        case user
-    }
-
-    typealias Delivery = ChatHistoryDelivery
-
-    var id: String
-    let role: Role
-    var text: String
-    let clientMessageId: String?
-    let replyToClientMessageId: String?
-    var delivery: Delivery
-
+private extension ChatMessage {
     static let welcome = ChatMessage(
         id: "chat-welcome",
         role: .assistant,
@@ -686,22 +655,6 @@ private struct ChatMessage: Identifiable, Equatable {
         replyToClientMessageId: nil,
         delivery: .complete
     )
-
-    init(
-        id: String = UUID().uuidString,
-        role: Role,
-        text: String,
-        clientMessageId: String? = nil,
-        replyToClientMessageId: String? = nil,
-        delivery: Delivery = .complete
-    ) {
-        self.id = id
-        self.role = role
-        self.text = text
-        self.clientMessageId = clientMessageId
-        self.replyToClientMessageId = replyToClientMessageId
-        self.delivery = delivery
-    }
 }
 
 private struct FailedChatTurn: Equatable {
@@ -711,7 +664,7 @@ private struct FailedChatTurn: Equatable {
 
 @MainActor
 struct ChatTabView: View {
-    @Binding var draft: String
+    @Binding var chatSession: AccountSessionChatDraft.Values
     var showsTranscript: Bool = true
     var onExpandRequest: () -> Void = {}
     var loggingPrototypeEnabled = false
@@ -733,7 +686,8 @@ struct ChatTabView: View {
     @State private var isRoutingLoggingMode = false
     @State private var loggingRouteID: UUID?
     @State private var isResponding = false
-    @State private var isLoadingConversation = true
+    @State private var historyAccess: ChatHistoryAccess = .loading
+    @State private var chatService = AppServicePorts.chatService
     /// UI-test-only trail of send and load events (LQ chat-root flake probe).
     @State private var sendProbe = ChatSendProbe()
     @State private var conversationLoadId: UUID?
@@ -745,7 +699,6 @@ struct ChatTabView: View {
     @State private var requestGeneration: UUID?
     @State private var failedTurn: FailedChatTurn?
     @State private var chatRecoveryPresentation = ChatRecoveryPresentation()
-    @State private var isConversationLoadRetryAvailable = false
     @State private var isDeleteConfirmationPresented = false
     @State private var trainingResponse: TrainingNextResponse?
     @State private var trainingPlanContext: TrainingPlanContext?
@@ -769,6 +722,16 @@ struct ChatTabView: View {
     private var chatErrorMessage: String? {
         get { chatRecoveryPresentation.message }
         nonmutating set { chatRecoveryPresentation.message = newValue }
+    }
+
+    private var isLoadingConversation: Bool { historyAccess == .loading }
+    private var canStartTurn: Bool {
+        guard historyAccess == .ready, !isResponding, let conversationOwner else { return false }
+        return authManager.ownsAccountSession(conversationOwner)
+    }
+    private var draft: String {
+        get { chatSession.draft }
+        nonmutating set { chatSession.draft = newValue }
     }
 
     var body: some View {
@@ -991,7 +954,7 @@ struct ChatTabView: View {
                         .accessibilityIdentifier("home_v2_ask_delete")
                     }
 
-                    if isResponding {
+                    if isResponding, messages.last?.text.isEmpty == true {
                         HStack(spacing: 8) {
                             ForEach(0..<3, id: \.self) { _ in
                                 Circle()
@@ -1002,7 +965,7 @@ struct ChatTabView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(theme.colors.surface, in: Capsule())
-                        .accessibilityLabel("Thinking")
+                        .accessibilityLabel("Waiting for the coach")
                         .accessibilityIdentifier("chat_thinking_indicator")
                     }
                 }
@@ -1035,7 +998,15 @@ struct ChatTabView: View {
                 recoveryNotice(message: chatErrorMessage)
             }
 
-            if messages == [.welcome] && !isComposerFocused && !isLoadingConversation {
+            if historyAccess == .deleting || (!showsTranscript && isLoadingConversation) {
+                ProgressView(historyAccess == .deleting ? "Deleting chat" : "Loading chat")
+                    .font(.footnote)
+                    .controlSize(.small)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("chat_loading_state")
+            }
+
+            if messages == [.welcome] && !isComposerFocused && canStartTurn {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         starterPrompt("How am I doing?")
@@ -1055,7 +1026,7 @@ struct ChatTabView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     accessibleRecoveryMessage(message)
-                    if failedTurn != nil || isConversationLoadRetryAvailable {
+                    if failedTurn != nil || historyAccess == .reloadRequired {
                         HStack {
                             Spacer(minLength: 0)
                             recoveryAction
@@ -1115,7 +1086,7 @@ struct ChatTabView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("chat_retry_button")
-        } else if isConversationLoadRetryAvailable {
+        } else if historyAccess == .reloadRequired {
             Button {
                 Task { await loadLatestConversation() }
             } label: {
@@ -1747,7 +1718,7 @@ struct ChatTabView: View {
 
             TextField(
                 usesHomeV2Style ? HomeV2AskCopy.composerPlaceholder : "Message LogYourBody",
-                text: $draft,
+                text: $chatSession.draft,
                 axis: .vertical
             )
             .lineLimit(1...4)
@@ -1802,8 +1773,9 @@ struct ChatTabView: View {
     }
 
     private var sendButton: some View {
-        Button {
-            if isResponding {
+        let offersStop = isResponding
+        return Button {
+            if offersStop {
                 stopResponse()
             } else {
                 send(draft)
@@ -1820,7 +1792,7 @@ struct ChatTabView: View {
                     in: Circle()
                 )
         }
-        .disabled((!canSend && !isResponding) || isLoadingConversation)
+        .disabled(!canSend && !isResponding)
         .buttonStyle(.plain)
         .accessibilityLabel(isResponding ? "Stop answer" : "Send message")
         .accessibilityIdentifier("chat_send_button")
@@ -1834,7 +1806,7 @@ struct ChatTabView: View {
                 .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
                 .background(theme.colors.surface, in: Circle())
         }
-        .disabled(isResponding || isLoadingConversation || voiceCapture.isFinishing)
+        .disabled(!canStartTurn || voiceCapture.isFinishing)
         .buttonStyle(.plain)
         .accessibilityLabel(voiceCapture.isRecording ? "Stop Talk recording" : "Talk")
         .accessibilityIdentifier("chat_voice_button")
@@ -2019,13 +1991,7 @@ struct ChatTabView: View {
     }
 
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            !isLoadingConversation &&
-            !isResponding
-    }
-
-    private var chatService: ChatServicing {
-        AppServicePorts.chatService
+        canStartTurn && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func toggleVoiceCapture() {
@@ -2180,10 +2146,14 @@ struct ChatTabView: View {
 
     private func send(_ text: String, shouldSpeakReply: Bool = false) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isResponding, !isLoadingConversation else {
+        guard !trimmed.isEmpty, canStartTurn else {
             sendProbe.record(
                 trimmed.isEmpty ? "drop-empty" : isResponding ? "drop-responding" : "drop-loading"
             )
+            return
+        }
+        guard trimmed.utf16.count <= ChatAPIContract.messageLimit else {
+            chatErrorMessage = "Shorten your message to 2,000 characters."
             return
         }
         sendProbe.record("send")
@@ -2215,6 +2185,9 @@ struct ChatTabView: View {
             return
         }
         let turnConversationId = conversationId
+        chatSession.interruptedTurn = ChatInterruptedTurn(
+            conversationId: turnConversationId, clientMessageId: clientMessageId, message: message
+        )
         let voiceMode = pendingSpokenReply.shouldSpeakReply(for: clientMessageId)
         currentRequestTask?.cancel()
         messages.removeAll { $0.replyToClientMessageId == clientMessageId }
@@ -2233,7 +2206,6 @@ struct ChatTabView: View {
 
         failedTurn = nil
         chatErrorMessage = nil
-        isConversationLoadRetryAvailable = false
         isResponding = true
         activeClientMessageId = clientMessageId
         let generation = UUID()
@@ -2275,6 +2247,7 @@ struct ChatTabView: View {
                                 assistant.text += text
                             }
                         case .completed(let messageId, _, _):
+                            chatSession.interruptedTurn = nil
                             mutateAssistant(clientMessageId: clientMessageId) { assistant in
                                 assistant.id = messageId
                                 assistant.delivery = .complete
@@ -2286,8 +2259,8 @@ struct ChatTabView: View {
                                pendingSpokenReply.consumeIfMatching(clientMessageId: clientMessageId) {
                                 Task { @MainActor in await speakResponse(spokenResponse, ownership: ownership) }
                             }
-                        case .failure(_, let message, let retryable):
-                            throw ChatServiceError.server(message: message, retryable: retryable)
+                        case .failure:
+                            break
                         }
                     }
                 )
@@ -2295,7 +2268,8 @@ struct ChatTabView: View {
                 guard isCurrent() else { return }
                 AppServicePorts.analyticsTracker.track(event: "chat_first_answer_completed")
             } catch is CancellationError {
-                return
+                guard isCurrent(), !Task.isCancelled else { return }
+                applyTurnFailure(.invalidResponse, message: message, clientMessageId: clientMessageId)
             } catch let error as ChatServiceError {
                 guard isCurrent() else { return }
                 applyTurnFailure(error, message: message, clientMessageId: clientMessageId)
@@ -2314,7 +2288,7 @@ struct ChatTabView: View {
     }
 
     private func retryFailedTurn() {
-        guard let failedTurn, !isResponding else { return }
+        guard let failedTurn, canStartTurn else { return }
         if HomeChatChromePolicy.shouldExpandChat(afterSendingUserMessage: true) {
             onExpandRequest()
         }
@@ -2362,15 +2336,7 @@ struct ChatTabView: View {
         message: String,
         clientMessageId: String
     ) {
-        if let assistantIndex = messages.firstIndex(where: {
-            $0.replyToClientMessageId == clientMessageId
-        }) {
-            if messages[assistantIndex].text.isEmpty {
-                messages.remove(at: assistantIndex)
-            } else {
-                messages[assistantIndex].delivery = .failed
-            }
-        }
+        messages.removeAll { $0.replyToClientMessageId == clientMessageId }
         if let userIndex = messages.firstIndex(where: { $0.clientMessageId == clientMessageId }) {
             messages[userIndex].delivery = .failed
         }
@@ -2379,7 +2345,14 @@ struct ChatTabView: View {
         } else {
             failedTurn = nil
         }
-        isConversationLoadRetryAvailable = false
+        if error == .requestInProgress {
+            failedTurn = nil
+            historyAccess = .reloadRequired
+        } else if error == .conversationChanged {
+            chatSession.interruptedTurn = nil
+            if draft.isEmpty { draft = message }
+            historyAccess = .reloadRequired
+        }
         chatErrorMessage = error.localizedDescription
         AppServicePorts.analyticsTracker.track(
             event: "chat_first_answer_failed",
@@ -2396,9 +2369,6 @@ struct ChatTabView: View {
         if conversationOwner != ownership {
             messages = [.welcome]
             conversationId = UUID().uuidString
-            // A new Ask view may reattach an unsent draft owned by this same session.
-            // An existing view still clears its draft when its conversation owner changes.
-            if conversationOwner != nil { draft = "" }
         }
         conversationOwner = ownership
         currentRequestTask?.cancel()
@@ -2406,14 +2376,13 @@ struct ChatTabView: View {
         requestGeneration = nil
         activeClientMessageId = nil
         isResponding = false
-        isLoadingConversation = true
-        isConversationLoadRetryAvailable = false
+        historyAccess = .loading
         failedTurn = nil
         chatErrorMessage = nil
-        defer { if conversationLoadId == loadId { isLoadingConversation = false } }
 
         guard let ownership else {
             chatErrorMessage = ChatServiceError.authenticationExpired.localizedDescription
+            historyAccess = .unavailable
             return
         }
         func isCurrent() -> Bool {
@@ -2427,9 +2396,11 @@ struct ChatTabView: View {
                 isCurrent: isCurrent
             )
             guard isCurrent() else { return }
+            historyAccess = .ready
             guard let conversation else {
                 messages = [.welcome]
                 conversationId = UUID().uuidString
+                reconcileInterruptedTurn(with: nil)
                 return
             }
             conversationId = conversation.id
@@ -2448,43 +2419,82 @@ struct ChatTabView: View {
                 failedTurn = FailedChatTurn(message: recovery.message, clientMessageId: recovery.clientMessageId)
             }
             chatRecoveryPresentation.restore(recovery)
-            isConversationLoadRetryAvailable = recovery?.shouldReload == true
+            if recovery?.shouldReload == true { historyAccess = .reloadRequired }
+            reconcileInterruptedTurn(with: conversation)
         } catch is CancellationError {
-            return
+            guard isCurrent(), !Task.isCancelled else { return }
+            chatErrorMessage = "Chat didn’t load. Reload to try again."
+            historyAccess = .reloadRequired
         } catch let error as ChatServiceError {
             guard isCurrent() else { return }
-            chatErrorMessage = error.localizedDescription
-            isConversationLoadRetryAvailable = error.isRetryable
+            chatErrorMessage = error == .offline || error == .authenticationExpired
+                ? error.localizedDescription : "Chat didn’t load. Reload to try again."
+            historyAccess = error == .authenticationExpired ? .unavailable : .reloadRequired
         } catch {
             guard isCurrent() else { return }
-            chatErrorMessage = "Your conversation could not be loaded. Please try again."
-            isConversationLoadRetryAvailable = true
+            chatErrorMessage = "Chat didn’t load. Reload to try again."
+            historyAccess = .reloadRequired
+        }
+    }
+
+    private func reconcileInterruptedTurn(with history: ChatConversationSnapshot?) {
+        guard let turn = chatSession.interruptedTurn else { return }
+        switch turn.reconcile(with: history) {
+        case .serverOwnsTurn:
+            chatSession.interruptedTurn = nil
+        case .anotherConversation:
+            if draft.isEmpty {
+                draft = turn.message
+                chatSession.interruptedTurn = nil
+            }
+        case .retry:
+            guard historyAccess == .ready else { return }
+            conversationId = turn.conversationId
+            messages.append(
+                ChatMessage(role: .user, text: turn.message, clientMessageId: turn.clientMessageId, delivery: .failed)
+            )
+            failedTurn = FailedChatTurn(message: turn.message, clientMessageId: turn.clientMessageId)
+            chatErrorMessage = "Message interrupted. Retry to send it."
         }
     }
 
     private func deleteCurrentConversation() {
-        guard !isResponding else { return }
+        guard canStartTurn, let ownership = authManager.captureAccountSession() else { return }
+        let targetId = conversationId
+        historyAccess = .deleting
 
         Task { @MainActor in
-            guard let accessToken = await chatAccessToken() else {
+            @MainActor func isCurrent() -> Bool {
+                authManager.ownsAccountSession(ownership) && historyAccess == .deleting && conversationId == targetId
+            }
+            defer { if isCurrent() { historyAccess = .ready } }
+            let token = await chatAccessToken()
+            guard isCurrent() else { return }
+            guard let accessToken = token else {
                 chatErrorMessage = ChatServiceError.authenticationExpired.localizedDescription
+                historyAccess = .unavailable
                 return
             }
 
             do {
                 try await chatService.deleteConversation(
                     accessToken: accessToken,
-                    conversationId: conversationId
+                    conversationId: targetId
                 )
+                guard isCurrent() else { return }
                 messages = [.welcome]
+                chatSession.interruptedTurn = nil
                 conversationId = UUID().uuidString
                 failedTurn = nil
                 chatErrorMessage = nil
-                isConversationLoadRetryAvailable = false
+                historyAccess = .ready
                 AppServicePorts.analyticsTracker.track(event: "chat_first_conversation_deleted")
             } catch let error as ChatServiceError {
+                guard isCurrent() else { return }
+                if error == .conversationChanged { historyAccess = .reloadRequired }
                 chatErrorMessage = error.localizedDescription
             } catch {
+                guard isCurrent() else { return }
                 chatErrorMessage = "The chat could not be deleted. Please try again."
             }
         }
@@ -2497,28 +2507,6 @@ struct ChatTabView: View {
         }
         #endif
         return await authManager.getAccessToken()
-    }
-}
-
-/// Uses the text's intrinsic height for a compact dock, while respecting the
-/// finite space offered by a parent above the keyboard. The first child only
-/// measures text; the second is the visible scrolling explanation.
-private struct ChatRecoveryMessageLayout: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? max(0, $0) : nil }
-        guard width != 0, proposal.height != 0 else { return .zero }
-        let textSize = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
-        let availableHeight = proposal.height.flatMap { $0.isFinite ? max(0, $0) : nil } ?? textSize.height
-        return CGSize(width: width ?? textSize.width, height: min(textSize.height, availableHeight))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard bounds.width.isFinite, bounds.height.isFinite, bounds.width > 0, bounds.height > 0 else { return }
-        subviews[1].place(
-            at: bounds.origin,
-            anchor: .topLeading,
-            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
-        )
     }
 }
 

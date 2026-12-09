@@ -208,7 +208,7 @@
     {
       "id": "healthkit-import-sync",
       "name": "HealthKit/import/sync",
-      "signposts": ["health_sync_apply"],
+      "signposts": ["health_sync_apply", "health_import_batch"],
       "localAcknowledgement": "Imported or synced sample is visible from the local store before cloud acknowledgement.",
       "targets": {
         "kind": "proposed-target",
@@ -224,6 +224,8 @@
       "files": [
         "apps/ios/LogYourBody/Services/HealthKitManager.swift",
         "apps/ios/LogYourBody/Services/HealthKitManager+*.swift",
+        "apps/ios/LogYourBody/Services/HealthKitImportBatch.swift",
+        "apps/ios/LogYourBody/Services/HealthKitSampleBatchCommit.swift",
         "apps/ios/LogYourBody/Services/HealthSyncCoordinator.swift",
         "apps/ios/LogYourBody/Services/HealthSyncPresentationStore.swift",
         "apps/ios/LogYourBody/Services/HealthAnchorStore.swift",

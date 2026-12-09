@@ -36,15 +36,22 @@ final class HeroMetricInterpolationCacheTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let cache = HeroMetricInterpolationCache(service: service)
+        let snapshot = HeroMetricInterpolationCache.buildSnapshot(metrics: metrics, heightInches: heightInches)
         for (index, metric) in metrics.enumerated() {
-            let values = cache.values(for: metric, in: metrics, heightInches: heightInches)
+            guard let values = snapshot[metric.id] else {
+                XCTFail("Missing snapshot at index \(index)", file: file, line: line)
+                continue
+            }
             XCTAssertEqual(values.weight, referenceWeight(for: metric, in: metrics),
                            "weight mismatch at index \(index)", file: file, line: line)
             XCTAssertEqual(values.bodyFat, referenceBodyFat(for: metric, in: metrics),
                            "bodyFat mismatch at index \(index)", file: file, line: line)
             XCTAssertEqual(values.ffmi, referenceFFMI(for: metric, in: metrics, heightInches: heightInches),
                            "ffmi mismatch at index \(index)", file: file, line: line)
+            XCTAssertEqual(values.trendWeight, service.estimateTrendWeight(for: metric.date, metrics: metrics)?.value,
+                           "trend mismatch at index \(index)", file: file, line: line)
+            XCTAssertEqual(values.headlineTrendWeight, HomeV2WeightQuality.trendWeight(for: metric, in: metrics),
+                           "headline mismatch at index \(index)", file: file, line: line)
         }
     }
 
@@ -54,11 +61,11 @@ final class HeroMetricInterpolationCacheTests: XCTestCase {
         assertMatchesReference(Self.mixedMetrics(), heightInches: heightInches)
     }
 
-    func testMatchesReferenceWithoutHeight_ffmiAlwaysNil() {
+    func testMatchesReferenceWithoutHeight_ffmiAlwaysNil() throws {
         let metrics = Self.mixedMetrics()
-        let cache = HeroMetricInterpolationCache(service: service)
+        let snapshot = HeroMetricInterpolationCache.buildSnapshot(metrics: metrics, heightInches: nil)
         for metric in metrics {
-            let values = cache.values(for: metric, in: metrics, heightInches: nil)
+            let values = try XCTUnwrap(snapshot[metric.id])
             XCTAssertNil(values.ffmi)
             XCTAssertEqual(values.weight, referenceWeight(for: metric, in: metrics))
             XCTAssertEqual(values.bodyFat, referenceBodyFat(for: metric, in: metrics))
@@ -81,20 +88,23 @@ final class HeroMetricInterpolationCacheTests: XCTestCase {
         assertMatchesReference(metrics, heightInches: heightInches)
     }
 
-    func testRepeatedCallsAreStable() {
+    @MainActor
+    func testRepeatedCallsAreStable() async {
         let metrics = Self.mixedMetrics()
-        let cache = HeroMetricInterpolationCache(service: service)
-        let first = metrics.map { cache.values(for: $0, in: metrics, heightInches: heightInches) }
-        let second = metrics.map { cache.values(for: $0, in: metrics, heightInches: heightInches) }
-        XCTAssertEqual(first, second)
+        let cache = HeroMetricInterpolationCache()
+        await cache.refresh(metrics: metrics, heightInches: heightInches).value
+        let first = metrics.map { cache.values(for: $0) }
+        let second = metrics.reversed().map { cache.values(for: $0) }.reversed()
+        XCTAssertEqual(first, Array(second))
     }
 
-    func testCacheInvalidatesWhenMetricsChange() {
-        let cache = HeroMetricInterpolationCache(service: service)
+    @MainActor
+    func testCacheInvalidatesWhenMetricsChange() async {
+        let cache = HeroMetricInterpolationCache()
 
         let metricsA = Self.mixedMetrics()
         // Warm the cache on data set A.
-        _ = cache.values(for: metricsA[1], in: metricsA, heightInches: heightInches)
+        await cache.refresh(metrics: metricsA, heightInches: heightInches).value
 
         // Different data set (shifted values) — the cache must rebuild, not return A.
         let metricsB = [
@@ -103,8 +113,9 @@ final class HeroMetricInterpolationCacheTests: XCTestCase {
             Self.metric(daysAgo: 10, weight: 88, bodyFat: 23),
             Self.metric(daysAgo: 0, weight: 86, bodyFat: 21)
         ]
+        await cache.refresh(metrics: metricsB, heightInches: heightInches).value
         for metric in metricsB {
-            let values = cache.values(for: metric, in: metricsB, heightInches: heightInches)
+            let values = cache.values(for: metric)
             XCTAssertEqual(values.weight, referenceWeight(for: metric, in: metricsB))
             XCTAssertEqual(values.bodyFat, referenceBodyFat(for: metric, in: metricsB))
             XCTAssertEqual(values.ffmi, referenceFFMI(for: metric, in: metricsB, heightInches: heightInches))
@@ -123,9 +134,41 @@ final class HeroMetricInterpolationCacheTests: XCTestCase {
         let expected = try XCTUnwrap(UnitConversion.calculateFFMI(
             weightKg: 80, bodyFatPercentage: 18, heightCm: heightInches * 2.54
         ))
-        let cache = HeroMetricInterpolationCache(service: service)
-        let values = cache.values(for: metric, in: [metric], heightInches: heightInches)
+        let snapshot = HeroMetricInterpolationCache.buildSnapshot(metrics: [metric], heightInches: heightInches)
+        let values = try XCTUnwrap(snapshot[metric.id])
         XCTAssertEqual(try XCTUnwrap(values.ffmi), (expected * 10).rounded() / 10)
+    }
+
+    @MainActor
+    func testLargeHistoryBuildsOffMainAndScrubOnlyReadsPreparedValues() async {
+        let history = (0..<10_000).map { index in
+            Self.metric(daysAgo: index, weight: 80, bodyFat: index.isMultiple(of: 10) ? 18 : nil)
+        }
+        let cache = HeroMetricInterpolationCache()
+        await cache.refresh(metrics: history, heightInches: heightInches, build: { metrics, height in
+            XCTAssertFalse(Thread.isMainThread)
+            return HeroMetricInterpolationCache.buildSnapshot(metrics: metrics, heightInches: height)
+        }).value
+
+        let start = ProcessInfo.processInfo.systemUptime
+        var resolved = 0
+        for metric in history.reversed() where cache.values(for: metric).headlineTrendWeight == 80 {
+            resolved += 1
+        }
+        XCTAssertEqual(resolved, history.count)
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 1)
+    }
+
+    @MainActor
+    func testResetRejectsAnOutstandingRefresh() async {
+        let metric = Self.metric(daysAgo: 0, weight: 80, bodyFat: 18)
+        let cache = HeroMetricInterpolationCache()
+        let obsolete = cache.refresh(metrics: [metric], heightInches: heightInches, didPublish: {
+            XCTFail("An obsolete refresh published after reset")
+        })
+        cache.reset()
+        await obsolete.value
+        XCTAssertNil(cache.values(for: metric).ffmi)
     }
 
     func testFirstDayTrendRemainsAvailableAfterLaterReadWithoutBackdating() throws {

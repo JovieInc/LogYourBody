@@ -431,7 +431,8 @@ func syncWeightFromHealthKitIncremental(days: Int = 30, startDate: Date? = nil) 
         } catch {
             // Cancellation must release its own UI, but never an import that started later.
             var failureStatus = ""
-            if !Task.isCancelled, await ownsImport(ownership) {
+            let deferred = HealthKitReadFailurePolicy.isProtectedDataUnavailable(error)
+            if !deferred, !Task.isCancelled, await ownsImport(ownership) {
                 await captureHealthKitError(
                     error, operation: "syncAllHistoricalHealthKitData",
                     contextDescription: "syncAllHistoricalHealthKitData", userIdOverride: ownership.subject
@@ -1099,21 +1100,22 @@ func scheduleObservedBodyMetricSync() {
         do {
             let queried = try await querySmartScaleSamples(readSmartScaleAnchors(for: ownership.subject))
             try await requireImportOwnership(ownership)
-            let existing = await existingSmartScaleReadings(for: ownership.subject)
+            let admissions = try await reconcileSmartScaleSamples(queried.samples, for: ownership.subject)
             try await requireImportOwnership(ownership)
-            let admissions = HealthKitSmartScaleSyncPolicy.reconcile(
-                authorized: true, samples: queried.samples, existing: existing
-            )
             let counts = try await persistSmartScaleAdmissions(admissions, ownership: ownership)
             try await requireImportOwnership(ownership)
             writeSmartScaleAnchors(queried.anchors, userId: ownership.subject)
             recordSuccessfulMetricSourceSync(for: ownership)
-            if counts.imported > 0 { await finishSmartScaleImport(ownership) }
+            if counts.imported > 0 {
+                if let importSyncTrigger { importSyncTrigger() } else { RealtimeSyncManager.shared.syncIfNeeded() }
+                await finishSmartScaleImport(ownership)
+            }
             return HealthKitSmartScaleRefreshResult(
                 outcome: .refreshed, imported: counts.imported,
                 skippedDuplicates: counts.duplicates, skippedCovered: counts.covered
             )
         } catch {
+            if HealthKitReadFailurePolicy.isProtectedDataUnavailable(error) { return .deferred }
             return isSmartScaleAuthorizationDenial(error) ? .denied : .failed
         }
     }
@@ -1192,67 +1194,6 @@ func scheduleObservedBodyMetricSync() {
         )
         userDefaults.set(
             anchors.bodyFat, forKey: HealthKitDefaultsKey.smartScaleBodyFatAnchor.scoped(with: userId)
-        )
-    }
-
-    private func existingSmartScaleReadings(for userId: String) async -> [HealthKitSmartScaleSyncPolicy.Existing] {
-        let rows = await (importCoreDataManager ?? .shared).fetchBodyMetrics(for: userId)
-        return rows.compactMap { cached in
-            guard let metric = cached.toBodyMetrics() else { return nil }
-            let ids = HealthKitSmartScaleSyncPolicy.recordedIdentities(metadata: metric.sourceMetadata)
-            return HealthKitSmartScaleSyncPolicy.Existing(
-                source: metric.metricSource, date: metric.date, weightKg: metric.weight,
-                bodyFatPercent: metric.bodyFatPercentage, weightSampleId: ids.weight,
-                bodyFatSampleId: ids.bodyFat
-            )
-        }
-    }
-
-    private struct SmartScalePersistCounts {
-        var imported = 0
-        var duplicates = 0
-        var covered = 0
-    }
-
-    private func persistSmartScaleAdmissions(
-        _ admissions: [HealthKitSmartScaleSyncPolicy.Admission],
-        ownership: AuthManager.ProfileSessionOwnership
-    ) async throws -> SmartScalePersistCounts {
-        var counts = SmartScalePersistCounts()
-        for admission in admissions {
-            switch admission {
-            case .imported(let sample):
-                try await saveBodyMetrics(smartScaleMetric(sample, userId: ownership.subject), ownership: ownership)
-                counts.imported += 1
-            case .skippedDuplicate:
-                counts.duplicates += 1
-            case .skippedCovered:
-                counts.covered += 1
-            }
-        }
-        return counts
-    }
-
-    private func smartScaleMetric(
-        _ sample: HealthKitSmartScaleSyncPolicy.Sample, userId: String
-    ) -> BodyMetrics {
-        let now = Date()
-        let isWeight = sample.kind == .weight
-        let metadata = BodyMetricSourceMetadata(
-            vendor: "apple_health", sourceName: sample.sourceName,
-            sourceBundleId: sample.sourceBundleId, sampleId: sample.sampleId,
-            quantityType: isWeight
-                ? HKQuantityTypeIdentifier.bodyMass.rawValue
-                : HKQuantityTypeIdentifier.bodyFatPercentage.rawValue,
-            importedAt: ISO8601DateFormatter().string(from: now)
-        )
-        return BodyMetrics(
-            id: UUID().uuidString, userId: userId, date: sample.date, weight: isWeight ? sample.value : nil,
-            weightUnit: "kg", bodyFatPercentage: isWeight ? nil : sample.value,
-            bodyFatMethod: isWeight ? nil : "HealthKit", muscleMass: nil, boneMass: nil,
-            notes: "Imported from Apple Health", photoUrl: nil,
-            dataSource: BodyMetricSource.healthKit.rawValue, sourceMetadata: metadata,
-            createdAt: now, updatedAt: now
         )
     }
 

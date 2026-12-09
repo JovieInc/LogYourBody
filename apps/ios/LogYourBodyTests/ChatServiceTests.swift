@@ -14,11 +14,12 @@ final class ChatServiceTests: XCTestCase {
         var draft = AccountSessionChatDraft()
         let storage = Binding(get: { draft }, set: { draft = $0 })
         let first = AccountSessionChatDraft.binding(storage: storage, owner: owner, isCurrent: { true })
-        first.wrappedValue = "Unsent body composition question"
+        let pending = ChatInterruptedTurn(conversationId: "old", clientMessageId: "turn", message: "Sent question")
+        first.wrappedValue = .init(draft: "Unsent body composition question", interruptedTurn: pending)
         let reopened = AccountSessionChatDraft.binding(storage: storage, owner: owner, isCurrent: { true })
-        XCTAssertEqual(reopened.wrappedValue, "Unsent body composition question")
-        reopened.wrappedValue = ""
-        XCTAssertEqual(first.wrappedValue, "", "Sending clears the shared draft for every mounted field")
+        XCTAssertEqual(reopened.wrappedValue.draft, "Unsent body composition question")
+        reopened.wrappedValue.draft = ""
+        XCTAssertTrue(first.wrappedValue.draft.isEmpty && first.wrappedValue.interruptedTurn == pending)
     }
 
     @MainActor
@@ -32,15 +33,16 @@ final class ChatServiceTests: XCTestCase {
             var draft = AccountSessionChatDraft()
             let storage = Binding(get: { draft }, set: { draft = $0 })
             let stale = AccountSessionChatDraft.binding(storage: storage, owner: original) { current == original }
-            stale.wrappedValue = "Private original draft"
+            stale.wrappedValue = .init(draft: "Private original draft", interruptedTurn: .init(
+                conversationId: "original", clientMessageId: "original-turn", message: "Private sent question"))
             current = replacement
             let next = AccountSessionChatDraft.binding(storage: storage, owner: replacement) { current == replacement }
-            XCTAssertEqual(stale.wrappedValue, "", "An old binding cannot read after its owner changes")
-            XCTAssertEqual(next.wrappedValue, "", "A replacement session never inherits the original draft")
-            next.wrappedValue = "Replacement draft"
-            stale.wrappedValue = "Late original callback"
-            XCTAssertEqual(next.wrappedValue, replacement == nil ? "" : "Replacement draft")
-            XCTAssertEqual(stale.wrappedValue, "")
+            XCTAssertTrue(stale.wrappedValue.draft.isEmpty && stale.wrappedValue.interruptedTurn == nil)
+            XCTAssertTrue(next.wrappedValue.draft.isEmpty && next.wrappedValue.interruptedTurn == nil)
+            next.wrappedValue.draft = "Replacement draft"
+            stale.wrappedValue.draft = "Late original callback"
+            XCTAssertEqual(next.wrappedValue.draft, replacement == nil ? "" : "Replacement draft")
+            XCTAssertEqual(stale.wrappedValue.draft, "")
         }
     }
 
@@ -227,26 +229,6 @@ final class ChatServiceTests: XCTestCase {
         XCTAssertEqual(try newPortStore.read()?.status, "pending", "Old actual-stream cleanup cannot cancel the immediate retry")
         XCTAssertTrue(try newPortStore.finish("completed", gate: immediate))
         XCTAssertEqual(try newPortStore.snapshot()?.messages.count, 2)
-    }
-
-    func testSSEParserRequiresVersionedMetadataAndBuildsDeltas() throws {
-        var parser = ChatSSEParser()
-        XCTAssertNil(try parser.consume(line: "event: meta"))
-        XCTAssertNil(
-            try parser.consume(
-                line: """
-                data: {"version":1,"conversationId":"conversation","clientMessageId":"client","replayed":false}
-                """
-            )
-        )
-        XCTAssertEqual(
-            try parser.consume(line: ""),
-            .metadata(conversationId: "conversation", clientMessageId: "client", replayed: false)
-        )
-
-        XCTAssertNil(try parser.consume(line: "event: delta"))
-        XCTAssertNil(try parser.consume(line: "data: {\"version\":1,\"text\":\"Hello\"}"))
-        XCTAssertEqual(try parser.consume(line: ""), .delta("Hello"))
     }
 
     func testLoadLatestUsesBearerTokenAndDecodesOwnedConversation() async throws {
@@ -531,10 +513,15 @@ final class ChatServiceTests: XCTestCase {
             XCTAssertEqual(body["clientMessageId"] as? String, "client-1")
             XCTAssertEqual(body["message"] as? String, "How am I doing?")
             let response = """
+            event: meta
+            data: {"version":1,"conversationId":"conversation-1","clientMessageId":"client-1","replayed":false}
+
+            event: delta
+            data: {"version":1,"text":"Your trend is stable."}
+
             event: done
             data: {"version":1,"messageId":"answer","createdAt":"2026-10-09","replayed":false}
-
-            """
+            """ + "\n\n"
             return (200, ["Content-Type": "text/event-stream"], Data(response.utf8))
         }
         let service = URLSessionChatService(urlSession: makeSession(), baseURL: URL(string: ProductRegistry.Hosts.api)!)
@@ -545,7 +532,11 @@ final class ChatServiceTests: XCTestCase {
             accessToken: "fixture-token", conversationId: try XCTUnwrap(loaded?.id),
             clientMessageId: recovery.clientMessageId, message: recovery.message, voiceMode: false
         ) { events.append(event) }
-        XCTAssertEqual(events, [.completed(messageId: "answer", createdAt: "2026-10-09", replayed: false)])
+        XCTAssertEqual(events, [
+            .metadata(conversationId: "conversation-1", clientMessageId: "client-1", replayed: false),
+            .delta("Your trend is stable."),
+            .completed(messageId: "answer", createdAt: "2026-10-09", replayed: false)
+        ])
     }
 
     @MainActor
@@ -1120,8 +1111,7 @@ final class ChatServiceTests: XCTestCase {
 
             event: done
             data: {"version":1,"messageId":"assistant-1","createdAt":"2026-08-02T22:00:00.000Z","replayed":false}
-
-            """
+            """ + "\n\n"
             return (200, ["Content-Type": "text/event-stream"], Data(body.utf8))
         }
 

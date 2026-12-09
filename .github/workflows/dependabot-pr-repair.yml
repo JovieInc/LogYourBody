@@ -43,7 +43,9 @@ jobs:
     timeout-minutes: 20
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
-      COREPACK_HOME: ${{ runner.temp }}/dependabot-repair-corepack
+      # The runner context does not exist in a job-level env, and GitHub starts
+      # no jobs at all when it does not resolve here (LYB-405).
+      COREPACK_HOME: ${{ github.workspace }}/.corepack-repair
       GIT_CONFIG_NOSYSTEM: '1'
       GIT_CONFIG_GLOBAL: /dev/null
     steps:

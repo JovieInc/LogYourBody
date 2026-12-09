@@ -496,94 +496,10 @@ func saveAndWait() {
             fetchRequest.predicate = NSPredicate(format: "id == %@", metrics.id)
 
             do {
-                let results = try context.fetch(fetchRequest)
-                let cached: CachedBodyMetrics
-
-                if let existing = results.first {
-                    if let owner = existing.userId, !owner.isEmpty, owner != userId {
-                        completion?(.failure(NSError(
-                            domain: "CoreDataManager",
-                            code: 3,
-                            userInfo: [
-                                NSLocalizedDescriptionKey: "Cannot save a measurement owned by another account"
-                            ]
-                        )))
-                        return
-                    }
-                    cached = existing
-                } else {
-                    cached = CachedBodyMetrics(context: context)
-                    cached.id = metrics.id
-                    cached.createdAt = metrics.createdAt
-                }
-
-                let existingMetadata = BodyMetricSourceMetadata(jsonString: cached.sourceMetadataJSON)
-                let localWrite = BodyMetricLoggingService.decideLocalWrite(
-                    hasExisting: results.first != nil,
-                    existingOperationId: existingMetadata?.weightOperationId,
-                    incomingOperationId: metrics.sourceMetadata?.weightOperationId,
-                    weightsEqual: BodyMetricLoggingService.canonicalWeightsEqual(
-                        cached.weight, metrics.originalWeight
-                    ),
-                    existingDeleted: cached.isMarkedDeleted
+                try Self.upsertBodyMetric(
+                    metrics, for: userId, markAsSynced: markAsSynced,
+                    existing: context.fetch(fetchRequest).first, in: context
                 )
-                if localWrite == .preserveTombstone {
-                    completion?(.success(()))
-                    return
-                }
-                if localWrite == .conflict {
-                    cached.isSynced = false
-                    cached.syncStatus = "conflict"
-                    if context.hasChanges {
-                        try context.save()
-                    }
-                    completion?(.success(()))
-                    return
-                }
-
-                if markAsSynced || results.isEmpty {
-                    cached.isExcluded = metrics.isExcluded
-                    cached.correctedValueJSON = metrics.correctedValue?.jsonString
-                }
-                // Update values
-                cached.userId = userId
-                cached.date = metrics.date
-                cached.localDate = metrics.localDate
-                cached.weight = metrics.originalWeight ?? 0
-                cached.weightUnit = metrics.weightUnit
-                cached.waistCircumference = metrics.waistCm ?? 0
-                cached.hipCircumference = metrics.hipCm ?? 0
-                cached.waistUnit = metrics.waistUnit
-                cached.bodyFatPercentage = metrics.originalBodyFatPercentage ?? 0
-                cached.bodyFatMethod = metrics.bodyFatMethod
-                cached.muscleMass = metrics.muscleMass ?? 0
-                cached.boneMass = metrics.boneMass ?? 0
-                cached.notes = metrics.notes
-                cached.photoUrl = metrics.photoUrl
-                cached.dataSource = BodyMetricSource.normalizedRawValue(metrics.dataSource)
-                if let sourceMetadataJSON = metrics.sourceMetadata?.jsonString {
-                    cached.sourceMetadataJSON = sourceMetadataJSON
-                } else if metrics.metricSource != .manual, metrics.metricSource != .photo,
-                          let prior = BodyMetricSourceMetadata(jsonString: cached.sourceMetadataJSON) {
-                    cached.sourceMetadataJSON = prior.settingEntrySource(
-                        nil, fields: Set(BodyMetricField.allCases)
-                    ).jsonString
-                } else if cached.sourceMetadataJSON == nil,
-                          let legacyDataSource = metrics.dataSource,
-                          BodyMetricSource.normalizedRawValue(legacyDataSource) != legacyDataSource {
-                    cached.sourceMetadataJSON = BodyMetricSourceMetadata(
-                        legacyDataSource: legacyDataSource
-                    ).jsonString
-                }
-                if localWrite != .retryKeepingTimestamps || results.first == nil {
-                    cached.updatedAt = Date()
-                    cached.lastModified = Date()
-                    cached.isMarkedDeleted = false
-                }
-                cached.isSynced = markAsSynced
-                cached.syncStatus = markAsSynced ? "synced" : "pending"
-
-                // Save immediately within the perform block
                 if context.hasChanges {
                     try context.save()
                 }
@@ -606,7 +522,85 @@ func saveAndWait() {
         }
     }
 
-func saveBodyMetricsAndWait(
+    @discardableResult
+    static func upsertBodyMetric(
+        _ metrics: BodyMetrics, for userId: String, markAsSynced: Bool,
+        existing: CachedBodyMetrics?, in context: NSManagedObjectContext
+    ) throws -> CachedBodyMetrics {
+        let cached: CachedBodyMetrics
+        if let existing {
+            if let owner = existing.userId, !owner.isEmpty, owner != userId {
+                throw NSError(domain: "CoreDataManager", code: 3, userInfo: [
+                    NSLocalizedDescriptionKey: "Cannot save a measurement owned by another account"
+                ])
+            }
+            cached = existing
+        } else {
+            cached = CachedBodyMetrics(context: context)
+            cached.id = metrics.id
+            cached.createdAt = metrics.createdAt
+        }
+        let existingMetadata = BodyMetricSourceMetadata(jsonString: cached.sourceMetadataJSON)
+        let localWrite = BodyMetricLoggingService.decideLocalWrite(
+            hasExisting: existing != nil,
+            existingOperationId: existingMetadata?.weightOperationId,
+            incomingOperationId: metrics.sourceMetadata?.weightOperationId,
+            weightsEqual: BodyMetricLoggingService.canonicalWeightsEqual(cached.weight, metrics.originalWeight),
+            existingDeleted: cached.isMarkedDeleted
+        )
+        if localWrite == .preserveTombstone { return cached }
+        if localWrite == .conflict {
+            cached.isSynced = false
+            cached.syncStatus = "conflict"
+            return cached
+        }
+
+        if markAsSynced || existing == nil {
+            cached.isExcluded = metrics.isExcluded
+            cached.correctedValueJSON = metrics.correctedValue?.jsonString
+        }
+        // Update values
+        cached.userId = userId
+        cached.date = metrics.date
+        cached.localDate = metrics.localDate
+        cached.weight = metrics.originalWeight ?? 0
+        cached.weightUnit = metrics.weightUnit
+        cached.waistCircumference = metrics.waistCm ?? 0
+        cached.hipCircumference = metrics.hipCm ?? 0
+        cached.waistUnit = metrics.waistUnit
+        cached.bodyFatPercentage = metrics.originalBodyFatPercentage ?? 0
+        cached.bodyFatMethod = metrics.bodyFatMethod
+        cached.muscleMass = metrics.muscleMass ?? 0
+        cached.boneMass = metrics.boneMass ?? 0
+        cached.notes = metrics.notes
+        cached.photoUrl = metrics.photoUrl
+        cached.dataSource = BodyMetricSource.normalizedRawValue(metrics.dataSource)
+        if let sourceMetadataJSON = metrics.sourceMetadata?.jsonString {
+            cached.sourceMetadataJSON = sourceMetadataJSON
+        } else if metrics.metricSource != .manual, metrics.metricSource != .photo,
+                  let prior = BodyMetricSourceMetadata(jsonString: cached.sourceMetadataJSON) {
+            cached.sourceMetadataJSON = prior.settingEntrySource(
+                nil, fields: Set(BodyMetricField.allCases)
+            ).jsonString
+        } else if cached.sourceMetadataJSON == nil,
+                  let legacyDataSource = metrics.dataSource,
+                  BodyMetricSource.normalizedRawValue(legacyDataSource) != legacyDataSource {
+            cached.sourceMetadataJSON = BodyMetricSourceMetadata(
+                legacyDataSource: legacyDataSource
+            ).jsonString
+        }
+        if localWrite != .retryKeepingTimestamps || existing == nil {
+            cached.updatedAt = Date()
+            cached.lastModified = Date()
+            cached.isMarkedDeleted = false
+        }
+        cached.isSynced = markAsSynced
+        cached.syncStatus = markAsSynced ? "synced" : "pending"
+
+        return cached
+    }
+
+    func saveBodyMetricsAndWait(
         _ metrics: BodyMetrics, userId: String, markAsSynced: Bool = false,
         writeAdmission: WriteAdmission? = nil
     ) async throws {

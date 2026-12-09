@@ -667,13 +667,13 @@ struct HomeV2MetricHero: View {
 struct HomeV2ProvenanceChip: View {
     let detail: HomeV2ProvenanceDetail
     let action: () -> Void
-
     var body: some View {
         Button(action: action, label: {
             Text(detail.chip)
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, weight: .medium, relativeTo: .footnote)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, HomeV2Tokens.Space.tight)
                 .padding(.vertical, 4)
                 .background(HomeV2Tokens.Colors.elevated, in: Capsule())

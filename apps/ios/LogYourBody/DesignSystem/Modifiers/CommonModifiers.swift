@@ -344,6 +344,56 @@ struct LayoutReader<Content: View>: View {
     }
 }
 
+enum ReaderWidth {
+    case standard
+    case media
+    case form
+    case onboarding
+
+    struct Layout: Equatable {
+        let maxWidth: CGFloat
+        let minimumGutter: CGFloat
+    }
+
+    func layout(for sizeClass: UserInterfaceSizeClass?) -> Layout? {
+        guard sizeClass == .regular else {
+            return self == .onboarding ? Layout(maxWidth: 560, minimumGutter: 0) : nil
+        }
+
+        let maxWidth: CGFloat = switch self {
+        case .standard: 600
+        case .media: 720
+        case .form: 480
+        case .onboarding: 560
+        }
+        return Layout(maxWidth: maxWidth, minimumGutter: 24)
+    }
+}
+
+private struct ReaderWidthModifier: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    let width: ReaderWidth
+    let background: Color?
+
+    func body(content: Content) -> some View {
+        if let layout = width.layout(for: horizontalSizeClass) {
+            content
+                .frame(maxWidth: layout.maxWidth)
+                .padding(.horizontal, layout.minimumGutter)
+                .frame(maxWidth: .infinity)
+                .background { background }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func readerWidth(_ width: ReaderWidth = .standard, background: Color? = nil) -> some View {
+        modifier(ReaderWidthModifier(width: width, background: background))
+    }
+}
+
 // MARK: - Safe Area Extension
 
 extension View {

@@ -6,7 +6,7 @@ import Foundation
 import SwiftUI
 
 enum HomeV2SystemCopy {
-    static let offline = "Offline. Showing what’s saved on this iPhone."
+    static let offline = "Offline. Showing what’s saved on this device."
     static let healthOffTitle = "Apple Health is off"
     static let healthOffSubline = "Weight and steps aren’t syncing"
     static let logWeightManually = "Log weight manually"

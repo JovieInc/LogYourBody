@@ -3,11 +3,35 @@ import AVFoundation
 import CoreData
 import HealthKit
 import RevenueCat
+import Security
 import SwiftUI
 import UIKit
 @testable import LogYourBody
 
 final class AuthConfigurationValidationTests: XCTestCase {
+    @MainActor
+    func testColdLaunchIsReadyWithoutAReadableStoredSession() async throws {
+        let suite = "AuthConfigurationValidationTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let reads: [() throws -> ProductAuthSession?] = [
+            { nil },
+            { throw KeychainError.unknown(errSecMissingEntitlement) },
+            { throw KeychainError.unknown(errSecInteractionNotAllowed) },
+            { try JSONDecoder().decode(ProductAuthSession.self, from: Data()) }
+        ]
+        for read in reads {
+            let manager = AuthManager(userDefaults: defaults)
+            await manager.initialize(readStoredSession: read)
+
+            XCTAssertTrue(manager.isAuthProviderReady)
+            XCTAssertNil(manager.authProviderInitError)
+            XCTAssertFalse(manager.isAuthenticated)
+            XCTAssertNil(manager.currentUser)
+        }
+    }
+
     func testLegacyAPIOverrideUsesCanonicalHostWithoutRedirectingBearerRequests() {
         XCTAssertEqual(
             Configuration.canonicalAPIBaseURL("https://logyourbody.com"),

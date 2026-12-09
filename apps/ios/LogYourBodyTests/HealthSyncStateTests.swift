@@ -86,6 +86,30 @@ final class HealthSyncStateTests: XCTestCase {
         XCTAssertEqual(reducer.lastSuccessfulSync, syncDate.addingTimeInterval(60), "Never move the date backwards")
     }
 
+    func testDeferredRefreshRestoresPreviousStateAndTimestamp() {
+        var reducer = HealthSyncStateReducer()
+        reducer.reduce(.refreshStarted)
+        reducer.reduce(.refreshFinished(at: syncDate))
+        let previousSync = reducer.lastSuccessfulSync
+
+        reducer.reduce(.refreshStarted)
+        reducer.reduce(.refreshStarted)
+        reducer.reduce(.refreshDeferred)
+        XCTAssertEqual(reducer.state, .updated)
+        XCTAssertEqual(reducer.lastSuccessfulSync, previousSync)
+
+        reducer.reduce(.noNetwork)
+        reducer.reduce(.refreshStarted)
+        reducer.reduce(.refreshDeferred)
+        XCTAssertEqual(reducer.state, .offline)
+        XCTAssertEqual(reducer.lastSuccessfulSync, previousSync)
+
+        reducer.reduce(.authorizationDenied)
+        reducer.reduce(.refreshDeferred)
+        XCTAssertEqual(reducer.state, .permissionNeeded, "A deferred attempt cannot undo a permission decision")
+        XCTAssertEqual(reducer.lastSuccessfulSync, previousSync)
+    }
+
     func testNagRuleForEveryState() {
         for state in HealthSyncState.allCases {
             XCTAssertEqual(state.isNagWorthy, state == .unavailable || state == .offline, "\(state)")

@@ -2,7 +2,6 @@
   "counts": {
     "interaction.perform_and_wait|apps/ios/LogYourBody/Helpers/MetricChartDataHelper.swift": 2,
     "interaction.perform_and_wait|apps/ios/LogYourBody/Services/CoreDataManager+Part01.swift": 1,
-    "interaction.perform_and_wait|apps/ios/LogYourBody/Services/CoreDataManager+Part02.swift": 1,
     "interaction.perform_and_wait|apps/ios/LogYourBody/Services/CoreDataManager+Part06.swift": 1,
     "interaction.perform_and_wait|apps/ios/LogYourBody/Services/DatedOutcomeStore.swift": 5,
     "interaction.uiimage_data_in_view_body|apps/ios/LogYourBody/Views/CameraView.swift": 1,

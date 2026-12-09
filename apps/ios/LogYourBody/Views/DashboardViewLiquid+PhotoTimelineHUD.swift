@@ -66,9 +66,9 @@ extension DashboardViewLiquid {
             } else if isLaunchJourneyEnabled {
                 launchJourneyDirective
             }
-
             photoTimelineRootNavigation
                 .padding(.horizontal, JovieTokens.screenInset)
+                .readerWidth()
                 .padding(.top, 8)
                 .padding(.bottom, 4)
                 // Keep header buttons above native scroll and pager hit regions.
@@ -99,7 +99,7 @@ extension DashboardViewLiquid {
                 isOnStats: selectedPhotoTimelineRootPage == .analytics
             ) {
                 ChatTabView(
-                    draft: homeChatDraftBinding,
+                    chatSession: homeChatSessionBinding,
                     showsTranscript: isHomeChatExpanded,
                     onExpandRequest: {
                         isHomeChatExpanded = true
@@ -237,6 +237,7 @@ extension DashboardViewLiquid {
                             photoTimelineHUD
                         }
                     }
+                    .readerWidth()
                 case .analytics:
                     ZStack {
                         timelineAccessibilityMarker(
@@ -257,7 +258,6 @@ extension DashboardViewLiquid {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }
-
     private var photoTimelineToolbarTitle: String {
         if isHomeChatExpanded {
             return HomeV2Policy.isEnabled() ? HomeV2AskCopy.title : "Chat"

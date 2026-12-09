@@ -69,6 +69,7 @@ struct PreferencesView: View {
         }
         .listStyle(.insetGrouped)
         .scrollBounceBehavior(.basedOnSize)
+        .readerWidth(background: Color(uiColor: .systemGroupedBackground))
         .alert("Restore Purchases", isPresented: $showingRestoreAlert) {
             Button("OK", role: .cancel) {}
         } message: {

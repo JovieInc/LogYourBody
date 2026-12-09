@@ -6,6 +6,7 @@ extension DashboardViewLiquid {
             healthSyncPresentation.observe(metrics, owner: authManager.captureAccountSession())
         }
         scheduleDatedTimelineRefresh(metrics: metrics)
+        refreshHeroInterpolation(with: metrics)
         reconcileHomeV2Timeline(with: metrics)
         scheduleDashboardDerivedStateRefresh()
         scheduleMetricCacheRefresh()

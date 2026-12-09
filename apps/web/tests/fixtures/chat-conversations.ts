@@ -160,7 +160,12 @@ export class MemoryConversationStore implements ChatConversationPort {
     status: 'failed' | 'cancelled';
   }) {
     const turn = [...this.turns.values()].find(({ id }) => id === input.turnId);
-    if (turn && turn.owner === input.subject && turn.leaseToken === input.leaseToken) {
+    if (
+      turn &&
+      turn.owner === input.subject &&
+      turn.leaseToken === input.leaseToken &&
+      turn.status === 'pending'
+    ) {
       turn.status = input.status;
     }
   }

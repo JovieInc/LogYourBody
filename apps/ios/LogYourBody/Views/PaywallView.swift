@@ -1,20 +1,37 @@
-//
-// PaywallView.swift
-// LogYourBody
-//
-// One compact, trust-first subscription surface. Pricing is shown only when the
-// currently loaded offering is available; stale partial offers are never reused
-// as a purchase proposition.
-//
 import SwiftUI
 
+struct SubscriptionGateView: View {
+    @State private var showsPlans = true
+
+    var body: some View {
+        if showsPlans {
+            PaywallView { showsPlans = false }
+        } else {
+            ContentUnavailableView {
+                Label("Subscription required", systemImage: "lock")
+            } description: {
+                Text("A Pro subscription unlocks LogYourBody.")
+            } actions: {
+                Button("View plans") { showsPlans = true }
+                    .buttonStyle(.glass)
+                    .jovieTouchTarget()
+                    .accessibilityIdentifier("subscription_gate_view_plans_button")
+            }
+        }
+    }
+}
+
 struct PaywallView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.theme) private var theme
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var subscriptionManager: SubscriptionManager
 
+    var onClose: (() -> Void)?
+
     @State private var isLoading = true
+    @State private var offeringsAttempt = 0
     @State private var showRestoreSuccess = false
     @State private var showRestoreError = false
     @State private var showPurchaseError = false
@@ -31,7 +48,7 @@ struct PaywallView: View {
                     header
                     valueProposition
 
-                    if !availablePrimaryPackages.isEmpty {
+                    if !subscriptionManager.paywallPackages.isEmpty {
                         pricingOptions
                     } else if isLoading {
                         ProgressView("Loading plans…")
@@ -50,14 +67,19 @@ struct PaywallView: View {
                     legalLinks
                 }
                 .padding(.horizontal, JovieTokens.screenInset)
-                .padding(.top, JovieTokens.sectionGap)
-                .padding(.bottom, JovieTokens.sectionGap)
+                .padding(.vertical, JovieTokens.sectionGap)
+                .readerWidth(.form)
             }
             .scrollBounceBehavior(.basedOnSize)
             .allowsHitTesting(!subscriptionManager.isPurchasing)
             .accessibilityIdentifier("paywall_screen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", action: onClose ?? dismiss.callAsFunction)
+                        .jovieTouchTarget()
+                        .accessibilityIdentifier("paywall_close_button")
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     Menu {
                         Button("Log out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -97,8 +119,6 @@ struct PaywallView: View {
         } message: {
             paywallStatusMessage(subscriptionManager.errorMessage ?? "No active subscription found")
         }
-        // confirmationDialog presents without Cancel, so paywall logout has no
-        // reachable escape hatch.
         .alert(
             "Log out of \(ProductRegistry.appName)?",
             isPresented: $showLogoutConfirmation
@@ -115,13 +135,13 @@ struct PaywallView: View {
         } message: {
             Text("Use this to switch accounts on this device.")
         }
-        .task {
+        .task { AppServicePorts.analyticsTracker.track(event: "paywall_view") }
+        .task(id: offeringsAttempt) {
             if subscriptionManager.paywallPackages.isEmpty {
-                await loadOfferings()
-            } else {
-                isLoading = false
+                isLoading = true
+                await subscriptionManager.fetchOfferings()
             }
-            AppServicePorts.analyticsTracker.track(event: "paywall_view")
+            isLoading = false
         }
         .sheet(isPresented: $showTermsSheet) {
             legalDocumentSheet(.terms)
@@ -132,16 +152,11 @@ struct PaywallView: View {
         .worldClassScreen(.paywall)
     }
 
-    private var availablePrimaryPackages: [PaywallPackageDisplay] {
-        subscriptionManager.paywallPackages
-    }
-
     private var selectedPackage: PaywallPackageDisplay? {
-        availablePrimaryPackages.first { $0.packageIdentifier == selectedPackageIdentifier }
-            ?? availablePrimaryPackages.first {
-                $0.packageIdentifier == ProductRegistry.Paywall.annualPackageID
-            }
-            ?? availablePrimaryPackages.first
+        let packages = subscriptionManager.paywallPackages
+        return packages.first { $0.packageIdentifier == selectedPackageIdentifier }
+            ?? packages.first { $0.packageIdentifier == ProductRegistry.Paywall.annualPackageID }
+            ?? packages.first
     }
 
     private var header: some View {
@@ -178,14 +193,14 @@ struct PaywallView: View {
     private var pricingOptions: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: JovieTokens.itemGap) {
-                ForEach(availablePrimaryPackages) { package in
+                ForEach(subscriptionManager.paywallPackages) { package in
                     pricingOption(package)
                         .frame(minWidth: 156)
                 }
             }
 
             VStack(spacing: JovieTokens.itemGap) {
-                ForEach(availablePrimaryPackages) { package in
+                ForEach(subscriptionManager.paywallPackages) { package in
                     pricingOption(package)
                 }
             }
@@ -334,7 +349,7 @@ struct PaywallView: View {
 
     private var retryOfferingsButton: some View {
         Button {
-            Task { await loadOfferings() }
+            offeringsAttempt += 1
         } label: {
             Label("Retry", systemImage: "arrow.clockwise")
                 .frame(maxWidth: .infinity)
@@ -474,12 +489,6 @@ struct PaywallView: View {
             return
         }
         openURL(url)
-    }
-
-    private func loadOfferings() async {
-        isLoading = true
-        await subscriptionManager.fetchOfferings()
-        isLoading = false
     }
 }
 

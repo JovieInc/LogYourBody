@@ -260,11 +260,35 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
         return jsonError('chat_unavailable', 503, { 'Retry-After': '5' });
       }
 
-      let finalized = false;
+      const subject = identity.sub;
+      const turnId = turn.turnId;
+      let phase: 'streaming' | 'completing' | 'settled' = 'streaming';
+      let consumerCancelled = false;
+
+      async function failTurnOnce(status: 'failed' | 'cancelled', failureCode: string) {
+        if (phase === 'settled') return;
+        phase = 'settled';
+        try {
+          await dependencies.conversations.failTurn({
+            subject,
+            turnId,
+            leaseToken,
+            status,
+            failureCode,
+          });
+        } catch {
+          // Persistence failure cannot suppress the terminal client error.
+          reportStreamOutcome('failure_persistence_error');
+        }
+      }
 
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
-          controller.enqueue(
+          const send = (chunk: Uint8Array) => {
+            if (!consumerCancelled) controller.enqueue(chunk);
+          };
+
+          send(
             event('meta', {
               version: CHAT_PROTOCOL_VERSION,
               conversationId: input.conversationId,
@@ -275,7 +299,7 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
 
           reportStreamOutcome('started');
           if (trainingSteering?.proposalId)
-            controller.enqueue(
+            send(
               event('plan_proposal', {
                 version: CHAT_PROTOCOL_VERSION,
                 proposalId: trainingSteering.proposalId,
@@ -283,7 +307,6 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
               }),
             );
           let content = '';
-          let persistingCompletion = false;
           let inputTokens: number | null = null;
           let outputTokens: number | null = null;
 
@@ -299,7 +322,7 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 content += modelEvent.text;
                 if (content.length > 12_000) throw new Error('CHAT_RESPONSE_TOO_LONG');
                 if (!holdForReview) {
-                  controller.enqueue(
+                  send(
                     event('delta', {
                       version: CHAT_PROTOCOL_VERSION,
                       text: modelEvent.text,
@@ -322,25 +345,25 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 : content;
             const deliveredContent = applyClinicalGuardrail(trainingSafe, guardrailsEnabled);
             if (holdForReview) {
-              controller.enqueue(
+              send(
                 event('delta', {
                   version: CHAT_PROTOCOL_VERSION,
                   text: deliveredContent,
                 }),
               );
             }
-            persistingCompletion = true;
+            phase = 'completing';
             const stored = await dependencies.conversations.completeTurn({
               subject: identity.sub,
-              turnId: turn.turnId,
+              turnId,
               leaseToken,
               content: deliveredContent,
               model: dependencies.modelName,
               inputTokens,
               outputTokens,
             });
-            finalized = true;
-            controller.enqueue(
+            phase = 'settled';
+            send(
               event('done', {
                 version: CHAT_PROTOCOL_VERSION,
                 messageId: stored.id,
@@ -350,52 +373,43 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
             );
             reportStreamOutcome('completed');
           } catch {
+            if (phase === 'settled') return;
             const cancelled = abortController.signal.aborted;
-            reportStreamOutcome(
-              cancelled
-                ? 'client_cancelled'
-                : persistingCompletion
-                  ? 'completion_persistence_error'
-                  : 'provider_error',
+            const failureCode =
+              phase === 'completing'
+                ? 'completion_persistence_error'
+                : cancelled
+                  ? 'client_cancelled'
+                  : 'provider_error';
+            reportStreamOutcome(failureCode);
+            const writeFailure = failTurnOnce(
+              failureCode === 'client_cancelled' ? 'cancelled' : 'failed',
+              failureCode,
             );
-            try {
-              await dependencies.conversations.failTurn({
-                subject: identity.sub,
-                turnId: turn.turnId,
-                leaseToken,
-                status: cancelled ? 'cancelled' : 'failed',
-                failureCode: cancelled ? 'client_cancelled' : 'provider_error',
-              });
-            } catch {
-              // Persistence failure cannot suppress the terminal client error.
-              reportStreamOutcome('failure_persistence_error');
-            }
             if (!cancelled) {
-              controller.enqueue(
+              send(
                 event('error', {
                   version: CHAT_PROTOCOL_VERSION,
-                  code: 'provider_error',
+                  code: failureCode,
                   message: 'The answer could not be completed.',
                   retryable: true,
                 }),
               );
             }
+            await writeFailure;
           } finally {
             request.signal.removeEventListener('abort', abortFromRequest);
-            controller.close();
+            if (!consumerCancelled) controller.close();
           }
         },
         async cancel() {
+          consumerCancelled = true;
           abortController.abort();
-          if (!finalized) {
-            await dependencies.conversations.failTurn({
-              subject: identity.sub,
-              turnId: turn.turnId,
-              leaseToken,
-              status: 'cancelled',
-              failureCode: 'client_cancelled',
-            });
-          }
+          // A completion already being written owns the turn; letting a second
+          // finalizer run here could erase a durable answer.
+          if (phase !== 'streaming') return;
+          reportStreamOutcome('client_cancelled');
+          await failTurnOnce('cancelled', 'client_cancelled');
         },
       });
 

@@ -313,6 +313,7 @@ struct OnboardingScaffold<Content: View, CTA: View>: View {
                     .padding(.horizontal, JovieTokens.screenInset)
                     .padding(.top, theme.spacing.xs)
                     .padding(.bottom, showsCTA ? theme.spacing.lg : theme.spacing.xl)
+                    .readerWidth(.onboarding)
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
@@ -335,6 +336,7 @@ struct OnboardingScaffold<Content: View, CTA: View>: View {
             cta
                 .padding(.horizontal, JovieTokens.screenInset)
                 .padding(.vertical, theme.spacing.sm)
+                .readerWidth(.onboarding)
         }
         .background(
             theme.colors.background

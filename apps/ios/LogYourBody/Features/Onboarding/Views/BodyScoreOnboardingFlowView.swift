@@ -49,7 +49,7 @@ struct BodyScoreOnboardingFlowView: View {
                 BodyScoreFirstProgressPhotoView(viewModel: viewModel)
                     .environmentObject(authManager)
             case .paywall:
-                PaywallView()
+                SubscriptionGateView()
                     .environmentObject(authManager)
                     .environmentObject(subscriptionManager)
             }

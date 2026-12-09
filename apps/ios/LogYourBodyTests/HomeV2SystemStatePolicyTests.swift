@@ -2,6 +2,7 @@
 // HomeV2SystemStatePolicyTests.swift
 // LogYourBodyTests
 //
+import SwiftUI
 import XCTest
 @testable import LogYourBody
 
@@ -59,6 +60,21 @@ final class HomeV2SystemStatePolicyTests: XCTestCase {
         XCTAssertEqual(state(arguments: [HomeV2SystemStatePolicy.loadingFixtureArgument]), .loading)
     }
     #endif
+
+    func testTimelineReservationKeepsCaptionAndSourceInsideTheViewport() {
+        let spaceBelowStage = HomeV2Tokens.Space.compact + JovieTokens.minimumHitTarget
+        let viewports = [CGSize(width: 430, height: 545), CGSize(width: 1_032, height: 990)]
+        for viewport in viewports {
+            let stage = HomeV2StageReservation.size(
+                width: viewport.width,
+                contentHeight: viewport.height,
+                presentation: .offline,
+                spaceBelowStage: spaceBelowStage
+            )
+            XCTAssertEqual(stage.width, viewport.width)
+            XCTAssertEqual(stage.height + spaceBelowStage, viewport.height, accuracy: 0.01)
+        }
+    }
 
     func testReservedStageUsesTheSameBudgetForEveryPhotoState() {
         let tallContent: CGFloat = 692
@@ -134,5 +150,25 @@ final class HomeV2SystemStatePolicyTests: XCTestCase {
         XCTAssertFalse(HomeV2EmptyPhotoLibrary.why.isEmpty)
         XCTAssertFalse(HomeV2EmptyPhotoLibrary.posing.isEmpty)
         XCTAssertEqual(HomeV2PhotoCopy.tryPhotoAgain, "Try again")
+    }
+
+    func testCompactAndUnspecifiedSizeClassesKeepExistingFullWidth() {
+        let widths: [ReaderWidth] = [.standard, .media, .form]
+        for width in widths {
+            XCTAssertNil(width.layout(for: .compact))
+            XCTAssertNil(width.layout(for: nil))
+        }
+    }
+
+    func testRegularSizeClassUsesSurfaceSpecificCapsWithBalancedGutters() {
+        XCTAssertEqual(ReaderWidth.standard.layout(for: .regular), .init(maxWidth: 600, minimumGutter: 24))
+        XCTAssertEqual(ReaderWidth.media.layout(for: .regular), .init(maxWidth: 720, minimumGutter: 24))
+        XCTAssertEqual(ReaderWidth.form.layout(for: .regular), .init(maxWidth: 480, minimumGutter: 24))
+    }
+
+    func testOnboardingPreservesItsExistingReadingMeasure() {
+        XCTAssertEqual(ReaderWidth.onboarding.layout(for: .compact), .init(maxWidth: 560, minimumGutter: 0))
+        XCTAssertEqual(ReaderWidth.onboarding.layout(for: nil), .init(maxWidth: 560, minimumGutter: 0))
+        XCTAssertEqual(ReaderWidth.onboarding.layout(for: .regular), .init(maxWidth: 560, minimumGutter: 24))
     }
 }

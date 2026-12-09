@@ -465,28 +465,6 @@ struct HealthKitSmartScaleQueryResult: Equatable {
     var anchors: HealthKitSmartScaleAnchors
 }
 
-struct HealthKitSmartScaleRefreshResult: Equatable {
-    enum Outcome: Equatable {
-        case inactive
-        case denied
-        case unavailable
-        case busy
-        case refreshed
-        case failed
-    }
-
-    var outcome: Outcome
-    var imported = 0
-    var skippedDuplicates = 0
-    var skippedCovered = 0
-
-    static let inactive = HealthKitSmartScaleRefreshResult(outcome: .inactive)
-    static let denied = HealthKitSmartScaleRefreshResult(outcome: .denied)
-    static let unavailable = HealthKitSmartScaleRefreshResult(outcome: .unavailable)
-    static let busy = HealthKitSmartScaleRefreshResult(outcome: .busy)
-    static let failed = HealthKitSmartScaleRefreshResult(outcome: .failed)
-}
-
 /// Foreground and observer reconciliation for scale weight and body fat.
 /// Unset Statsig gates stay off. Sample dates are kept, including backdated ones.
 enum HealthKitSmartScaleSyncPolicy {

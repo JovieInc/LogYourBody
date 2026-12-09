@@ -52,7 +52,9 @@ are complete; `paywall_verified_build_number` attests only to purchase/restore f
 
 1. **Select a TestFlight build** from a successful `main` release-loop run. Record its CFBundleVersion, `ios-v<version>-testflight.<build_number>` release tag, source commit and producing run. Confirm it finished processing and appears in the intended tester group in App Store Connect → TestFlight. Later commits on `main` do not change the binary selected for promotion.
 2. On a real device, install that TestFlight build and run the paid path end to end:
-   - Continue with Apple → complete onboarding → reach the paywall.
+   - Cold-launch without a fixture on iPhone and iPad. The signed-out screen must show Continue with Apple without a secure-storage error or a retry prompt.
+   - Continue with Apple → complete onboarding → reach the paywall. Confirm monthly and annual plans show their localized prices and billing periods.
+   - Tap **Close** before buying. Confirm it leaves the paywall without logging out or unlocking paid features. Tap **View plans** to return. Use the unavailable-offering simulator fixture to verify Close and Retry are still reachable and no stale price or purchase action is shown.
    - **Purchase** the monthly (or annual) subscription with a sandbox account. Confirm the app unlocks (entitlement active, weight logging reachable).
    - Delete + reinstall (or sign out/in), tap **Restore Purchases**, confirm the subscription restores and the app unlocks.
 3. Only if both purchase and restore succeed, dispatch the App Store release:

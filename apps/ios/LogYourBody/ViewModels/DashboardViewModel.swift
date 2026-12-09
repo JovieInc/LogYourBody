@@ -19,6 +19,7 @@ final class DashboardViewModel: ObservableObject {
     private let dailyStepLoader: @MainActor (String, Date) async -> DailyMetrics?
     private let dailyStepWriter: @MainActor (DailyMetrics, @escaping CoreDataManager.WriteAdmission) async throws -> Void
     private let stepSyncTrigger: (@MainActor () -> Void)?
+    private let errorReporter: ErrorReporter
     private var historicalLoadTask: Task<Void, Never>?
 
     init(
@@ -39,7 +40,8 @@ final class DashboardViewModel: ObservableObject {
                 metrics, userId: metrics.userId, writeAdmission: admission
             )
         },
-        stepSyncTrigger: (@MainActor () -> Void)? = nil
+        stepSyncTrigger: (@MainActor () -> Void)? = nil,
+        errorReporter: ErrorReporter = .shared
     ) {
         self.healthKitManager = healthKitManager
         self.healthSyncCoordinator = healthSyncCoordinator
@@ -48,6 +50,7 @@ final class DashboardViewModel: ObservableObject {
         self.dailyStepLoader = dailyStepLoader
         self.dailyStepWriter = dailyStepWriter
         self.stepSyncTrigger = stepSyncTrigger
+        self.errorReporter = errorReporter
     }
 
     convenience init(healthKitManager: HealthKitManager = .shared) {
@@ -93,13 +96,11 @@ final class DashboardViewModel: ObservableObject {
         } else {
             historicalLoadTask?.cancel()
             historicalLoadTask = nil
-            let fetchedMetrics = await CoreDataManager.shared.fetchBodyMetrics(for: userId)
-            let allMetrics = await CachedBodyMetrics.bodyMetricsInBatches(from: fetchedMetrics)
-                .sorted { $0.date > $1.date }
+            let history = await CoreDataManager.shared.fetchDashboardBodyMetricHistory(for: userId)
             guard authManager.currentUser?.id == userId else { return }
 
-            bodyMetrics = allMetrics
-            sortedBodyMetricsAscending = allMetrics.sorted { $0.date < $1.date }
+            bodyMetrics = history.descending
+            sortedBodyMetricsAscending = history.ascending
             if !bodyMetrics.isEmpty {
                 // DashboardViewLiquid will handle updating its own animated values
                 _ = selectedIndex
@@ -123,19 +124,15 @@ final class DashboardViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
 
-            let fetchedMetrics = await CoreDataManager.shared.fetchBodyMetrics(for: userId)
-            let allMetrics = await CachedBodyMetrics.bodyMetricsInBatches(from: fetchedMetrics)
-                .sorted { $0.date > $1.date }
+            let history = await CoreDataManager.shared.fetchDashboardBodyMetricHistory(for: userId)
 
             guard !Task.isCancelled else { return }
             self.historicalLoadTask = nil
             guard self.bodyMetrics.count <= 1,
                   self.bodyMetrics.first?.userId == userId else { return }
 
-            self.bodyMetrics = allMetrics
-            self.sortedBodyMetricsAscending = allMetrics.sorted {
-                $0.date < $1.date
-            }
+            self.bodyMetrics = history.descending
+            self.sortedBodyMetricsAscending = history.ascending
         }
     }
 
@@ -215,13 +212,16 @@ final class DashboardViewModel: ObservableObject {
             )
         } catch {
             guard !Task.isCancelled, authManager.ownsAccountSession(ownership) else { return }
+            // A locked device refuses protected reads. Nothing was written, so
+            // keep the last count and freshness; the next foreground sync retries.
+            guard !HealthKitReadFailurePolicy.isProtectedDataUnavailable(error) else { return }
             let context = ErrorContext(
                 feature: "healthKit",
                 operation: "syncStepsFromHealthKit",
                 screen: "Dashboard",
                 userId: ownership.subject
             )
-            ErrorReporter.shared.captureNonFatal(error, context: context)
+            errorReporter.captureNonFatal(error, context: context)
         }
     }
 
