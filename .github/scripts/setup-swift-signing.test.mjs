@@ -94,9 +94,25 @@ function sourcekitFixture(t) {
 [[ "$*" == '-print-target-info' ]] || exit 2
 printf '%s\\n' "$SWIFT_TEST_TARGET_INFO"
 `, { mode: 0o755 });
-  for (const command of ['curl', 'unzip']) {
-    writeFileSync(join(bin, command), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
-  }
+  writeFileSync(
+    join(bin, 'curl'),
+    `#!/bin/bash
+out=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[[ -n "$out" ]] && printf 'swiftlint fixture\\n' > "$out"
+exit 0
+`,
+    { mode: 0o755 },
+  );
+  writeFileSync(join(bin, 'shasum'), '#!/bin/bash\n[[ "$*" == *"--check"* ]] && exit 0\nexec /usr/bin/shasum "$@"\n', {
+    mode: 0o755,
+  });
+  writeFileSync(join(bin, 'unzip'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
   const step = staticJob.match(
     /      - name: Install SwiftLint \(version pinned with setup-ios-build\)\n(?:        env:\n          GH_TOKEN: \$\{\{ github\.token \}\}\n)?        run: \|\n((?:          .*\n)+)/,
   );
