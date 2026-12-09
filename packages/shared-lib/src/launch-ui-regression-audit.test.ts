@@ -195,7 +195,20 @@ it('waits for exact metric text and Save readiness before testing Home check-in 
   }
 });
 
-it('waits for a stable hittable sidebar before each single dismissal tap', () => {
+it('waits for a hittable, unobstructed sidebar button before each single dismissal tap', () => {
+  const sidebar = readFileSync(
+    new URL('../../../apps/ios/LogYourBody/Views/HomeV2/HomeV2SidebarView.swift', import.meta.url),
+    'utf8',
+  );
+  const layout = sidebar.split('var body: some View {')[1]?.split('private var drawer:')[0] ?? '';
+  expect(sidebar).toContain('viewportWidth - JovieTokens.minimumHitTarget');
+  expect(layout).toMatch(
+    /HStack\(spacing: 0\) \{[\s\S]*?\bdrawer\b[\s\S]*?Button\(action: onClose\)/u,
+  );
+  expect(layout).toContain('.accessibilityIdentifier("home_v2_sidebar_scrim")');
+  expect(layout).toContain('.accessibilityHidden(true)');
+  expect(layout).not.toContain('.onTapGesture(');
+
   const source = readFileSync(
     new URL(
       '../../../apps/ios/LogYourBodyUITests/HomeV2TimelineIntegrationUITests.swift',
@@ -205,26 +218,29 @@ it('waits for a stable hittable sidebar before each single dismissal tap', () =>
   );
   const helper =
     source.split('private func dismissSidebar(')[1]?.split('\n    private func ')[0] ?? '';
-  expect(helper).toContain('guard scrim.exists, scrim.isHittable else { return false }');
-  expect(helper).toContain('var previousFrame = CGRect.null');
-  expect(helper).toContain('let frame = scrim.frame');
-  expect(helper).toContain('defer { previousFrame = frame }');
-  expect(helper).toContain(
-    '!frame.isEmpty && window.frame.contains(frame) && frame == previousFrame',
-  );
-  expect(helper).toContain('XCTWaiter.wait(for: [ready], timeout: 5), .completed');
-  expect(helper).toContain(
-    'window.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()',
-  );
+  const tap = helper.indexOf('scrim.tap()');
+  expect(tap).toBeGreaterThan(-1);
+  for (const precondition of [
+    'NSPredicate(format: "hittable == true"), object: scrim',
+    'XCTWaiter.wait(for: [ready], timeout: 5), .completed',
+    'let frame = scrim.frame',
+    'XCTAssertGreaterThanOrEqual(frame.width, 44)',
+    'XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))',
+    'XCTAssertFalse(frame.intersects(settings.frame)',
+  ]) {
+    expect(helper.slice(0, tap)).toContain(precondition);
+  }
+  expect(helper).not.toContain('.coordinate(');
   expect(helper.match(/\.tap\(\)/g)).toHaveLength(1);
-  expect(helper.indexOf('XCTWaiter.wait(')).toBeLessThan(helper.indexOf('.tap()'));
   expect(helper).toContain('XCTAssertTrue(scrim.waitForNonExistence(timeout: 5))');
-  expect(helper.indexOf('.tap()')).toBeLessThan(helper.indexOf('scrim.waitForNonExistence('));
+  expect(tap).toBeLessThan(helper.indexOf('scrim.waitForNonExistence('));
   const journey = source
     .split('func testPhotoScrubResetsWhenNavigatingToTheMenuAndBack()')[1]
     .split('\n    func ')[0];
-  expect(journey).toContain('for _ in 0..<3 {');
-  expect(journey.match(/dismissSidebar\(scrim, in: app\)/g)).toHaveLength(2);
+  expect(journey).toContain('for cycle in 0..<3 {');
+  expect(
+    journey.match(/dismissSidebar\(scrim, in: app(?:, captureTarget: cycle == 0)?\)/g),
+  ).toHaveLength(2);
   expect(journey).not.toContain('scrim.coordinate(');
   expect(journey).toContain('"Header swipes must still open the sidebar"');
   expect(journey).toContain('app.buttons["home_v2_viewer_close"].waitForExistence(timeout: 5)');
