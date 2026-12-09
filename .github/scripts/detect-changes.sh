@@ -18,7 +18,7 @@ web_pattern='^(agent/|evals/|apps/web/|packages/|\.github/actions/|\.github/scri
 # the release, TestFlight, App Store and UI diagnostics workflows run on main/dispatch only and are not
 # inputs, so editing them no longer spends ~45 hosted macOS minutes on the PR). Root package.json
 # and the JS workspace are not inputs: those jobs run xcodebuild, fastlane and python only.
-ios_pattern='^(\.xcode-version$|apps/ios/|scripts/ios/|\.github/actions/(setup-ios-build|setup-ruby-bundler)/|\.github/scripts/(mac-lane\.sh|detect-changes\.sh)$|\.github/workflows/(ci|mac-lane|mac-lane-route)\.yml$|\.github/workflows/ios-(unit|quality)\.yml$)'
+ios_pattern='^(\.xcode-version$|apps/ios/|scripts/ios/|scripts/download-release-asset\.sh$|\.gitattributes$|\.github/actions/(setup-ios-build|setup-ruby-bundler)/|\.github/scripts/(mac-lane\.sh|detect-changes\.sh|launch-quality-(inputs|receipt)\.py)$|\.github/workflows/(ci|mac-lane|mac-lane-route)\.yml$|\.github/workflows/ios-(unit|quality)\.yml$)'
 # Release signing provisioning. An unknown diff selects it: matches() is true
 # when the base and head cannot be compared, so a missing diff never skips it.
 signing_pattern='^(apps/ios/fastlane/|(.*/)?project\.pbxproj$|.*\.entitlements$|\.github/scripts/release-signing-provisioned\.mjs$|\.github/scripts/release-signing-provisioned\.test\.mjs$|\.github/scripts/release-signing-project\.mjs$|\.github/scripts/release-match-identifiers\.rb$|\.github/workflows/ci\.yml$)'
@@ -34,7 +34,7 @@ changed_files=''
 diff_known=false
 if [[ -n "${BASE_SHA:-}" && ! "$BASE_SHA" =~ ^0+$ && -n "${HEAD_SHA:-}" ]] &&
   ensure_commit "$BASE_SHA" && ensure_commit "$HEAD_SHA"; then
-  changed_files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+  changed_files=$(git diff --no-renames --name-only -z "$BASE_SHA" "$HEAD_SHA" | tr '\0' '\n')
   diff_known=true
 else
   echo "::warning::Could not diff '${BASE_SHA:-}'..'${HEAD_SHA:-}'; selecting every surface."

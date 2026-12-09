@@ -884,12 +884,10 @@ struct LaunchTimelineSurface: View {
 
     private var stagePlaceholder: some View {
         ZStack {
-            LinearGradient(
-                colors: [theme.colors.surface, theme.colors.backgroundSecondary],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            WireframeAvatarStage(topInset: 60) // Behind the add-photo control.
+            theme.colors.surface
+            if !PhotoTimelineHUDPolicy.hasUsablePhoto(metric) {
+                HomeV2BodyStage()
+            }
             // The copy invites adding a photo, so the placeholder opens the attach sheet for this day.
             if let onAddPhoto {
                 Button(action: onAddPhoto) {

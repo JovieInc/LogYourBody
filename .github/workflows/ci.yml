@@ -60,6 +60,9 @@ jobs:
           python3 -B scripts/tests/test_app_store_sdk.py
           ruby scripts/ios/test_distribution_cert_identity.rb
 
+      - name: Test Launch Quality input and receipt contract
+        run: python3 -m pytest -p no:cacheprovider scripts/tests/test_launch_quality_inputs.py scripts/tests/test_launch_quality_receipt.py -q
+
   cancel-superseded-merge-groups:
     name: Cancel Superseded Merge Groups
     # When the queue drops or rebuilds a group it deletes the gh-readonly-queue ref, but
@@ -416,6 +419,7 @@ jobs:
     uses: ./.github/workflows/ios-quality.yml
     with:
       static-audits: false
+      receipt-mode: ci
       # Hosted until the launch-quality capture tests pass on the Macs: four
       # LaunchQualityGate capture tests failed on every self-hosted run
       # (2026-10-12, tw-mac-001 and tims-macbook-air) and pass hosted.

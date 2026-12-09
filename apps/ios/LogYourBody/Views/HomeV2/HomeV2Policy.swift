@@ -536,7 +536,7 @@ struct HomeV2LoggedEntry: Equatable {
 /// when it fits, and gives up height (never width) on short screens so the
 /// number and the check-in action stay on screen.
 enum HomeV2Layout {
-    /// Caption, number, change sentence, the All photos row and the dock below the photo.
+    /// Budget for the caption, readings, and dock below the stage.
     static let belowPhotoHeight: CGFloat = 224
     static let minimumStageHeight: CGFloat = 200
 

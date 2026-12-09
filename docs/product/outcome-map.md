@@ -4,8 +4,7 @@
 one-decision coaching with steerable native UI and inspectable history.
 October 28, 2026 makes the body through time the Home canvas and keeps one
 contextual action. This proposal's raw analytics console and
-training-as-the-product direction stay superseded. The September 27 audit, v1 activation definitions, assumptions and
-revenue model below remain dated history, not observed outcomes or live offers.
+training-as-the-product direction stay superseded. The September audit and its activation definitions reflect the product at the time.
 The current Pro registry references remain $9.99/month / $69.99/year USD with a
 three-day trial; no older premium/coaching package proposal establishes an offer.
 See the [reconciled roadmap](../product-development-roadmap.md) and
@@ -78,9 +77,7 @@ Use the roadmap definitions unless product analytics work formally supersedes th
 
 The strongest documented fit is an adult with a user-selected appearance/body-composition goal. “Physique enthusiast,” “scale app user,” and “spreadsheet user” are hypotheses, not observed segments.
 
-## 3. Revenue path to the $5k MRR company target
-
-The $5,000 MRR target is from the LYB app-walk brief, not from the roadmap. This model assumes LYB contributes the full target; if other company products contribute, replace $5,000 with the remaining allocated LYB target.
+## 3. Product offers and revenue measurement
 
 ### Product and offer contract found in the worktree
 
@@ -93,37 +90,13 @@ Source: packages/product-registry/src/products/logyourbody.mjs:335-363 and the g
 
 The plan entitlement is Premium and the current offering should contain both package/product pairs. The release runbook says the RevenueCat main offering must resolve. apps/ios/Scripts/verify_revenuecat_offerings.sh checks the live current offering against those pairs when given a public SDK key; I did not run it because REVENUE_CAT_PUBLIC_KEY is absent in this environment. apps/web/revenuecat-config.json is empty (0 bytes), so the current remote RevenueCat offering and localized prices are not proven by a checked-in config. Treat plan IDs and reference prices as the repository contract, not a fresh dashboard receipt.
 
-### Explicit planning assumptions
+### Revenue measurement
 
-| Assumption                                                   |                                Value used | Why it is an assumption                                                                                                                                                                |
-| ------------------------------------------------------------ | ----------------------------------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Annual / monthly mix among active payers                     |                                 70% / 30% | No current plan-mix report was found.                                                                                                                                                  |
-| Activated users who start a trial                            |                                       30% | Planning input only; no observed funnel rate was found.                                                                                                                                |
-| Trial starts that convert to paid                            |                                       45% | Planning input only; no observed cohort conversion was found.                                                                                                                          |
-| Apple commission                                             |                                  15% case | Assumes approved Small Business Program eligibility; eligibility is not verified here.                                                                                                 |
-| Taxes, refunds, billing failures, RevenueCat fees, and churn |                                  Excluded | Storefront, plan tenure, taxes, cancellations, and refund data are absent from this code-only pass.                                                                                    |
-| Activation count                                             | Qualified activation events, not installs | Uses the roadmap’s sign-in + paywall decision + first weight within 24h definition; the activation-to-trial share below is cohort math, not proof that the events occur in that order. |
-
-Apple’s current developer terms describe a 15% commission for approved Small Business Program participants, 30% as the standard rate, and 15% for auto-renewing subscription renewals after one year of paid service. See [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/). The calculations below use 15% as a planning scenario, not as a statement that LYB currently qualifies. Prices exclude any applicable tax effects.
-
-### Contribution math
-
-At a 70% annual / 30% monthly mix:
-
-- Blended gross MRR per active payer = (0.70 × $69.99 ÷ 12) + (0.30 × $9.99) = **$7.07975**.
-- At the assumed 15% Apple commission, blended proceeds before tax/refunds/other fees = **$6.01779 per active payer per month**.
-- $5,000 ÷ $6.01779 = **831 active paid subscribers** (rounded up) to contribute $5,000 monthly proceeds under this simplified scenario.
-- At 45% trial-to-paid, that requires **1,847 trial starts**. At a 30% activated-to-trial rate, it requires **6,157 qualified activations** across retained cohorts.
-- Combined activation-to-paid conversion assumption = 30% × 45% = **13.5%**.
-
-| Plan-mix scenario                                             | Gross MRR per active payer | Active paid subscribers for $5k gross MRR | Subscribers for $5k after assumed Apple commission |
-| ------------------------------------------------------------- | -------------------------: | ----------------------------------------: | -------------------------------------------------: |
-| Monthly only                                                  |                      $9.99 |                                       501 |                                         589 at 15% |
-| 70% annual / 30% monthly                                      |                   $7.07975 |                                       707 |                                         831 at 15% |
-| Annual only                                                   |                    $5.8325 |                                       858 |                                       1,009 at 15% |
-| 70% annual / 30% monthly, standard 30% commission sensitivity |                   $7.07975 |                                       707 |                                       1,009 at 30% |
-
-This is an active-subscriber base target, not a monthly acquisition forecast. Annual subscriptions contribute their contract value to normalized MRR over 12 months, even though the customer pays annually. Churn/refunds must be added to acquisition needs once real retention and billing-failure rates are measured. The company target should be reported both as customer-price gross MRR and as actual proceeds; the latter requires App Store Connect/RevenueCat receipts.
+Report gross recurring revenue and actual store proceeds separately. Normalize
+annual subscriptions across the contract period. Reconcile proceeds against
+App Store Connect and RevenueCat receipts, including refunds, fees and billing
+failures. Keep company targets, customer forecasts and conversion scenarios in
+the private financial model.
 
 ### Funnel instrumentation needed
 

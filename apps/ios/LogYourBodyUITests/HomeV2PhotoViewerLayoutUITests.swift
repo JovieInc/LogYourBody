@@ -299,3 +299,20 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         XCTAssertLessThanOrEqual(dock.frame.maxY, window.frame.maxY)
     }
 }
+
+extension LogYourBodyUITests {
+    func assertAndCaptureHomeTorsoStage(in app: XCUIApplication) {
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_weight_value"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["home_chat_composer_dock"].exists)
+        let card = app.descendants(matching: .any)["home_v2_editorial_card"]
+        let caption = app.staticTexts["home_v2_body_stage"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
+        XCTAssertEqual(caption.label, "Illustrative torso")
+        XCTAssertTrue(card.frame.contains(caption.frame))
+        XCTAssertFalse(app.descendants(matching: .any)["home_wireframe_avatar"].exists)
+        XCTAssertFalse(app.buttons["home_v2_photo_stage"].exists)
+        XCTAssertTrue(app.buttons["launch_timeline_add_photo"].isHittable)
+        attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
+    }
+}

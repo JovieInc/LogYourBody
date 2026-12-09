@@ -50,13 +50,9 @@ The strongest customer has the first two signals at once: a GLP-1 user who scans
 4. Physique-science creators whose audiences already pay for apps.
 5. Telehealth GLP-1 providers that need a muscle-preservation companion to reduce churn.
 
-## Sizing (research estimate, not a forecast)
+## Market research
 
-- Usable TAM: about 15 million US adults on a GLP-1 for weight loss.
-- Beachhead SAM: GLP-1 users who pay for scans, estimated at 100,000 to 280,000 people per year.
-- Realistic year one to two SOM: 1% to 3% of the beachhead, or 2,000 to 8,000 paid subscribers, which covers the company's $5,000 MRR target several times over at current prices.
-
-Arithmetic, sources, competitor scan, and risks are in the research note kept outside this repo; the numbers above are estimates and will be replaced by observed funnel data.
+Keep audience sizing, adoption assumptions and payer projections in the private research note. Revisit the estimates as scan usage and paid conversion data become available.
 
 ## Risks to watch
 
