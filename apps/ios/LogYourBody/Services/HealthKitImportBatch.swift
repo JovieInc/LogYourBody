@@ -73,7 +73,7 @@ extension CoreDataManager {
         context.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
 
         let totals = try await context.perform {
-            PerfSignpost.measure("health_import_batch") {
+            try PerfSignpost.measure("health_import_batch") {
                 try HealthKitSampleBatchCommit.apply(samples, in: context)
             }
         }
