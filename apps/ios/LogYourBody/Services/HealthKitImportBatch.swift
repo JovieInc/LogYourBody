@@ -7,15 +7,7 @@ import Foundation
 import CoreData
 import HealthKit
 
-/// HealthKit refuses protected reads while the device is locked, returning
-/// `HKError.Code.errorDatabaseInaccessible` (code 6). That is an expected,
-/// self-healing state: the read is deferred until protected data is available
-/// again, never reported as an unexpected failure. Every other HealthKit
-/// failure keeps its existing reporting and failure handling.
 enum HealthKitReadFailurePolicy {
-    /// True only for the documented locked-device result. Authorization
-    /// denials, unavailable health data, no-data, and transport failures stay
-    /// reportable errors.
     static func isProtectedDataUnavailable(_ error: Error) -> Bool {
         let nsError = error as NSError
         return nsError.domain == HKErrorDomain
@@ -23,8 +15,6 @@ enum HealthKitReadFailurePolicy {
     }
 }
 
-/// Counts for one committed raw HealthKit import batch. One record is emitted
-/// per batch so the import cost is measurable without per-sample sampling.
 struct HealthKitImportBatchMetrics: Equatable, Sendable {
     let sampleCount: Int
     var lookupCount = 0
@@ -33,8 +23,6 @@ struct HealthKitImportBatchMetrics: Equatable, Sendable {
     var updatedCount = 0
 }
 
-/// The batch was built for an account generation that no longer owns this
-/// device. Nothing was written or published.
 struct HealthKitImportAdmissionRefused: Error {}
 
 /// Serializes raw HealthKit import batches so a lookup cannot race another
@@ -62,7 +50,6 @@ extension CoreDataManager {
         do {
             metrics = try await commitHKSampleBatch(samples, admission: admission)
         } catch is HealthKitImportAdmissionRefused {
-            // A newer account generation won. The stale batch publishes nothing.
             await healthKitImportBatchGate.signal()
             return
         } catch {

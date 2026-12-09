@@ -139,7 +139,10 @@ final class HealthKitImportBatchTests: XCTestCase {
 
     func testSameBatchEditsRetireEachEarlierUUID() async throws {
         func reading(_ uuid: String, value: Double) -> HKRawSample {
-            raw(uuid, value: value, metadata: [HKMetadataKeySyncIdentifier: "scale/reading"])
+            raw(
+                uuid, value: value,
+                metadata: [HKMetadataKeySyncIdentifier: "scale/reading", HKMetadataKeySyncVersion: "1"]
+            )
         }
         let original = reading("original", value: 80)
         let intermediate = reading("intermediate", value: 79)

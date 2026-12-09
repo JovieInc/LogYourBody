@@ -5,8 +5,6 @@
 
 import Foundation
 
-/// Result of one foreground or observer scale reconciliation. A locked device
-/// cannot read protected health data, so it defers instead of failing.
 struct HealthKitSmartScaleRefreshResult: Equatable {
     enum Outcome: Equatable {
         case inactive
@@ -15,8 +13,6 @@ struct HealthKitSmartScaleRefreshResult: Equatable {
         case busy
         case refreshed
         case failed
-        /// The device was locked, so protected health data could not be read.
-        /// Neither a success nor a failure: retry after unlock.
         case deferred
     }
 
