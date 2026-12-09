@@ -1493,7 +1493,9 @@ if __name__ == '__main__':
 
 def test_failed_merge_group_cancels_its_mac_jobs_instead_of_holding_them() -> None:
     block = _job_block("ci.yml", "merge-group-fail-fast")
-    assert "needs: [detect-changes, mac-runner-routing-tests, js]" in block
+    assert (
+        "needs: [detect-changes, mac-runner-routing-tests, js-lint-typecheck, js-test]" in block
+    )
     assert "if: github.event_name == 'merge_group' && failure()" in block
     assert 'gh run cancel "$GITHUB_RUN_ID"' in block
     summary = _job_block("ci.yml", "ci-summary")
