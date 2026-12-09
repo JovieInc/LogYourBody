@@ -1,0 +1,26 @@
+name: Nightly Tests
+
+on:
+  schedule:
+    # 03:17 America/Los_Angeles ≈ 11:17 UTC during PST
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch-funnel-playwright:
+    name: Launch funnel Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: ./.github/actions/setup-js-ci
+
+      - name: Install Playwright browsers
+        run: pnpm --filter logyourbody exec playwright install --with-deps chromium
+
+      - name: Launch funnel E2E (route-mocked APIs per launch-funnel.spec.ts)
+        env:
+          CI: 'true'
+        run: pnpm test:launch-e2e

@@ -24,13 +24,22 @@ pnpm --filter @jovieinc/product-registry test
 
 #### `.github/workflows/ci.yml` (PR Checks)
 
-Runs on **all PRs to `main`**. Required jobs:
+Runs on **all PRs to `main`**. Required aggregate: **`CI Summary`** (stable name for branch protection).
 
-- **`js` job** (always required):
-  - `pnpm install`
-  - `pnpm lint`
-  - `pnpm typecheck`
-  - `pnpm test:ci`
+JavaScript lanes (when web inputs change) split for parallel critical path versus merge-queue depth ([LYB-INV-CI-001](https://linear.app/jovie/issue/JOV-16988)):
+
+| Lane                            | Events                      | Work                                                        |
+| ------------------------------- | --------------------------- | ----------------------------------------------------------- |
+| `JavaScript Lint & Typecheck`   | PR, merge group, main push  | lint, typecheck, registry guards                            |
+| `JavaScript Tests (N/3)`        | PR, merge group, main push  | Vitest/Jest shards (`scripts/ci/run-js-test-shard.mjs`)     |
+| `JavaScript Postgres Contracts` | merge group, main push only | disposable PostgreSQL16 contract scripts                    |
+| `JavaScript Eve Smoke`          | merge group only            | `pnpm eve:build` + `pnpm eve:smoke`                         |
+| `JavaScript/TypeScript`         | all web events              | aggregate gate (`.github/scripts/assert-javascript-ci.mjs`) |
+
+Do **not** raise job timeouts or heap sizes to mask slow suites; fix topology (shard, defer, cache). Vitest worker caps live in `scripts/lib/ci-vitest-workers.mjs`.
+
+**`nightly-tests.yml`** runs Playwright launch-funnel projects (route-mocked APIs) on schedule; it is not PR-blocking.
+
 - **`ios` job** (when relevant/required):
   - iOS-specific tests and builds
 
@@ -78,4 +87,3 @@ When the Linear API is rate-limited, defer visibly (`unknown`, not healthy) and 
 Before adding a monitor that files to Linear, fix aggregation at the source (batch failures, fingerprint idempotency) and add the invariant or test that would have caught one-off noise ([JOV-16988](https://linear.app/jovie/issue/JOV-16988)).
 
 ---
-
