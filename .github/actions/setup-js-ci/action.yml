@@ -1,0 +1,25 @@
+name: Setup JavaScript CI
+description: Checkout, pnpm, and Node cache for parallel JavaScript CI lanes.
+inputs:
+  checkout-ref:
+    description: Optional ref; defaults to the workflow SHA.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.checkout-ref != '' && inputs.checkout-ref || github.sha }}
+        persist-credentials: false
+
+    - uses: pnpm/action-setup@v6
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+        cache: 'pnpm'
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
