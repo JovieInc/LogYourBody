@@ -639,6 +639,11 @@ export const endpoints = {
       reason: 'JOV-7237, Doppler to GitHub sync capacity work cited by the secrets policy.',
     },
     {
+      value: 'https://linear.app/jovie/issue/JOV-16988',
+      reason:
+        'JOV-16988, every-layer fix and first-attempt invariant contract cited in AGENTS.md and docs/agents/ci-and-checks.md.',
+    },
+    {
       value: 'https://itunes.apple.com',
       reason: 'iTunes lookup API cited by the LYB-97 storefront audit.',
     },
