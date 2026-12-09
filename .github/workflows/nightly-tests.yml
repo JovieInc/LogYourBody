@@ -15,6 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
       - uses: ./.github/actions/setup-js-ci
 
       - name: Install Playwright browsers

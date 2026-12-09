@@ -235,6 +235,11 @@ jobs:
     if: needs.detect-changes.outputs.web == 'true'
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
       - uses: ./.github/actions/setup-js-ci
 
       - name: Lint curated knowledge artifacts
@@ -281,6 +286,11 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
       - uses: ./.github/actions/setup-js-ci
 
       - name: Run test shard
@@ -294,6 +304,11 @@ jobs:
     if: needs.detect-changes.outputs.web == 'true' && (github.event_name == 'merge_group' || github.event_name == 'push')
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
       - uses: ./.github/actions/setup-js-ci
 
       - name: Verify training mutations on disposable PostgreSQL16
@@ -406,6 +421,11 @@ jobs:
     if: needs.detect-changes.outputs.web == 'true' && github.event_name == 'merge_group'
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
       - uses: ./.github/actions/setup-js-ci
 
       - name: Build and smoke Eve
