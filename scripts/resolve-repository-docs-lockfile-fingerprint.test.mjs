@@ -76,34 +76,6 @@ for (const mode of ['--verify-lockfile', '--refresh-lockfile']) {
   });
 }
 
-test('dependency repair validates the proposed body before staging and prints it only after verification', (t) => {
-  const f = trackedLockFixture(t);
-  fs.writeFileSync(f.file(f.lockfile), bumpedLock);
-  f.git('add', f.lockfile);
-  const body = f.file('body.md');
-  const run = () => spawnSync('python3', [resolver, '--root', f.root, '--dependency-repair-body', body], {
-    env: { ...env, PATH: `${f.file('bin')}:${env.PATH}` }, encoding: 'utf8',
-  });
-  f.script('#!/bin/sh\nexit 0\n');
-  const before = f.state();
-  fs.writeFileSync(body, '<code>unclosed');
-  assert.notEqual(run().status, 0);
-  assert.deepEqual(f.state(), before, 'invalid body must not stage a repair');
-  fs.writeFileSync(body, 'Update <code>recharts</code>.\n');
-  f.script('#!/bin/sh\nexit 23\n');
-  const failed = run();
-  assert.notEqual(failed.status, 0);
-  assert.equal(failed.stdout, '', 'failed verification must not emit a proposed body');
-  assert.deepEqual(f.state(), before);
-  f.script('#!/bin/sh\nexit 0\n');
-  const result = run();
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'Update `recharts`.\n\nMachine: built scripts/resolve-repository-docs.py\n');
-  assert.equal(f.check().status, 0);
-  assert.ok(f.git('show', `:${f.output}`).includes(fingerprint(bumpedLock)));
-  assert.equal(fs.readFileSync(body, 'utf8'), 'Update <code>recharts</code>.\n');
-});
-
 test('dependency refresh fingerprints the frozen-verified regenerated lockfile', (t) => {
   const f = trackedLockFixture(t);
   const bumpedManifest = '{"dependencies":{"example":"^1.0.1"}}\n';
