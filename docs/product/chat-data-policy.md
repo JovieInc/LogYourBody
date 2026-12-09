@@ -66,5 +66,10 @@ counters are also purged after 30 days.
 - Valid send attempts pass persistent per-subject admission limits before any
   conversation row or model work is created. Context is bounded and model
   output is capped.
-- Client cancellation aborts the provider request and marks the turn cancelled.
-- Provider failures remain retryable with the same client-message ID.
+- Client cancellation aborts provider work and marks an active turn cancelled.
+  Once completion is being persisted, that write owns the turn; a disconnect
+  cannot cancel a committed answer. The client only confirms a reply after the
+  terminal receipt.
+- Provider failures remain retryable with the same client-message ID. The app
+  keeps an unconfirmed prompt in memory for the authenticated session until it
+  can retry it or reconcile it with saved history; it does not store it on disk.
