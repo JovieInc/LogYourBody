@@ -1835,7 +1835,7 @@ final class LogYourBodyUITests: XCTestCase {
         LogYourBodyUITestsLaunchTests.verifySignInAndPaywall()
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
-        XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 30))
+        assertPhotoTimelineFooterLayout(in: app)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_weight_value"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["home_chat_composer_dock"].exists)
@@ -2023,8 +2023,8 @@ final class LogYourBodyUITests: XCTestCase {
     func testLaunchQualityGateCapturesOnboardingFixedCTA() throws {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestBodyScoreOnboardingFixture"])
-
         try assertAndCaptureOnboardingFixedCTA(in: app)
+        assertStandaloneDailyReminderLayout(in: app)
         app.terminate()
     }
 
@@ -3856,7 +3856,7 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: [
             "-lybUITestPhotoTimelineHUDFixture",
             "-lybUITestHomeV2Fixture",
-            "-lybUITestDailyReminderPromptFixture"
+            "-lybUITestDailyReminderPromptFixture", "-lybUITestBeforeFirstWeighIn"
         ])
 
         // Home's dock appears once the fixture has seeded.

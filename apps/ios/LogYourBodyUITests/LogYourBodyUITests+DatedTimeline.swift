@@ -1,6 +1,39 @@
 import XCTest
 import UIKit
 
+extension LogYourBodyUITestsLaunchTests {
+    func testStandaloneDailyReminderShowsReachableControls() {
+        assertStandaloneDailyReminderLayout(in: XCUIApplication())
+    }
+}
+
+extension XCTestCase {
+    func assertStandaloneDailyReminderLayout(in app: XCUIApplication) {
+        if app.state != .notRunning { app.terminate() }
+        app.launchArguments = ["-lybUITestDailyReminderPromptFixture", "-lybUITestSuppressWhatsNew"]
+        app.launch()
+        let reminder = app.staticTexts["Want a quiet reminder?"]
+        XCTAssertTrue(reminder.waitForExistence(timeout: 30))
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(window.contains(reminder.frame))
+        let time = app.descendants(matching: .any)["daily_reminder_time_picker"].firstMatch
+        XCTAssertTrue(time.exists)
+        XCTAssertTrue(window.contains(time.frame))
+        for id in ["daily_reminder_enable_button", "daily_reminder_skip_button"] {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.exists)
+            XCTAssertTrue(window.contains(action.frame))
+            XCTAssertTrue(action.isHittable)
+        }
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "daily-reminder-layout"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.buttons["daily_reminder_skip_button"].tap()
+        XCTAssertTrue(reminder.waitForNonExistence(timeout: 8))
+    }
+}
+
 extension LogYourBodyUITests {
     func testDatedOutcomeFirstLaunchCancelBackAndManualBaseline() throws {
         let app = XCUIApplication()

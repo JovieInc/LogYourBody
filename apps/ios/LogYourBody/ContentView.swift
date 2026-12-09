@@ -360,15 +360,13 @@ struct ContentView: View {
                 MainTabView(releaseReviewDestination: $releaseReviewDestination)
                     .onAppear {
                         AppServicePorts.analyticsTracker.track(event: "dashboard_view")
-                        showDailyReminderOffer = shouldShowDailyReminderPrompt
                     }
-                    .onChange(of: shouldShowDailyReminderPrompt) { _, shouldShow in
-                        guard shouldShow else { return }
+                    .task(id: isLoadingComplete && shouldShowDailyReminderPrompt) {
+                        guard isLoadingComplete, shouldShowDailyReminderPrompt else { return }
                         // Let the log sheet finish dismissing and the "Logged" line land first.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(900))
-                            showDailyReminderOffer = shouldShowDailyReminderPrompt
-                        }
+                        try? await Task.sleep(for: .milliseconds(900))
+                        guard !Task.isCancelled else { return }
+                        showDailyReminderOffer = shouldShowDailyReminderPrompt
                     }
                     // Sibling of Today, not a modifier on it. An ancestor sheet drops
                     // the edit-entry sheet while Context is pushed.

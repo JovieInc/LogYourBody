@@ -58,20 +58,43 @@ struct HomeV2Surface: View {
     @State private var appearanceDisplays: [String: PhotographicAppearanceDisplay] = [:]
     @State private var appearanceEnabled = false
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var captionLineHeight: CGFloat = 20
 
     private var isLogged: Bool { loggedSentence != nil }
     private var isHealthOff: Bool { systemState == .healthOff }
 
     var body: some View {
+        VStack(spacing: 0) {
+            systemBanner
+            timelineContent
+            VStack(spacing: 0) {
+                timelineScrubber
+                actionDock
+            }
+            .background(HomeV2Tokens.Colors.shell)
+        }
+        .sheet(isPresented: $showsProvenance) {
+            if let detail = HomeV2MetricEditorial.timelineProvenance(for: metric) {
+                HomeV2ProvenanceSheet(detail: detail, isPresented: $showsProvenance)
+            }
+        }
+        .onChange(of: metric.id) { _, _ in showsProvenance = false }
+        .onChange(of: showsProvenance) { _, presented in onProvenancePresentationChange(presented) }
+        .onDisappear { onProvenancePresentationChange(false) }
+        .task(id: personalBodyToken) { await reloadPersonalBody() }
+    }
+
+    private var timelineContent: some View {
         GeometryReader { geometry in
+            let captionRowHeight = max(captionLineHeight, JovieTokens.minimumHitTarget)
             let stage = HomeV2StageReservation.size(
                 width: geometry.size.width,
                 contentHeight: geometry.size.height,
-                presentation: stagePresentation
+                presentation: stagePresentation,
+                spaceBelowStage: HomeV2Tokens.Space.compact + captionRowHeight
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    systemBanner
                     HomeV2TimelinePager(
                         snapshot: timeline, selectedID: userSelection,
                         size: stage,
@@ -110,22 +133,6 @@ struct HomeV2Surface: View {
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("home_v2_content_scroll")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                timelineScrubber
-                actionDock
-            }
-            .background(HomeV2Tokens.Colors.shell)
-        }
-        .sheet(isPresented: $showsProvenance) {
-            if let detail = HomeV2MetricEditorial.timelineProvenance(for: metric) {
-                HomeV2ProvenanceSheet(detail: detail, isPresented: $showsProvenance)
-            }
-        }
-        .onChange(of: metric.id) { _, _ in showsProvenance = false }
-        .onChange(of: showsProvenance) { _, presented in onProvenancePresentationChange(presented) }
-        .onDisappear { onProvenancePresentationChange(false) }
-        .task(id: personalBodyToken) { await reloadPersonalBody() }
     }
 
     private var personalBodyDates: [String] {
@@ -201,14 +208,18 @@ struct HomeV2Surface: View {
 
     private var photoNumberBlock: some View {
         VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
-            Text(dateText(metric))
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .accessibilityIdentifier("home_v2_photo_caption")
+            HStack(spacing: HomeV2Tokens.Space.tight) {
+                Text(dateText(metric))
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("home_v2_photo_caption")
 
-            if let provenance = HomeV2MetricEditorial.timelineProvenance(for: metric) {
-                HomeV2ProvenanceChip(detail: provenance) { showsProvenance = true }
+                if let provenance = HomeV2MetricEditorial.timelineProvenance(for: metric) {
+                    HomeV2ProvenanceChip(detail: provenance) { showsProvenance = true }
+                }
             }
+            .frame(minHeight: JovieTokens.minimumHitTarget)
             if let weeklyPhotoPrompt {
                 WeeklyPhotoCheckInPrompt(prompt: weeklyPhotoPrompt, onAdd: onAddWeeklyPhoto)
             }

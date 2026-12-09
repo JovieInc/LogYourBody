@@ -37,6 +37,13 @@ final class HomeV2SettingsPolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testSidebarDrawerReservesAVisibleDismissTarget() {
+        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 393), 306)
+        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 320), 276)
+        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 1_032), 306)
+    }
+
+    @MainActor
     func testSidebarDismissSwipePreservesImmediateRowTouches() {
         let coordinator = HomeV2SidebarDismissSwipe.Coordinator()
         let recognizer = HomeV2SidebarDismissSwipe.makeRecognizer(delegate: coordinator)
