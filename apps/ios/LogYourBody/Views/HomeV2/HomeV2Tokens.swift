@@ -92,7 +92,8 @@ enum HomeV2StageReservation {
     static func size(
         width: CGFloat,
         contentHeight: CGFloat,
-        presentation: HomeV2StagePresentation = .photo
+        presentation: HomeV2StagePresentation = .photo,
+        spaceBelowStage: CGFloat? = nil
     ) -> CGSize {
         switch presentation {
         case .photo, .noPhoto, .loading, .failedLoad, .offline:
@@ -103,9 +104,10 @@ enum HomeV2StageReservation {
         guard safeWidth > 0, safeContent > 0 else {
             return CGSize(width: safeWidth, height: 0)
         }
+        let stageBudget = spaceBelowStage.map { safeContent - sanitized($0) } ?? (safeContent + dockAllowance)
         let height = HomeV2Layout.stageHeight(
             width: safeWidth,
-            height: safeContent + dockAllowance + HomeV2Layout.belowPhotoHeight
+            height: stageBudget + HomeV2Layout.belowPhotoHeight
         )
         return CGSize(width: safeWidth, height: sanitized(height))
     }

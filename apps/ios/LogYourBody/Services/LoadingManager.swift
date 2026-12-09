@@ -61,13 +61,7 @@ class LoadingManager: ObservableObject {
     private var usesUITestAuthFixture: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.contains("-lybUITestSignedOutFixture")
-            || arguments.contains("-lybUITestPaidMVPFixture")
-            || arguments.contains("-lybUITestPaywallFixture")
-            || arguments.contains("-lybUITestPaywallPlansFixture")
-            || arguments.contains("-lybUITestFullDashboardFixture")
-            || arguments.contains("-lybUITestPhotoTimelineHUDFixture")
-            || arguments.contains("-lybUITestBodyScoreOnboardingFixture")
-            || arguments.contains("-lybUITestBodyScoreFirstPhotoFixture")
+            || !RealtimeSyncManager.online(true, arguments)
     }
     #endif
 

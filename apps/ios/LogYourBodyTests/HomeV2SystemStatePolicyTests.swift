@@ -60,6 +60,21 @@ final class HomeV2SystemStatePolicyTests: XCTestCase {
     }
     #endif
 
+    func testTimelineReservationKeepsCaptionAndSourceInsideTheViewport() {
+        let spaceBelowStage = HomeV2Tokens.Space.compact + JovieTokens.minimumHitTarget
+        let viewports = [CGSize(width: 430, height: 545), CGSize(width: 1_032, height: 990)]
+        for viewport in viewports {
+            let stage = HomeV2StageReservation.size(
+                width: viewport.width,
+                contentHeight: viewport.height,
+                presentation: .offline,
+                spaceBelowStage: spaceBelowStage
+            )
+            XCTAssertEqual(stage.width, viewport.width)
+            XCTAssertEqual(stage.height + spaceBelowStage, viewport.height, accuracy: 0.01)
+        }
+    }
+
     func testReservedStageUsesTheSameBudgetForEveryPhotoState() {
         let tallContent: CGFloat = 692
         let tall = HomeV2StageReservation.size(width: 390, contentHeight: tallContent, presentation: .photo)

@@ -288,6 +288,8 @@ struct OnboardingScaffold<Content: View, CTA: View>: View {
     @Environment(\.theme)
     private var theme
 
+    private let contentWidth: CGFloat = 560
+
     let showsCTA: Bool
     let content: Content
     let cta: CTA
@@ -313,6 +315,8 @@ struct OnboardingScaffold<Content: View, CTA: View>: View {
                     .padding(.horizontal, JovieTokens.screenInset)
                     .padding(.top, theme.spacing.xs)
                     .padding(.bottom, showsCTA ? theme.spacing.lg : theme.spacing.xl)
+                    .frame(maxWidth: contentWidth)
+                    .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
@@ -335,6 +339,7 @@ struct OnboardingScaffold<Content: View, CTA: View>: View {
             cta
                 .padding(.horizontal, JovieTokens.screenInset)
                 .padding(.vertical, theme.spacing.sm)
+                .frame(maxWidth: contentWidth)
         }
         .background(
             theme.colors.background

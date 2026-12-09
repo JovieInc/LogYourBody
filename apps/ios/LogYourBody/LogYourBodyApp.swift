@@ -471,7 +471,8 @@ struct LogYourBodyApp: App {
             usesWeightLoggerFixture ||
             usesFullDashboardFixture ||
             usesPhotoTimelineHUDFixture ||
-            usesBodyScoreOnboardingFixture
+            usesBodyScoreOnboardingFixture ||
+            usesDailyReminderPromptFixture
         let fixtureName: String
         let fixtureEmail: String
         let fixtureUsername: String
@@ -531,10 +532,12 @@ struct LogYourBodyApp: App {
             goalWeightUnit: "kg",
             onboardingCompleted: !usesBodyScoreOnboardingFixture
         )
-        if isSubscribed && !usesDailyReminderPromptFixture {
+        if usesDailyReminderPromptFixture {
+            NotificationManager.shared.resetDailyWeighInPromptForUITests(
+                afterFirstWeighIn: !arguments.contains("-lybUITestBeforeFirstWeighIn")
+            )
+        } else if isSubscribed {
             NotificationManager.shared.skipDailyWeighInPrompt()
-        } else if usesDailyReminderPromptFixture {
-            NotificationManager.shared.resetDailyWeighInPromptForUITests()
         }
 
         UserDefaults.standard.set(

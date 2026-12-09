@@ -126,12 +126,11 @@ final class NotificationManager: ObservableObject {
     }
 
     #if DEBUG
-    /// UI tests start from a fresh account: no reminder answer, no weigh-in yet.
-    func resetDailyWeighInPromptForUITests() {
+    func resetDailyWeighInPromptForUITests(afterFirstWeighIn: Bool) {
         hasCompletedDailyWeighInPrompt = false
-        hasLoggedFirstWeighIn = false
+        hasLoggedFirstWeighIn = afterFirstWeighIn
         defaults.set(false, forKey: Constants.dailyWeighInReminderPromptCompletedKey)
-        defaults.set(false, forKey: Constants.hasLoggedFirstWeighInKey)
+        defaults.set(afterFirstWeighIn, forKey: Constants.hasLoggedFirstWeighInKey)
     }
     #endif
 

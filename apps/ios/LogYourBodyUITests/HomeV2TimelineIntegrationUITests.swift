@@ -251,6 +251,12 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertEqual(pager.value as? String, "Entry 1 of 1")
     }
 
+    func testPhotoTimelineSourceAndRulerFitAboveCheckIn() {
+        let app = launchHome(["-lybUITestPhotoTimelineHUDFixture", "-lybUITestSuppressWhatsNew"])
+        assertPhotoTimelineFooterLayout(in: app)
+        capture(app, "photo-timeline-check-in-layout")
+    }
+
     func testStageFrameMatchesAcrossPhotoEmptyLoadingFailedAndOffline() {
         let photo = launchHome([
             "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture", "-lybUITestSuppressWhatsNew"
@@ -451,5 +457,29 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_editorial_card"].waitForExistence(timeout: 30))
         return app
+    }
+}
+
+extension XCTestCase {
+    func assertPhotoTimelineFooterLayout(in app: XCUIApplication) {
+        let source = app.buttons["home_v2_provenance_chip"]
+        let ruler = app.descendants(matching: .any)["home_v2_timeline_scrubber"]
+        let log = app.buttons["home_v2_log_weight"]
+        let scroll = app.scrollViews["home_v2_content_scroll"]
+        XCTAssertTrue(log.waitForExistence(timeout: 30))
+        XCTAssertTrue(source.waitForExistence(timeout: 8))
+        XCTAssertTrue(scroll.exists)
+        XCTAssertTrue(ruler.exists)
+        XCTAssertEqual(source.label, "Source, Typed")
+        let window = app.windows.firstMatch.frame
+        for element in [source, ruler, log] {
+            XCTAssertTrue(window.contains(element.frame))
+            XCTAssertFalse(element.frame.isEmpty)
+        }
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, ruler.frame.minY, "The scroll viewport must end above the pinned strip")
+        XCTAssertLessThanOrEqual(source.frame.maxY, scroll.frame.maxY, "The full source target must fit without scrolling")
+        XCTAssertLessThanOrEqual(ruler.frame.maxY, log.frame.minY, "The entire ruler must clear Log check-in")
+        XCTAssertTrue(source.isHittable)
+        XCTAssertTrue(log.isHittable)
     }
 }
