@@ -2,7 +2,30 @@ import Foundation
 import CoreData
 import HealthKit
 
+struct DashboardBodyMetricHistorySnapshot {
+    let descending: [BodyMetrics]
+    let ascending: [BodyMetrics]
+}
+
 extension CoreDataManager {
+    func fetchDashboardBodyMetricHistory(for userId: String) async -> DashboardBodyMetricHistorySnapshot {
+        let context = persistentContainer.newBackgroundContext()
+        return await context.perform {
+            let request: NSFetchRequest<CachedBodyMetrics> = CachedBodyMetrics.fetchRequest()
+            request.predicate = NSPredicate(
+                format: "userId == %@ AND isMarkedDeleted == NO", userId
+            )
+            request.sortDescriptors = [NSSortDescriptor(key: "date", ascending: false)]
+            request.fetchBatchSize = 20
+
+            let descending = ((try? context.fetch(request)) ?? []).compactMap { $0.toBodyMetrics() }
+            return DashboardBodyMetricHistorySnapshot(
+                descending: descending,
+                ascending: descending.sorted { $0.date < $1.date }
+            )
+        }
+    }
+
 func markGlp1DoseLogDeleted(id: String, userId: String) async -> Bool {
         let context = viewContext
 

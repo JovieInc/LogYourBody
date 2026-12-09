@@ -96,13 +96,11 @@ final class DashboardViewModel: ObservableObject {
         } else {
             historicalLoadTask?.cancel()
             historicalLoadTask = nil
-            let fetchedMetrics = await CoreDataManager.shared.fetchBodyMetrics(for: userId)
-            let allMetrics = await CachedBodyMetrics.bodyMetricsInBatches(from: fetchedMetrics)
-                .sorted { $0.date > $1.date }
+            let history = await CoreDataManager.shared.fetchDashboardBodyMetricHistory(for: userId)
             guard authManager.currentUser?.id == userId else { return }
 
-            bodyMetrics = allMetrics
-            sortedBodyMetricsAscending = allMetrics.sorted { $0.date < $1.date }
+            bodyMetrics = history.descending
+            sortedBodyMetricsAscending = history.ascending
             if !bodyMetrics.isEmpty {
                 // DashboardViewLiquid will handle updating its own animated values
                 _ = selectedIndex
@@ -126,19 +124,15 @@ final class DashboardViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
 
-            let fetchedMetrics = await CoreDataManager.shared.fetchBodyMetrics(for: userId)
-            let allMetrics = await CachedBodyMetrics.bodyMetricsInBatches(from: fetchedMetrics)
-                .sorted { $0.date > $1.date }
+            let history = await CoreDataManager.shared.fetchDashboardBodyMetricHistory(for: userId)
 
             guard !Task.isCancelled else { return }
             self.historicalLoadTask = nil
             guard self.bodyMetrics.count <= 1,
                   self.bodyMetrics.first?.userId == userId else { return }
 
-            self.bodyMetrics = allMetrics
-            self.sortedBodyMetricsAscending = allMetrics.sorted {
-                $0.date < $1.date
-            }
+            self.bodyMetrics = history.descending
+            self.sortedBodyMetricsAscending = history.ascending
         }
     }
 

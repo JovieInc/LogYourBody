@@ -5,11 +5,6 @@ extension DashboardViewLiquid {
     // MARK: - Animation Helpers
 
     /// Update animated metric values with 180ms ease-out animation.
-    ///
-    /// The interpolation contexts are cached and reused across scrubs (rebuilt only
-    /// when the metrics/height change), so a scrub reads precomputed contexts instead
-    /// of re-sorting and re-walking the EMA trend on every index change. The resulting
-    /// values are identical to the previous per-call estimate path.
     func updateAnimatedValues(for index: Int, animate: Bool = true) {
         let metrics = viewModel.bodyMetrics
         guard index >= 0 && index < metrics.count else { return }
@@ -18,15 +13,7 @@ extension DashboardViewLiquid {
         let interval = PerfSignpost.begin("scrub_update_animated_values")
         defer { PerfSignpost.end(interval) }
 
-        let heightInches = convertHeightToInches(
-            height: authManager.currentUser?.profile?.height,
-            heightUnit: authManager.currentUser?.profile?.heightUnit
-        )
-        let values = heroInterpolationCache.values(
-            for: metric,
-            in: metrics,
-            heightInches: heightInches
-        )
+        let values = heroInterpolationCache.values(for: metric)
 
         let apply = {
             if let weight = values.weight {
@@ -70,10 +57,9 @@ extension DashboardViewLiquid {
 
     func formatBodyFatValue(_ bodyFat: Double?) -> String {
         guard let bodyFat = bodyFat else {
-            // Try to get estimated value
             if let metric = currentMetric,
-               let estimated = MetricsInterpolationService.shared.estimateBodyFat(for: metric.date, metrics: bodyMetrics) {
-                return String(format: "%.1f", estimated.value)
+               let estimated = heroInterpolationCache.values(for: metric).bodyFat {
+                return String(format: "%.1f", estimated)
             }
             return "–"
         }
@@ -81,17 +67,8 @@ extension DashboardViewLiquid {
     }
 
     func formatFFMIValue(_ metric: BodyMetrics) -> String {
-        let heightInches = convertHeightToInches(
-            height: authManager.currentUser?.profile?.height,
-            heightUnit: authManager.currentUser?.profile?.heightUnit
-        )
-
-        if let ffmiResult = MetricsInterpolationService.shared.estimateFFMI(
-            for: metric.date,
-            metrics: bodyMetrics,
-            heightInches: heightInches
-        ) {
-            return String(format: "%.1f", ffmiResult.value)
+        if let ffmi = heroInterpolationCache.values(for: metric).ffmi {
+            return String(format: "%.1f", ffmi)
         }
         return "–"
     }
@@ -99,7 +76,7 @@ extension DashboardViewLiquid {
     /// Headline formatter for the weight metric card using trend-weight when enabled.
     func formatTrendWeightHeadline(_ metric: BodyMetrics, usesTrend: Bool) -> String {
         let system = currentMeasurementSystem
-        let trendKg = HomeV2WeightQuality.trendWeight(for: metric, in: bodyMetrics)
+        let trendKg = heroInterpolationCache.values(for: metric).headlineTrendWeight
         guard let kilograms = TimelineWeightHeadlinePolicy.kilograms(
             measuredWeight: metric.weight,
             trendWeight: trendKg,
@@ -198,13 +175,10 @@ extension DashboardViewLiquid {
         let primaryFormatter = MetricFormatterCache.formatter(minFractionDigits: 1, maxFractionDigits: 1)
         let secondaryFormatter = MetricFormatterCache.formatter(minFractionDigits: 0, maxFractionDigits: 1)
 
-        let interpolationContext = MetricsInterpolationService.shared
-            .makeBodyFatInterpolationContext(for: bodyMetrics)
-
         let entries = sortedBodyMetricsAscending
             .compactMap { metric -> MetricHistoryEntry? in
                 let primaryValue = metric.bodyFatPercentage
-                    ?? interpolationContext?.estimate(for: metric.date)?.value
+                    ?? heroInterpolationCache.values(for: metric).bodyFat
                 guard let bodyFatValue = primaryValue else { return nil }
 
                 let secondaryValue: Double?
@@ -239,30 +213,18 @@ extension DashboardViewLiquid {
     }
 
     func ffmiEntriesPayload() -> MetricEntriesPayload? {
-        let heightInches = convertHeightToInches(
-            height: authManager.currentUser?.profile?.height,
-            heightUnit: authManager.currentUser?.profile?.heightUnit
-        )
-
-        guard let heightInches else { return nil }
-
-        guard let interpolationContext = MetricsInterpolationService.shared
-            .makeFFMIInterpolationContext(for: bodyMetrics, heightInches: heightInches) else {
-            return nil
-        }
-
         let formatter = MetricFormatterCache.formatter(minFractionDigits: 1, maxFractionDigits: 1)
 
         let entries = sortedBodyMetricsAscending
             .compactMap { metric -> MetricHistoryEntry? in
-                guard let ffmiResult = interpolationContext.estimate(for: metric.date) else {
+                guard let ffmi = heroInterpolationCache.values(for: metric).ffmi else {
                     return nil
                 }
 
                 return MetricHistoryEntry(
                     id: metric.id,
                     date: metric.date,
-                    primaryValue: ffmiResult.value,
+                    primaryValue: ffmi,
                     secondaryValue: nil,
                     source: metricEntrySourceType(from: metric.dataSource)
                 )

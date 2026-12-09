@@ -8,10 +8,14 @@ final class GlobalTimelineStore: ObservableObject {
     @Published private(set) var monthlyBuckets: [GlobalTimelineBucket] = []
     @Published private(set) var yearlyBuckets: [GlobalTimelineBucket] = []
 
-    typealias BucketBuilder = (GlobalTimelineScale, [BodyMetrics], [DailyMetrics], Double?) -> [GlobalTimelineBucket]
+    typealias BucketBuilder = @Sendable (
+        GlobalTimelineScale, [BodyMetrics], [DailyMetrics], Double?
+    ) -> [GlobalTimelineBucket]
 
-    private let buildBuckets: BucketBuilder
+    private let calendar: Calendar?
+    private let bucketBuilder: BucketBuilder?
     private var contentSignature: ContentSignature?
+    private var refreshTask: Task<Void, Never>?
 
     private struct ContentSignature: Equatable {
         let metrics: [BodyMetrics]
@@ -34,19 +38,19 @@ final class GlobalTimelineStore: ObservableObject {
         }
     }
 
-    init(service: GlobalTimelineService = GlobalTimelineService(), bucketBuilder: BucketBuilder? = nil) {
-        self.buildBuckets = bucketBuilder ?? { scale, metrics, dailyMetrics, heightInches in
-            service.makeBuckets(for: scale, metrics: metrics, dailyMetrics: dailyMetrics, heightInches: heightInches)
-        }
+    init(calendar: Calendar? = nil, bucketBuilder: BucketBuilder? = nil) {
+        self.calendar = calendar
+        self.bucketBuilder = bucketBuilder
     }
 
     // MARK: - Public API
 
+    @discardableResult
     func updateMetrics(
         _ metrics: [BodyMetrics],
         dailyMetrics: [DailyMetrics] = [],
         heightInches: Double? = nil
-    ) {
+    ) -> Task<Void, Never>? {
         // Compare values, not just IDs or timestamps: imports can correct an
         // existing measurement without changing either. Selection is not content.
         let signature = ContentSignature(
@@ -55,13 +59,53 @@ final class GlobalTimelineStore: ObservableObject {
             heightInches: heightInches,
             interpolationCalendar: .current
         )
-        if signature != contentSignature {
-            contentSignature = signature
-            weeklyBuckets = buildBuckets(.week, metrics, dailyMetrics, heightInches)
-            monthlyBuckets = buildBuckets(.month, metrics, dailyMetrics, heightInches)
-            yearlyBuckets = buildBuckets(.year, metrics, dailyMetrics, heightInches)
+        guard signature != contentSignature else {
+            restoreCursor()
+            return nil
         }
+        contentSignature = signature
+        refreshTask?.cancel()
+        let calendar = self.calendar ?? signature.interpolationCalendar
+        let bucketBuilder = self.bucketBuilder
+        let task = Task {
+            guard !Task.isCancelled else { return }
+            let worker = Task.detached(priority: .utility) {
+                let service = GlobalTimelineService(calendar: calendar)
+                func build(_ scale: GlobalTimelineScale) -> [GlobalTimelineBucket] {
+                    guard !Task.isCancelled else { return [] }
+                    return bucketBuilder?(scale, metrics, dailyMetrics, heightInches)
+                        ?? service.makeBuckets(
+                            for: scale, metrics: metrics, dailyMetrics: dailyMetrics, heightInches: heightInches
+                        )
+                }
+                return (weekly: build(.week), monthly: build(.month), yearly: build(.year))
+            }
+            let buckets = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled else { return }
+            weeklyBuckets = buckets.weekly
+            monthlyBuckets = buckets.monthly
+            yearlyBuckets = buckets.yearly
+            restoreCursor()
+        }
+        refreshTask = task
+        return task
+    }
 
+    func reset() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        contentSignature = nil
+        weeklyBuckets = []
+        monthlyBuckets = []
+        yearlyBuckets = []
+        cursor = nil
+    }
+
+    private func restoreCursor() {
         if cursor.flatMap({ bucket(for: $0) }) == nil {
             // The weekly buckets already contain everything needed for the
             // initial cursor; avoid constructing the same scale a fourth time.

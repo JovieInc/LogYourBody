@@ -50,19 +50,8 @@ extension DashboardViewLiquid {
     }
 
     func heroFFMIValue() -> String {
-        if let metric = currentMetric {
-            let heightInches = convertHeightToInches(
-                height: authManager.currentUser?.profile?.height,
-                heightUnit: authManager.currentUser?.profile?.heightUnit
-            )
-
-            if let ffmiData = MetricsInterpolationService.shared.estimateFFMI(
-                for: metric.date,
-                metrics: bodyMetrics,
-                heightInches: heightInches
-            ) {
-                return String(format: "%.1f", ffmiData.value)
-            }
+        if let metric = currentMetric, let ffmi = heroInterpolationCache.values(for: metric).ffmi {
+            return String(format: "%.1f", ffmi)
         }
 
         if let result = latestBodyScoreResult() {
@@ -73,30 +62,18 @@ extension DashboardViewLiquid {
     }
 
     func heroFFMICaption() -> String {
-        if let metric = currentMetric {
-            let heightInches = convertHeightToInches(
-                height: authManager.currentUser?.profile?.height,
-                heightUnit: authManager.currentUser?.profile?.heightUnit
-            )
+        if let metric = currentMetric, let ffmi = heroInterpolationCache.values(for: metric).ffmi {
+            let genderString = authManager.currentUser?.profile?.gender?.lowercased() ?? ""
+            let isFemale = genderString.contains("female") || genderString.contains("woman")
+            let sex: BiologicalSex = isFemale ? .female : .male
+            let status = descriptiveHeroFFMIStatus(ffmi, sex: sex)
 
-            if let heightInches,
-               let ffmiData = MetricsInterpolationService.shared.estimateFFMI(
-                   for: metric.date,
-                   metrics: bodyMetrics,
-                   heightInches: heightInches
-               ) {
-                let genderString = authManager.currentUser?.profile?.gender?.lowercased() ?? ""
-                let isFemale = genderString.contains("female") || genderString.contains("woman")
-                let sex: BiologicalSex = isFemale ? .female : .male
-                let status = descriptiveHeroFFMIStatus(ffmiData.value, sex: sex)
-
-                if let delta = heroFFMIDelta30d() {
-                    let trend = heroTrendCaption(delta: delta, unit: "")
-                    return "\(trend) · \(status)"
-                }
-
-                return status
+            if let delta = heroFFMIDelta30d() {
+                let trend = heroTrendCaption(delta: delta, unit: "")
+                return "\(trend) · \(status)"
             }
+
+            return status
         }
 
         if let result = latestBodyScoreResult() {
@@ -263,35 +240,11 @@ extension DashboardViewLiquid {
     }
 
     private func resolveBodyFat(for metric: BodyMetrics) -> Double? {
-        if let direct = metric.bodyFatPercentage {
-            return direct
-        }
-
-        if let estimated = MetricsInterpolationService.shared.estimateBodyFat(
-            for: metric.date,
-            metrics: bodyMetrics
-        )?.value {
-            return estimated
-        }
-
-        return nil
+        metric.bodyFatPercentage ?? heroInterpolationCache.values(for: metric).bodyFat
     }
 
     private func resolveWeightKg(for metric: BodyMetrics) -> Double? {
-        let trendWeightResult = MetricsInterpolationService.shared.estimateTrendWeight(
-            for: metric.date,
-            metrics: bodyMetrics
-        )
-
-        if let trend = trendWeightResult?.value {
-            return trend
-        }
-
-        if let raw = metric.weight {
-            return raw
-        }
-
-        return nil
+        heroInterpolationCache.values(for: metric).trendWeight ?? metric.weight
     }
 
     func heroBodyScoreDeltaText() -> String? {
@@ -351,18 +304,11 @@ extension DashboardViewLiquid {
     }
 
     func heroBodyFatDelta30d() -> Double? {
-        let interpolationContext = MetricsInterpolationService.shared
-            .makeBodyFatInterpolationContext(for: bodyMetrics)
         let recentMetrics = filteredMetrics(for: .month1)
 
         let stats = computeRangeStats(
             metrics: recentMetrics,
-            valueProvider: { metric in
-                if let value = metric.bodyFatPercentage {
-                    return value
-                }
-                return interpolationContext?.estimate(for: metric.date)?.value
-            }
+            valueProvider: { heroInterpolationCache.values(for: $0).bodyFat }
         )
 
         guard let stats else {
@@ -373,25 +319,11 @@ extension DashboardViewLiquid {
     }
 
     func heroFFMIDelta30d() -> Double? {
-        let heightInches = convertHeightToInches(
-            height: authManager.currentUser?.profile?.height,
-            heightUnit: authManager.currentUser?.profile?.heightUnit
-        )
-
-        guard let heightInches else { return nil }
-
-        guard let interpolationContext = MetricsInterpolationService.shared
-            .makeFFMIInterpolationContext(for: bodyMetrics, heightInches: heightInches) else {
-            return nil
-        }
-
         let recentMetrics = filteredMetrics(for: .month1)
 
         let stats = computeRangeStats(
             metrics: recentMetrics,
-            valueProvider: { metric in
-                interpolationContext.estimate(for: metric.date)?.value
-            }
+            valueProvider: { heroInterpolationCache.values(for: $0).ffmi }
         )
 
         guard let stats else {
