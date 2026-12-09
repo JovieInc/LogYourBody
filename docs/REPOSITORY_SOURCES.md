@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a20756815e8f701f26c1c55749ae35cfd7494a88d3b30968ea105ed6931550ca`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `85f467e9fef574c670c675711cd04d542534d3f537892362e07d9a1784f3f9d4`)
 
 ### `apps/web/package.json`: engines
 
@@ -72,43 +72,43 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "@ai-sdk/elevenlabs": "^3.0.93",
-  "@ai-sdk/gateway": "^4.0.163",
+  "@ai-sdk/elevenlabs": "^3.0.81",
+  "@ai-sdk/gateway": "^4.0.137",
   "@headlessui/react": "^2.2.10",
   "@hookform/resolvers": "^7.0.10",
   "@jovie/ui": "workspace:*",
   "@jovieinc/product-registry": "workspace:*",
   "@neondatabase/serverless": "1.0.2",
-  "@radix-ui/react-accordion": "^1.3.3",
-  "@radix-ui/react-alert-dialog": "^1.2.3",
-  "@radix-ui/react-aspect-ratio": "^1.2.2",
-  "@radix-ui/react-avatar": "^1.3.3",
-  "@radix-ui/react-checkbox": "^1.3.12",
-  "@radix-ui/react-collapsible": "^1.2.3",
+  "@radix-ui/react-accordion": "^1.3.1",
+  "@radix-ui/react-alert-dialog": "^1.2.1",
+  "@radix-ui/react-aspect-ratio": "^1.2.0",
+  "@radix-ui/react-avatar": "^1.3.1",
+  "@radix-ui/react-checkbox": "^1.3.11",
+  "@radix-ui/react-collapsible": "^1.2.1",
   "@radix-ui/react-context-menu": "^2.3.8",
   "@radix-ui/react-dialog": "^1.1.23",
-  "@radix-ui/react-dropdown-menu": "^2.1.25",
+  "@radix-ui/react-dropdown-menu": "^2.1.24",
   "@radix-ui/react-hover-card": "^1.1.24",
-  "@radix-ui/react-label": "^2.1.19",
-  "@radix-ui/react-menubar": "^1.2.3",
-  "@radix-ui/react-navigation-menu": "^1.4.3",
+  "@radix-ui/react-label": "^2.1.17",
+  "@radix-ui/react-menubar": "^1.2.1",
+  "@radix-ui/react-navigation-menu": "^1.4.1",
   "@radix-ui/react-popover": "^1.1.23",
-  "@radix-ui/react-progress": "^1.2.3",
-  "@radix-ui/react-radio-group": "^1.5.3",
+  "@radix-ui/react-progress": "^1.2.1",
+  "@radix-ui/react-radio-group": "^1.5.1",
   "@radix-ui/react-scroll-area": "^1.2.18",
   "@radix-ui/react-select": "^2.3.8",
-  "@radix-ui/react-separator": "^1.2.2",
-  "@radix-ui/react-slider": "^1.6.3",
-  "@radix-ui/react-slot": "^1.3.3",
-  "@radix-ui/react-switch": "^1.4.3",
+  "@radix-ui/react-separator": "^1.2.0",
+  "@radix-ui/react-slider": "^1.6.1",
+  "@radix-ui/react-slot": "^1.5.0",
+  "@radix-ui/react-switch": "^1.4.1",
   "@radix-ui/react-tabs": "^1.1.22",
-  "@radix-ui/react-toast": "^1.3.3",
-  "@radix-ui/react-toggle": "^1.2.3",
-  "@radix-ui/react-toggle-group": "^1.2.3",
+  "@radix-ui/react-toast": "^1.3.1",
+  "@radix-ui/react-toggle": "^1.2.1",
+  "@radix-ui/react-toggle-group": "^1.2.1",
   "@radix-ui/react-tooltip": "^1.3.0",
-  "@radix-ui/react-visually-hidden": "^1.2.15",
+  "@radix-ui/react-visually-hidden": "^1.2.13",
   "@sentry/nextjs": "^11.9.0",
-  "@statsig/js-client": "^3.33.8",
+  "@statsig/js-client": "^3.33.7",
   "@statsig/statsig-node-core": "0.24.2",
   "@tailwindcss/postcss": "^4.3.5",
   "@tailwindcss/typography": "^0.5.20",
@@ -116,7 +116,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@types/react-syntax-highlighter": "^15.5.13",
   "@vercel/analytics": "^1.6.1",
   "@vercel/speed-insights": "^2.0.0",
-  "ai": "^7.1.1",
+  "ai": "^7.0.164",
   "class-variance-authority": "^0.7.1",
   "clsx": "^2.1.1",
   "cmdk": "^1.1.1",
@@ -127,7 +127,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "glob": "^14.0.6",
   "idb": "^8.0.4",
   "input-otp": "^1.5.0",
-  "jose": "^6.2.19",
+  "jose": "^6.2.15",
   "js-yaml": "5.4.3",
   "lodash": "^4.18.1",
   "lucide-react": "^1.84.0",
@@ -144,14 +144,14 @@ A changed fingerprint requires review of its related documentation; it does not 
   "react-markdown": "^10.1.0",
   "react-resizable-panels": "^3.0.6",
   "react-syntax-highlighter": "^16.1.2",
-  "read-excel-file": "^9.3.24",
+  "read-excel-file": "^9.3.20",
   "recharts": "^3.10.1",
   "server-only": "^0.0.1",
   "sonner": "^2.0.8",
-  "tailwind-merge": "^3.7.3",
+  "tailwind-merge": "^3.7.0",
   "tailwindcss-animate": "^1.0.7",
   "vaul": "^1.1.2",
-  "ws": "8.23.1",
+  "ws": "8.23.0",
   "zod": "^4.6.7"
 }
 ```
@@ -162,17 +162,17 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```json
 {
   "@eslint/eslintrc": "^3.3.7",
-  "@next/bundle-analyzer": "^16.4.6",
+  "@next/bundle-analyzer": "^16.4.3",
   "@playwright/test": "^1.63.0",
   "@testing-library/dom": "^10.4.2",
   "@testing-library/jest-dom": "^6.9.1",
   "@testing-library/react": "^16.3.3",
-  "@testing-library/user-event": "^14.6.14",
+  "@testing-library/user-event": "^14.6.13",
   "@types/jest": "^30.0.0",
   "@types/js-yaml": "4.0.9",
-  "@types/lodash": "^4.17.28",
+  "@types/lodash": "^4.17.27",
   "@types/node": "^20.19.43",
-  "@types/react": "^19.3.3",
+  "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
   "@types/ws": "8.18.2",
   "autoprefixer": "^10.6.2",
@@ -182,9 +182,9 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-jsx-a11y": "^6.10.2",
   "jest": "^30.5.2",
   "jest-environment-jsdom": "^30.5.2",
-  "playwright": "^1.65.2",
-  "postcss": "^8.5.34",
-  "tailwindcss": "^4.3.5",
+  "playwright": "^1.65.0",
+  "postcss": "^8.5.32",
+  "tailwindcss": "^4.3.3",
   "tsx": "^4.23.15",
   "typescript": "^5.9.3"
 }
@@ -388,12 +388,12 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `38e7e6d96954cf763d9cc7bb5ecdba45d449ba413533d6b52f3716df378e7cfe`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `276f421c55b69d0f21b084538703de28ed71478df7940460fed31b925682d317`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `2fac81c0940ce35e82bcbddf8091602e5fa9e65658f6f1d62a46fda58e1d041a`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
 - `apps/ios/Gemfile` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `5a2679a8a7d9d72b1b4c6aaf0d6d5e81b762e36abeea9a9bb1d486a20059c40b`)
-- `apps/ios/Gemfile.lock` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `97f00f67ae13b4f9d54680778af3eb7ad02d75a5e297373a65a0885520c45e65`)
+- `apps/ios/Gemfile.lock` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `8992f4f709e6a672968623357c688fb8e026560bba6041288c1b61eb08ec936d`)
 - `apps/ios/Vendor/JovieKit.source.json` — Immutable canonical JovieKit package manifest; review source updates and rollback (SHA-256 `aeb09f3d323221fb8a1070f27be5f2ab112d924b908ae65856c634d1b4fbaff2`)
 - `packages/shared-lib/turbo.json` — Test cache inputs include immutable native sources and import tool (SHA-256 `f94e3e1b6eba651b21c064b0ce52c5c858e94f940ce1daedf9f2cf5bd563711e`)
 - `.github/scripts/detect-changes.sh` — CI surface detection must preserve native matches under pipefail (SHA-256 `2012c8017840545f1f4475ed30fda940c31ecebdd9389be536c883df2f4f7921`)
