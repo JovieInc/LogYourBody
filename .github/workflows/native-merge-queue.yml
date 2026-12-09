@@ -242,8 +242,15 @@ jobs:
                 );
                 return;
               }
-              const alreadyQueued = errors.length > 0 && errors.every((failure) => failure?.type === 'UNPROCESSABLE'
-                && /^Pull request is already in the queue\.?$/.test(failure.message ?? ''));
+              // GitHub refuses a second enqueue as "already in the queue", and appends a
+              // mergeability clause when the entry is momentarily unmergeable. The head is
+              // re-proved against the queue below either way, so a mergeability clause
+              // alongside the queue clause is not a failure.
+              const alreadyQueuedClause = /^Pull request is already in the queue\.?$/;
+              const alreadyQueued = errors.length > 0
+                && errors.every((failure) => failure?.type === 'UNPROCESSABLE')
+                && clauses.every((clause) => alreadyQueuedClause.test(clause) || mergeabilityClause.test(clause))
+                && clauses.some((clause) => alreadyQueuedClause.test(clause));
               if (!alreadyQueued) throw error;
               const { repository } = await github.graphql(`
                 query EnqueuedHead($owner: String!, $repo: String!, $number: Int!) {

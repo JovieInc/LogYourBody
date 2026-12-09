@@ -274,7 +274,10 @@ const CERTIFICATE_QUERY = {
 const PROFILE_QUERY = {
   'filter[profileType]': 'IOS_APP_STORE',
   'filter[profileState]': 'ACTIVE',
-  'fields[profiles]': 'profileType,profileState,expirationDate',
+  // bundleId and certificates are relationships, and a sparse fieldset covers
+  // relationships as well as attributes: leave one out and Apple drops it, so
+  // a profile that exists projects to nothing and the report reads "unreadable".
+  'fields[profiles]': 'profileType,profileState,expirationDate,bundleId,certificates',
   limit: '200',
 };
 

@@ -124,6 +124,11 @@ jobs:
       - name: Verify workflow concurrency policy
         run: node .github/scripts/verify-workflow-concurrency.mjs
 
+      # An env value GitHub cannot resolve at job level starts no jobs at all and
+      # leaves a zero-job failure with no log (LYB-405).
+      - name: Verify workflow job-level env contexts
+        run: node --test .github/scripts/verify-workflow-job-env.test.mjs
+
       - name: Test release check enclosing budget
         run: node --test .github/scripts/release-check-budget.test.mjs
 
