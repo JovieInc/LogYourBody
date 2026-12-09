@@ -86,6 +86,7 @@ struct DexaPDFImportSheet: View {
                     Text("Existing entries on the same date are kept. Every scan is saved with its source and date.")
                 }
             }
+            .readerWidth(.form, background: Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Import scan PDF")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -100,6 +101,7 @@ struct DexaPDFImportSheet: View {
                 .accessibilityIdentifier("dexa_pdf_import_close_button")
                 .padding(.horizontal, JovieTokens.screenInset)
                 .padding(.vertical, JovieTokens.itemGap)
+                .readerWidth(.form)
             }
             .task {
                 await readReport()

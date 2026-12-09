@@ -291,11 +291,11 @@ struct HomeV2ProgressView: View {
                 }
             }
             .accessibilityIdentifier("home_v2_progress_scroll")
-
             if !hasEnoughData, metric == .weight {
                 HomeV2Dock(title: HomeV2Copy.logWeight, identifier: "home_v2_progress_log_weight", action: onLogWeight)
             }
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .onChange(of: metric) { _, _ in
             showsInsight = false

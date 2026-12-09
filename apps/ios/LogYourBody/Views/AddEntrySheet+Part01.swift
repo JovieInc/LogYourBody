@@ -65,7 +65,6 @@ var body: some View {
 
                 Divider()
 
-                // Tab content
                 if usesAccessibleBodyFatLayout {
                     accessibleBodyFatScrollView
                 } else {
@@ -92,6 +91,7 @@ var body: some View {
                 .padding(.horizontal, JovieTokens.screenInset)
                 .padding(.vertical, 12)
             }
+            .readerWidth(.form)
             .worldClassScreen(entryScreen)
             .navigationTitle(isHomeV2LogEntry ? "" : entryTitle)
             .navigationBarTitleDisplayMode(.inline)

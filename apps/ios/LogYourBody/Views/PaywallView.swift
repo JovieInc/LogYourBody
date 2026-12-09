@@ -67,8 +67,8 @@ struct PaywallView: View {
                     legalLinks
                 }
                 .padding(.horizontal, JovieTokens.screenInset)
-                .padding(.top, JovieTokens.sectionGap)
-                .padding(.bottom, JovieTokens.sectionGap)
+                .padding(.vertical, JovieTokens.sectionGap)
+                .readerWidth(.form)
             }
             .scrollBounceBehavior(.basedOnSize)
             .allowsHitTesting(!subscriptionManager.isPurchasing)
