@@ -1,0 +1,20 @@
+name: iOS Launch Quality Weekly Canary
+
+on:
+  schedule:
+    - cron: '37 9 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Weekly Launch Quality
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/ios-quality.yml
+    with:
+      static-audits: false
+      receipt-mode: canary
