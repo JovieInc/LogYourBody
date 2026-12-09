@@ -61,6 +61,10 @@ Standing loop (not blanket coverage):
 
 `pnpm agent-context:check` and `scripts/agent-context/first-attempt-invariants.json` pin positive wording in `AGENTS.md` and monitor→Linear invariants. Failing first-attempt checks block merge.
 
+## Claude / Cursor entry
+
+Repo root `CLAUDE.md` is a symlink to `AGENTS.md` (company guard). Claude reads the same core as other agents, plus this shard on demand.
+
 ## Ship loop
 
 - Branch off `main`; reference **JOV-17157** in PR title/body.
