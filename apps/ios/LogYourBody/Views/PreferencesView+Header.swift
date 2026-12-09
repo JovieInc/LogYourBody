@@ -56,7 +56,7 @@ extension PreferencesView {
             SettingsNavigationLink(
                 icon: "target",
                 title: "Tracking",
-                subtitle: "Body composition targets and reminders",
+                subtitle: "Body composition and step goals",
                 accessibilityIdentifier: "settings_tracking_link"
             ) {
                 SettingsDetailScreen(title: "Tracking") {
@@ -76,16 +76,6 @@ extension PreferencesView {
                 }
             }
             SettingsNavigationLink(
-                icon: "scope",
-                title: "Target",
-                subtitle: goalValueText(for: .weight),
-                accessibilityIdentifier: "home_v2_settings_target"
-            ) {
-                SettingsDetailScreen(title: "Target", accessibilityIdentifier: "home_v2_target") {
-                    targetSettingsSection
-                }
-            }
-            SettingsNavigationLink(
                 icon: "bell.badge",
                 title: "Reminders",
                 subtitle: dailyReminderSubtitle,
@@ -101,17 +91,6 @@ extension PreferencesView {
                 .worldClassScreen(.dailyReminder)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("home_v2_reminders")
-            }
-            SettingsNavigationLink(
-                icon: "figure.walk",
-                title: "Activity",
-                subtitle: "Daily step goal"
-            ) {
-                SettingsDetailScreen(title: "Activity") {
-                    SettingsSection(header: "Daily activity") {
-                        stepGoalRow
-                    }
-                }
             }
         }
 
@@ -150,21 +129,6 @@ extension PreferencesView {
                 titleAccessibilityIdentifier: "home_v2_units_circumference",
                 value: HomeV2SettingsCopy.circumferenceUnitText(currentSystem)
             )
-        }
-    }
-
-    var targetSettingsSection: some View {
-        SettingsSection(header: "Targets", footer: HomeV2SettingsCopy.targetNote) {
-            goalRow(for: .weight, titleAccessibilityIdentifier: "home_v2_target_weight")
-            goalRow(for: .bodyFat, titleAccessibilityIdentifier: "home_v2_target_body_fat")
-            if customWeightGoalKilograms != nil || customBodyFatGoal != nil {
-                SettingsButtonRow(
-                    title: HomeV2SettingsCopy.removeTarget,
-                    titleAccessibilityIdentifier: "home_v2_target_remove",
-                    action: resetToDefaults
-                )
-                .accessibilityIdentifier("home_v2_target_remove")
-            }
         }
     }
 

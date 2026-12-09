@@ -18,7 +18,12 @@ extension PreferencesView {
                 goalRow(for: .weight)
                 goalRow(for: .bodyFat)
                 goalRow(for: .ffmi)
+                if customWeightGoalKilograms != nil || customBodyFatGoal != nil || customFFMIGoal != nil {
+                    SettingsButtonRow(title: HomeV2SettingsCopy.removeTarget, action: resetToDefaults)
+                        .accessibilityIdentifier("home_v2_target_remove")
+                }
             }
+            stepGoalRow
         }
     }
 
@@ -29,21 +34,17 @@ extension PreferencesView {
         )
     }
 
-    var stepGoalRow: some View {
+    private var stepGoalRow: some View {
         PreferenceStepGoalRow(
             stepGoal: $stepGoal,
             formattedValue: FormatterCache.stepsFormatter.string(from: NSNumber(value: stepGoal)) ?? "\(stepGoal) steps"
         )
     }
 
-    func goalRow(
-        for goal: PreferenceGoalKind,
-        titleAccessibilityIdentifier: String? = nil
-    ) -> some View {
+    private func goalRow(for goal: PreferenceGoalKind) -> some View {
         PreferenceGoalRow(
             goal: goal,
             valueText: goalValueText(for: goal),
-            titleAccessibilityIdentifier: titleAccessibilityIdentifier,
             edit: {
                 activeGoalEditor = goal
             }
@@ -87,7 +88,7 @@ extension PreferencesView {
         AestheticGoalPolicy.resolvedGoal(explicitGoal: customFFMIGoal)
     }
 
-    func resetToDefaults() {
+    private func resetToDefaults() {
         customWeightGoalKilograms = nil
         legacyCustomWeightGoal = nil
         customBodyFatGoal = nil

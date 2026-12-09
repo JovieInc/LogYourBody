@@ -389,34 +389,33 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let settings = waitForSettingsMenuEntry(in: app)
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
-
+        let settingsRoot = app.descendants(matching: .any)["home_v2_settings"]
+        XCTAssertTrue(settingsRoot.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["home_v2_settings_target"].exists)
+        XCTAssertFalse(app.staticTexts["Activity"].exists)
+        let trackingIdentifier = "settings_tracking_link"
         // Deliberately excludes "home_v2_settings_delete" (destructive).
         let sectionIdentifiers = [
-            "settings_profile_link",
-            "settings_account_subscription_link",
-            "settings_tracking_link",
-            "home_v2_settings_units",
-            "home_v2_settings_target",
-            "home_v2_settings_reminders",
-            "settings_privacy_data_link"
+            "settings_profile_link", "settings_account_subscription_link", trackingIdentifier,
+            "home_v2_settings_units", "home_v2_settings_reminders", "settings_privacy_data_link"
         ]
 
         for identifier in sectionIdentifiers {
             let link = app.buttons[identifier]
+            for _ in 0..<2 where identifier == trackingIdentifier && !link.isHittable { app.swipeUp() }
             guard link.waitForExistence(timeout: 5), link.isHittable else {
+                XCTAssertNotEqual(identifier, trackingIdentifier, "Tracking must be reachable from Settings.")
                 continue
             }
             link.tap()
-            XCTAssertTrue(
-                waitForSettingsDetailScreen(in: app, timeout: 8),
-                "Section '\(identifier)' must render a detail screen."
-            )
+            XCTAssertTrue(waitForSettingsDetailScreen(in: app, timeout: 8), "Section '\(identifier)' must open.")
+            if identifier == trackingIdentifier {
+                let steps = app.descendants(matching: .any)["settings_step_goal_row"].firstMatch
+                for _ in 0..<2 where !steps.exists { app.swipeUp() }
+                XCTAssertTrue(steps.waitForExistence(timeout: 5), "Tracking must include the daily step goal.")
+            }
             navigateBack(in: app)
-            XCTAssertTrue(
-                app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8),
-                "Section '\(identifier)' must return cleanly to the settings root."
-            )
+            XCTAssertTrue(settingsRoot.waitForExistence(timeout: 8), "Section '\(identifier)' must return to Settings.")
         }
 
         app.buttons["home_v2_settings_back"].tap()
