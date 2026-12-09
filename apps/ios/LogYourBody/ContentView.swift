@@ -353,7 +353,7 @@ struct ContentView: View {
             } else if shouldShowProfileCompletion {
                 ProfileCompletionGateView()
             } else if !subscriptionManager.isSubscribed {
-                PaywallView()
+                SubscriptionGateView()
                     .environmentObject(authManager)
                     .environmentObject(subscriptionManager)
             } else {

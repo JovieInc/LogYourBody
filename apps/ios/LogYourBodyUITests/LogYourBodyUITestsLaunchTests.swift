@@ -13,6 +13,46 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testColdLaunchWithoutFixtureShowsCleanSignIn() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let signIn = app.buttons["continueWithAppleButton"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 20))
+        XCTAssertTrue(signIn.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(signIn.isHittable)
+        XCTAssertFalse(app.staticTexts["Secure sign-in storage could not be opened."].exists)
+        XCTAssertFalse(app.buttons["Retry connection"].exists)
+    }
+
+    func testClosePaywallKeepsAppLockedWithAndWithoutPlans() {
+        let app = XCUIApplication()
+        for (fixture, expectedState) in [
+            ("-lybUITestPaywallFixture", "paywall_plans_unavailable_state"),
+            ("-lybUITestPaywallPlansFixture", "paywall_purchase_button")
+        ] {
+            app.launchArguments = [fixture, "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock"]
+            app.launch()
+            XCTAssertTrue(app.descendants(matching: .any)[expectedState].firstMatch.waitForExistence(timeout: 15))
+
+            let close = app.buttons["paywall_close_button"]
+            XCTAssertTrue(close.isHittable)
+            XCTAssertEqual(close.label, "Close")
+            close.tap()
+
+            let viewPlans = app.buttons["subscription_gate_view_plans_button"]
+            XCTAssertTrue(viewPlans.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts["paywall_title"].exists)
+            XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
+            XCTAssertFalse(app.buttons["mvp_settings_button"].exists)
+
+            viewPlans.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.descendants(matching: .any)[expectedState].firstMatch.waitForExistence(timeout: 10))
+            app.terminate()
+        }
+    }
+
     func testWeightGoalCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [

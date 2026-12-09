@@ -9,6 +9,7 @@ import AuthenticationServices
 import Combine
 import CryptoKit
 import Foundation
+import OSLog
 import Security
 import UIKit
 
@@ -468,39 +469,36 @@ final class AuthManager: NSObject, ObservableObject {
         return task
     }
 
-    func initialize() async {
+    func initialize(readStoredSession: (() throws -> ProductAuthSession?)? = nil) async {
         guard !isAuthProviderLoaded else { return }
         let validation = Configuration.currentAuthEnvironmentValidation
         guard validation.isValid else {
             authProviderInitError = validation.userMessage
-            isAuthProviderLoaded = false
             return
         }
 
+        authProviderInitError = nil
+        defer { isAuthProviderLoaded = true }
+        guard authSession == nil else { return }
+        let read = readStoredSession ?? { try self.keychain.get(forKey: self.storedSessionKey, as: ProductAuthSession.self) }
         do {
-            if let stored: ProductAuthSession = try keychain.get(
-                forKey: storedSessionKey,
-                as: ProductAuthSession.self
-            ), authSession == nil {
-                if stored.expiresAt.timeIntervalSinceNow > 60 {
-                    let generation = authGeneration
-                    let isValid = await validateStoredSession(stored)
-                    if generation == authGeneration, !Task.isCancelled {
-                        if isValid {
-                            applyAuthenticatedSession(stored)
-                        } else {
-                            await performLogout(exitReason: .sessionExpired, knownAccountId: stored.subject)
-                        }
-                    }
-                } else {
-                    _ = await refreshAccessToken(using: stored)
-                }
+            guard let stored = try read() else { return }
+            guard stored.expiresAt.timeIntervalSinceNow > 60 else {
+                _ = await refreshAccessToken(using: stored)
+                return
             }
-            authProviderInitError = nil
-            isAuthProviderLoaded = true
+            let generation = authGeneration
+            let isValid = await validateStoredSession(stored)
+            guard generation == authGeneration, !Task.isCancelled else { return }
+            if isValid {
+                applyAuthenticatedSession(stored)
+            } else {
+                await performLogout(exitReason: .sessionExpired, knownAccountId: stored.subject)
+            }
         } catch {
-            authProviderInitError = "Secure sign-in storage could not be opened."
-            isAuthProviderLoaded = false
+            let status = (error as? KeychainError)?.status ?? errSecDecode
+            Logger(subsystem: "com.logyourbody.app", category: "auth")
+                .error("Could not restore the Keychain session (OSStatus \(status, privacy: .public))")
         }
     }
 
@@ -1200,7 +1198,8 @@ final class AuthManager: NSObject, ObservableObject {
     }
 
     func loginErrorMessage(for error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription ?? "Sign in failed. Please try again."
+        if error is KeychainError { return "Couldn’t save your sign-in. Unlock your device and try again." }
+        return (error as? LocalizedError)?.errorDescription ?? "Sign in failed. Please try again."
     }
 
     #if DEBUG

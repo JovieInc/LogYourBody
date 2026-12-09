@@ -127,19 +127,25 @@ var paywallPackages: [PaywallPackageDisplay] {
     }
 
 var primaryPaywallPackages: [Package] {
-        guard let offering = currentOffering else {
-            return []
+        Self.supportedPaywallPackages(in: currentOffering)
+    }
+
+    static func supportedPaywallPackages(in offering: Offering?) -> [Package] {
+        [
+            (ProductRegistry.Paywall.monthlyPackageID, ProductRegistry.Paywall.monthlyProductID),
+            (ProductRegistry.Paywall.annualPackageID, ProductRegistry.Paywall.annualProductID)
+        ].compactMap { packageID, productID in
+            guard let package = offering?.package(identifier: packageID),
+                  package.storeProduct.productIdentifier == productID else { return nil }
+            return package
         }
+    }
 
-        let monthly = offering.package(identifier: ProductRegistry.Paywall.monthlyPackageID)
-        let annual = offering.package(identifier: ProductRegistry.Paywall.annualPackageID)
-        let primaryPackages = [monthly, annual].compactMap { $0 }
-
-        if !primaryPackages.isEmpty {
-            return primaryPackages
-        }
-
-        return Array(offering.availablePackages.prefix(1))
+    static func selectPaywallOffering(current: Offering?, fallback: Offering?) -> Offering? {
+        let currentCount = supportedPaywallPackages(in: current).count
+        let fallbackCount = supportedPaywallPackages(in: fallback).count
+        if fallbackCount > currentCount { return fallback }
+        return currentCount > 0 ? current : nil
     }
 
 // MARK: - Offerings & Purchases
@@ -157,44 +163,24 @@ var primaryPaywallPackages: [Package] {
         // Wait for SDK to be configured (with timeout)
         var retries = 0
         while !isConfigured && retries < 50 {
-            // print("⚠️ SDK not configured yet, waiting... (retry \(retries + 1)/50)")
-            try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             retries += 1
         }
-
+        guard !Task.isCancelled else { return }
         guard isConfigured else {
-            // print("❌ SDK not configured after timeout, cannot fetch offerings")
-            await MainActor.run {
-                self.errorMessage = "Service not ready. Please try again."
-            }
+            errorMessage = "Service not ready. Please try again."
             return
         }
 
-        // print("💰 Fetching offerings")
-
         do {
             let offerings = try await purchasesClient.offerings()
-            await MainActor.run {
-                self.currentOffering = offerings.current
-                if let current = offerings.current {
-                    self.cachePaywallOfferingDisplay(from: current)
-                }
-                // print("💰 Fetched \(offerings.all.count) offerings")
-
-                // Debug: Print details about current offering
-                if let current = offerings.current {
-                    // print("💰 Current offering: \(current.identifier)")
-                    // print("💰 Available packages: \(current.availablePackages.count)")
-                    for _ in current.availablePackages {
-                        // print("  📦 Package: \(package.identifier)")
-                        // print("     Price: \(package.localizedPriceString)")
-                        // print("     Product: \(package.storeProduct.productIdentifier)")
-                    }
-                } else {
-                    // print("⚠️ No current offering available")
-                }
+            guard !Task.isCancelled else { return }
+            currentOffering = Self.selectPaywallOffering(current: offerings.current, fallback: offerings.all["main"])
+            if let currentOffering {
+                cachePaywallOfferingDisplay(from: currentOffering)
             }
         } catch {
+            guard !Task.isCancelled else { return }
             let appError = AppError.billing(operation: "fetchOfferings", underlying: error)
             let context = ErrorContext(
                 feature: "billing",
@@ -204,9 +190,7 @@ var primaryPaywallPackages: [Package] {
             )
             ErrorReporter.shared.capture(appError, context: context)
 
-            await MainActor.run {
-                self.errorMessage = "Failed to load subscription options"
-            }
+            errorMessage = "Failed to load subscription options"
         }
     }
 

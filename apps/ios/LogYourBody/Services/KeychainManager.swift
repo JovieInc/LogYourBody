@@ -14,6 +14,15 @@ enum KeychainError: Error {
     case unknown(OSStatus)
     case itemNotFound
     case invalidData
+
+    var status: OSStatus {
+        switch self {
+        case .duplicateEntry: errSecDuplicateItem
+        case .unknown(let status): status
+        case .itemNotFound: errSecItemNotFound
+        case .invalidData: errSecDecode
+        }
+    }
 }
 
 final class KeychainManager {
