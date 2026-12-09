@@ -6,16 +6,15 @@
       "mustInclude": [
         "## Pre-generation",
         "## Every-layer fix",
+        "## Engineering standard (JOV-17157)",
         "## Load-bearing constraints",
-        "linear.app/jovie/issue/JOV-16988"
+        "linear.app/jovie/issue/JOV-16988",
+        ".claude/rules/engineering-standard.md"
       ]
     },
     {
       "path": "docs/agents/ci-and-checks.md",
-      "mustInclude": [
-        "## Positive monitor → Linear invariant",
-        "remediation:<fingerprint>"
-      ]
+      "mustInclude": ["## Positive monitor → Linear invariant", "remediation:<fingerprint>"]
     }
   ]
 }

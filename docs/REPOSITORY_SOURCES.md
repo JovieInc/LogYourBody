@@ -16,7 +16,7 @@ Repository: `JovieInc/LogYourBody`
 A changed fingerprint requires review of its related documentation; it does not prove prose is accurate.
 
 - `.github/workflows/advisory-ai-review.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e92850748e44b4e1b7b8f966dad0ee036ecf455c453a2c4837329bbf104e0f97`)
-- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `42565faf137ca71c7ba769967326cddaea8bf75cf18e21e6497fc16a27eed1f1`)
+- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `9afb48f4cbf27baec596707d37615de26e5be584a82f28fc37b6b8fe6fa3693d`)
 - `.github/workflows/codeql-analysis.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e37420a26b4176ca77a7f67e4b67223b1bfa104727a9fb1af5c0ffc0dde76b73`)
 - `.github/workflows/codex-auto-fix-ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `3e943ed690246c6dd743d840f05a79e219103e6c4fac9e9495db2985b412c48d`)
 - `.github/workflows/dependabot-auto-merge.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86c9b97d1058a55f4e972f97dbeb88fe579a904b1f763df28b2a8af948e67022`)
@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `95a41180444c72c6bf9a64ecce954a9875f90a2b665edb6edf86d77d92d0d43d`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4d38990f793000918ce48c3f99da6d830f0b2b32eb1f966955c4833d73e96933`)
 
 ### `package.json`: packageManager
 
@@ -221,6 +221,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "db:migrate": "scripts/web/create-migration.sh",
   "db:schema:check": "bash scripts/neon/check-migration-layout.sh",
   "dev": "pnpm --filter logyourbody dev",
+  "engineering-standard:check": "node --test scripts/engineering-standard/deliberate-debt-gate.test.mjs scripts/engineering-standard/vercel-function-size-gate.test.mjs",
   "eve:build": "bash scripts/eve/run-node24.sh build",
   "eve:dev": "bash scripts/eve/run-node24.sh dev",
   "eve:info": "bash scripts/eve/run-node24.sh info",
@@ -246,7 +247,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "sync:main": "bash scripts/sync-main.sh",
   "test": "turbo run test",
   "test:ci": "turbo run test && pnpm eve:build && pnpm eve:smoke",
-  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs scripts/agent-context/first-attempt-invariants.test.mjs",
+  "test:knowledge-lint": "node --test scripts/lint-no-specifics.test.mjs scripts/lint-claims.test.mjs scripts/agent-context/check.test.mjs scripts/agent-context/first-attempt-invariants.test.mjs scripts/engineering-standard/deliberate-debt-gate.test.mjs scripts/engineering-standard/vercel-function-size-gate.test.mjs",
   "test:launch-e2e": "pnpm --filter logyourbody exec playwright test tests/e2e/launch-funnel.spec.ts --project=desktop --project=mobile-portrait --workers=1",
   "test:mutation": "turbo run test:mutation --filter=@logyourbody/shared-lib",
   "typecheck": "turbo run typecheck",

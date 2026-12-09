@@ -211,6 +211,18 @@ jobs:
           [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           node scripts/surface-reconciliation.mjs --base-ref "$BASE_SHA"
 
+      - name: Test deliberate tech debt gate (JOV-17157)
+        run: node --test scripts/engineering-standard/deliberate-debt-gate.test.mjs
+
+      - name: Verify deliberate tech debt policy
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body || '' }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.sha }}
+        run: node scripts/engineering-standard/deliberate-debt-gate.mjs
+
       - name: Detect changed surfaces locally
         id: filter
         env:
@@ -362,6 +374,15 @@ jobs:
 
       - name: Type check
         run: pnpm typecheck
+
+      - name: Build web app for Vercel function size guard (JOV-17157)
+        run: pnpm turbo run build --filter=logyourbody...
+
+      - name: Test Vercel function size guard
+        run: node --test scripts/engineering-standard/vercel-function-size-gate.test.mjs
+
+      - name: Verify serverless function uncompressed sizes
+        run: node scripts/engineering-standard/vercel-function-size-gate.mjs --app-dir apps/web
 
       - name: Test release source validation
         run: >-
