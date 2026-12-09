@@ -147,6 +147,10 @@ export const logYourBody = {
       { value: 'https://techiegamers.com', reason: 'Research-note citation links in docs/research; not runtime endpoints.' },
       { value: 'https://docs.developer.apple.com', reason: 'Apple developer documentation links in docs/research.' },
       { value: 'https://docs.statsig.com/client/iosClientSDK', reason: 'LYB-194 source for SDK stable identifiers and privacy disclosure review.' },
+      {
+        value: 'https://www.swift.org/keys/all-keys.asc',
+        reason: 'Swift.org release signing keys fetched in CI when importing keys for swift-actions/setup-swift v3; not a runtime endpoint.',
+      },
       { value: 'https://support.apple.com/en-in/guide/iphone/iphe3d379c32/ios', reason: 'LYB-179 primary reference teardown; documentation only, no integration.' },
       { value: 'https://happyscale.com', reason: 'LYB-179 primary reference teardown; documentation only, no integration.' },
       { value: 'https://help.macrofactorapp.com/dashboard/weight_trend', reason: 'LYB-179 primary reference teardown; documentation only, no integration.' },
