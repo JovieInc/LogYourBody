@@ -57,6 +57,35 @@ After deployment, the apex response should be 308 and preserve the path and
 query. `www` should return 200 with one self-referencing canonical and one
 brand in each public title.
 
+## Apex answered by Cloudflare (LYB-385)
+
+On 2026-11-19, and again on 2026-12-08, the live apex answered
+`GET https://logyourbody.com/` with HTTP 308, `Location: https://logyourbody.com/`,
+and `refresh: 0;url=https://logyourbody.com/`. That response carries
+`server: cloudflare`, and `logyourbody.com` resolves to Cloudflare anycast
+addresses. `www.logyourbody.com` resolves through `vercel-dns-017.com` and
+answers with `server: Vercel`.
+
+The public response is not the Next redirect above, which already targets
+`www` and is covered by the config test. Public headers show the loop on the
+Cloudflare-facing path but do not identify the exact rule or origin settings.
+The zone owner should inspect Cloudflare Redirect Rules, Bulk Redirects, Page
+Rules, Workers, and the origin redirect/TLS settings. Only adjust the Vercel
+domain redirect if the apex is meant to be forwarded there.
+
+Configure one 301 or 308 hop from the HTTPS apex to
+`https://www.logyourbody.com`, preserving the path and query. Verify recovery
+with the read-only probe. It sends two public GETs and exits non-zero on a
+self-loop, a paused deployment (`x-vercel-error: DEPLOYMENT_PAUSED`), an apex
+that does not redirect directly to `www`, or a `www` that is not HTTP 200:
+
+```bash
+node .github/scripts/lyb-uptime-probe.mjs --check
+```
+
+`--check` never writes to Linear or Slack. If it passes, spot-check path and
+query preservation with `curl -sI 'https://logyourbody.com/security?x=1'`.
+
 ## Sitemap and robots policy (LYB-224)
 
 `apps/web/src/data/publicMarketingRoutes.ts` supplies the sitemap and marketing
