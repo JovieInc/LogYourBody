@@ -2,17 +2,14 @@
 // HomeV2Surface.swift
 // LogYourBody
 //
-import Charts
 import SwiftUI
 
 /// A shared editorial card keeps Home's geometry stable with or without a photo.
-/// The photo fills its card; a data graphic uses only the selected day's readings
-/// or its recorded weight history. Composition leads; weight and movement give context.
+/// A photo fills its card; a no-photo day pairs saved data with an illustrative torso.
 struct HomeV2Surface: View {
     let metric: BodyMetrics
     let bodyMetrics: [BodyMetrics]
     let timeline: HomeV2TimelinePolicy.Snapshot
-    let hasAnyPhotoInHistory: Bool
     @Binding var selectedID: HomeV2TimelinePolicy.EntryID
     let weightValue: String
     let weightUnit: String
@@ -32,7 +29,6 @@ struct HomeV2Surface: View {
     let onViewProgress: () -> Void
     let onViewMetric: (HomeV2ProgressMetric) -> Void
     let onTodayDetails: () -> Void
-    let onAllPhotos: () -> Void
     let onLogWeight: () -> Void
     var onConnectHealth: () -> Void = {}
     let onDone: () -> Void
@@ -114,14 +110,6 @@ struct HomeV2Surface: View {
                         action: onAddWeeklyPhoto
                     )
                     .frame(maxWidth: .infinity)
-                    if hasAnyPhotoInHistory {
-                        HomeV2DisclosureLink(
-                            title: HomeV2PhotoCopy.allPhotos,
-                            identifier: "home_v2_all_photos_row",
-                            action: onAllPhotos
-                        )
-                        .frame(maxWidth: .infinity)
-                    }
                     rangeRow
                     if !hasPhoto || isHealthOff { todayDetailsRow }
                     if !coachDismissed {
@@ -432,11 +420,12 @@ struct HomeV2StepsSummary: View {
             .accessibilityIdentifier("home_v2_steps_value")
     }
 }
-/// The same full-bleed card as the photo, using only data the person has saved.
 struct HomeV2DataHero: View {
     let metric: BodyMetrics?
     let metrics: [BodyMetrics]
     let unit: String
+    var showsTorso = true
+
     private var bodyFat: HomeV2EditorialPolicy.BodyFatReading? { HomeV2EditorialPolicy.bodyFat(in: metric) }
     private var weights: [HomeV2EditorialPolicy.WeightReading] {
         HomeV2EditorialPolicy.weights(in: metrics, selected: metric)
@@ -449,16 +438,28 @@ struct HomeV2DataHero: View {
     var body: some View {
         ZStack {
             HomeV2Tokens.Colors.card
-            WireframeAvatarStage(topInset: 8)
-            savedGraphic
-                .allowsHitTesting(false)
-                .accessibilityElement(children: .contain)
+            if showsTorso { HomeV2BodyStage() }
+            VStack(alignment: .leading, spacing: 0) {
+                if showsTorso { torsoCaption }
+                savedGraphic
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityElement(children: .contain)
+            }
+            .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
     }
 
-    /// Measurements stay readable and identifiable. Hits pass through to the wireframe.
+    private var torsoCaption: some View {
+        Text("Illustrative torso")
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+            .foregroundStyle(HomeV2Tokens.Colors.secondary)
+            .padding([.horizontal, .top], HomeV2Tokens.Space.margin)
+            .accessibilityHint("Not a progress photo or body-fat estimate")
+            .accessibilityIdentifier("home_v2_body_stage")
+    }
+
     private var savedGraphic: some View {
         VStack(spacing: 0) {
             if let bodyFat {
@@ -477,37 +478,20 @@ struct HomeV2DataHero: View {
     }
 
     private func bodyFatGraphic(_ reading: HomeV2EditorialPolicy.BodyFatReading) -> some View {
-        VStack(spacing: HomeV2Tokens.Space.compact) {
-            GeometryReader { geometry in
-                let diameter = min(geometry.size.width, geometry.size.height)
-                ZStack {
-                    Circle().stroke(HomeV2Tokens.Colors.border, lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(reading.percentage / 100))
-                        .stroke(HomeV2Tokens.Metric.bodyFat, style: StrokeStyle(lineWidth: 12, lineCap: .butt))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: HomeV2Tokens.Space.tight) {
-                        Text(String(format: "%.1f%%", reading.percentage))
-                            .scaledSystemFont(
-                                size: HomeV2Tokens.TypeSize.progressValue,
-                                weight: .semibold,
-                                relativeTo: .largeTitle
-                            )
-                            .minimumScaleFactor(0.5)
-                            .lineLimit(1)
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        Text("body fat by weight")
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(20)
-                }
-                .frame(width: diameter, height: diameter)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
+            Text(String(format: "%.1f%%", reading.percentage))
+                .font(HomeV2Tokens.Editor.display(size: 54, weight: .semibold, relativeTo: .largeTitle))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+            Text("Body fat by weight")
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
         }
-        .padding(44)
+        .padding(.horizontal, HomeV2Tokens.Space.margin)
+        .padding(.bottom, JovieTokens.minimumHitTarget)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Body fat \(String(format: "%.1f", reading.percentage)) percent. \(reading.caption).")
         .accessibilityIdentifier("home_v2_body_fat_graphic")
@@ -611,11 +595,11 @@ struct HomeV2DataHero: View {
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(metric == nil ? "home_v2_day_zero" : "home_v2_empty_graphic")
-            Spacer(minLength: 0)
             Text("No weight or body fat logged.")
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
         .padding(HomeV2Tokens.Space.margin)
     }

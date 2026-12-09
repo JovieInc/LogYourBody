@@ -16,7 +16,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testPhotoOfflineAtLargestTextKeepsDockPinnedAndDetailsReachable() {
         let app = launch(photo: true, state: "Offline", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "photo-offline-largest-text")
-        assertReachableByScrolling("home_v2_all_photos_row", in: app)
+        assertReachableByScrolling("home_v2_add_weekly_photo", in: app)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "photo-offline-largest-text-scrolled")
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
@@ -26,7 +26,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launch(photo: true, state: "HealthOff", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "photo-health-off-largest-text")
         assertHealthLabelCanWrap(in: app)
-        assertReachableByScrolling("home_v2_all_photos_row", in: app)
+        assertReachableByScrolling("home_v2_add_weekly_photo", in: app)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "photo-health-off-largest-text-scrolled")
     }
 

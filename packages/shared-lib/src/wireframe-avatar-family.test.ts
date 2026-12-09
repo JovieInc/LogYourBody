@@ -19,6 +19,8 @@ const assetPath = `${root}/apps/ios/LogYourBody/Resources/WireframeAvatarFamily.
 const stagePath = `${root}/apps/ios/LogYourBody/Components/WireframeAvatarStage.swift`;
 const familyPath = `${root}/apps/ios/LogYourBody/Components/WireframeAvatarFamily.swift`;
 const heroPath = `${root}/apps/ios/LogYourBody/Views/HomeV2/HomeV2Surface.swift`;
+const rendererPath = `${root}/apps/ios/LogYourBody/Components/AvatarBodyRenderer.swift`;
+const pagerPath = `${root}/apps/ios/LogYourBody/Views/HomeV2/HomeV2TimelinePager.swift`;
 const timelinePath = `${root}/apps/ios/LogYourBody/Views/DashboardViewLiquid+Components.swift`;
 const emptyStageTestPath = `${root}/apps/ios/LogYourBodyUITests/LogYourBodyUITests.swift`;
 
@@ -122,10 +124,14 @@ it('starts Home reachability swipes below the wireframe rotation surface', () =>
   expect(source).toContain('XCTAssertTrue(viewport.contains(target.frame),');
 });
 
-it('keeps the wireframe on the existing Home stage without removing the empty-stage repair', () => {
+it('keeps generated geometry out of the default Home stage without removing the empty-stage repair', () => {
   const stage = readFileSync(stagePath, 'utf8');
   const family = readFileSync(familyPath, 'utf8');
   const hero = readFileSync(heroPath, 'utf8');
+  const [, bodyStage = ''] = readFileSync(rendererPath, 'utf8').split(
+    'struct HomeV2BodyStage: View {',
+  );
+  const pager = readFileSync(pagerPath, 'utf8');
   const timeline = readFileSync(timelinePath, 'utf8');
   const emptyStage = readFileSync(emptyStageTestPath, 'utf8');
   expect(stage).toContain('static let dragGain = 0.008');
@@ -140,9 +146,18 @@ it('keeps the wireframe on the existing Home stage without removing the empty-st
   expect(stage).not.toContain('bodyFatPercentage');
   expect(stage).not.toContain('AvatarBodyFatCatalog');
   expect(family).toContain('crossTopology');
-  expect(hero).toContain('WireframeAvatarStage');
+  expect(bodyStage).toContain('AvatarBodyRenderer(');
+  expect(bodyStage).toContain('bodyFatPercentage: nil');
+  expect(bodyStage).toContain('WireframeAvatarStorage.presentation');
+  expect(bodyStage).not.toContain('WireframeAvatarStage(');
+  expect(hero).toContain('if showsTorso { HomeV2BodyStage() }');
+  expect(hero).toContain('Illustrative torso');
+  expect(hero).not.toContain('WireframeAvatarStage(');
   expect(hero).toContain('home_v2_day_zero');
-  expect(timeline).toContain('WireframeAvatarStage');
+  expect(pager).toContain('showsTorso: false');
+  expect(pager).toContain('PersonalBodyCanvas(');
+  expect(timeline).toContain('HomeV2BodyStage()');
+  expect(timeline).not.toContain('WireframeAvatarStage(');
   expect(timeline).toContain('launch_timeline_add_photo');
   expect(emptyStage).toContain('func testEmptyPhotoStageOpensAttachSheetForThatDay');
 });

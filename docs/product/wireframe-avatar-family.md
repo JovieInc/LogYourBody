@@ -17,9 +17,9 @@ The asset file records the model version, topology id, parameter ranges, license
 
 ## Home
 
-The selectable male or female wireframe is the drawing for a Home day without a photo. It uses the existing empty stage and does not change that stage's height. `launch_timeline_add_photo` stays, so the no-photo repair does not wait on this family. Presentation is an explicit device preference. It is not inferred from a profile field or an uploaded image. Missing measurements do not create a body-fat value.
+Home uses a bundled torso illustration for a day without a progress photo, not the live geometry from this family. The illustration uses the existing device presentation preference and never takes a body-fat value, profile field, or uploaded image as input. The reserved stage height and `launch_timeline_add_photo` stay unchanged. Loading or unavailable progress photos show saved data, not the torso in place of the saved photo.
 
-Claims stay inside [body-composition visual claims](body-composition-visual-claims.md) and [body-shape calibration](body-shape-calibration.md). Photo visibility stays inside [home photo visibility](home-photo-visibility.md). The shape panel states the illustrative claim. A body-fat percentage does not drive these sliders. Background strength and wireframe appearance stay inside [selfie background and wireframe](selfie-background-wireframe.md).
+This mesh family remains available for the separately controlled Estimated 3D mode. Claims stay inside [body-composition visual claims](body-composition-visual-claims.md) and [body-shape calibration](body-shape-calibration.md). Photo visibility stays inside [home photo visibility](home-photo-visibility.md). A body-fat percentage does not drive the illustration or these sliders. Background strength and wireframe appearance stay inside [selfie background and wireframe](selfie-background-wireframe.md).
 
 ## Evidence
 

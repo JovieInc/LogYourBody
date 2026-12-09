@@ -13,6 +13,26 @@ import UIKit
 
 
 final class PhotoTimelineHUDPolicyTests: XCTestCase {
+    func testIllustrativeTorsoDefaultsResolveToBundledArtwork() {
+        for stored in ["male", "female", "unexpected"] {
+            let gender = WireframeAvatarMotion.presentation(stored: stored)
+            let name = AvatarBodyFatCatalog.match(bodyFatPercentage: nil, gender: gender).assetName
+            XCTAssertNotNil(UIImage(named: name)?.cgImage, "The Home torso asset \(name) must be bundled")
+        }
+    }
+
+    func testIllustrativeTorsoFitsCompactStagesAndDoesNotStretchAcrossTablet() {
+        let compact = CGSize(width: 320, height: 200)
+        let portrait = HomeV2BodyStage.portraitSize(in: compact)
+        XCTAssertGreaterThan(portrait.width, compact.width / 2)
+        XCTAssertLessThan(portrait.width, compact.width)
+        XCTAssertGreaterThan(portrait.height, compact.height / 2)
+        XCTAssertLessThanOrEqual(portrait.height + HomeV2Tokens.Space.compact, compact.height)
+        XCTAssertEqual(HomeV2BodyStage.portraitSize(in: .zero), .zero)
+        let tablet = CGSize(width: 1_024, height: 540)
+        XCTAssertLessThan(HomeV2BodyStage.portraitSize(in: tablet).width, tablet.width / 2)
+    }
+
     func testPhotoTimelineHUDIsDefaultV1Surface() {
         XCTAssertTrue(PhotoTimelineHUDPolicy.defaultShowsPhotoTimelineHUD)
         XCTAssertTrue(PhotoTimelineHUDPolicy.shouldShowPhotoTimelineHUD())
