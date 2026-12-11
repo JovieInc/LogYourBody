@@ -275,15 +275,17 @@ extension DashboardViewLiquid {
     }
 
     func presentHomeV2LogSheet(for date: Date = Date(), initialTab: Int = 0) {
-        let existing = homeV2Metric(on: date)
+        HapticManager.shared.selection()
+        let newestFirst = bodyMetrics
+        let localDate = BodyMetricLocalDate.key(for: date)
+        let existing = newestFirst.first { $0.localDate == localDate }
         let latestKilograms = existing?.weight.flatMap {
             HomeV2WeightQuality.isWithinSupportedLoggingRange($0) ? $0 : nil
-        } ?? bodyMetrics.filter {
+        } ?? newestFirst.first {
             $0.date <= date && HomeV2WeightQuality.isWithinSupportedLoggingRange($0.weight)
-        }.max { $0.date < $1.date }?.weight
+        }?.weight
         let initial = latestKilograms.map { convertWeight($0, to: currentMeasurementSystem) ?? $0 }
             ?? HomeV2WeightStepPolicy.defaultValue(unit: homeV2DisplayUnit)
-        HapticManager.shared.selection()
         presentAddEntrySheet(
             initialTab: initialTab,
             date: date,
