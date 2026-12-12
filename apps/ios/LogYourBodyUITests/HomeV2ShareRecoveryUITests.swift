@@ -5,6 +5,44 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testOfflineWeightSaveFailureRetriesWithoutChangingTheDraft() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+            "-lybUITestHomeV2OfflineFixture", "-lybUITestFailFirstWeightSave",
+            "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock"
+        ]
+        app.forwardActualXCTestContext()
+        app.launch()
+
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
+        XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
+        app.segmentedControls.firstMatch.buttons["Weight"].tap()
+        app.buttons["home_v2_log_sheet_plus"].tap()
+        let field = app.textFields["home_v2_log_sheet_value"]
+        let draft = try XCTUnwrap(field.value as? String)
+        let save = app.buttons["home_v2_log_sheet_save"]
+        save.tap()
+
+        let receipt = app.descendants(matching: .any)["home_v2_logged_sentence"]
+        let failure = app.alerts["Something went wrong"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(failure.staticTexts["Your weight could not be saved. Try again."].exists)
+        XCTAssertFalse(receipt.exists)
+        capture(app, named: "weight-save-failed")
+        failure.buttons["OK"].tap()
+        XCTAssertEqual(field.value as? String, draft)
+        XCTAssertTrue(save.isEnabled, "The same valid draft can be saved again")
+        save.tap()
+
+        XCTAssertTrue(receipt.waitForExistence(timeout: 10))
+        XCTAssertTrue(receipt.label.contains(draft))
+        XCTAssertTrue(app.buttons["home_v2_undo"].exists)
+        capture(app, named: "weight-save-retried")
+    }
+
     func testLaunchJourneyAtLargestTextKeepsMenuAndOutcomeEditorReachable() {
         let app = XCUIApplication()
         app.launchArguments = [

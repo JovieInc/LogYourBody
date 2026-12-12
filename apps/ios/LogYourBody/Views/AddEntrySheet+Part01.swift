@@ -38,6 +38,10 @@ var usesAccessibleBodyFatLayout: Bool {
         isHomeV2LogEntry && selectedTab == 1 && dynamicTypeSize.isAccessibilitySize
     }
 
+    private var usesAccessibleWeightLayout: Bool {
+        isHomeV2WeightEntry && dynamicTypeSize.isAccessibilitySize
+    }
+
 var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -58,9 +62,11 @@ var body: some View {
                 .padding(.vertical, 12)
                 .accessibilityLabel("Entry type selector")
                 .accessibilityHint("Select the type of entry you want to add")
+                .disabled(isHomeV2WeightEntry && isSavingEntry)
 
-                if !usesAccessibleBodyFatLayout {
+                if !usesAccessibleBodyFatLayout && !usesAccessibleWeightLayout {
                     entryDatePicker
+                        .disabled(isHomeV2WeightEntry && isSavingEntry)
                 }
 
                 Divider()
@@ -82,6 +88,7 @@ var body: some View {
                             EmptyView()
                         }
                     }
+                    .disabled(isHomeV2WeightEntry && isSavingEntry)
                     .accessibilityIdentifier(isHomeV2WeightEntry ? "home_v2_log_sheet_content" : "add_entry_content")
                     .clipped()
                 }
@@ -237,30 +244,6 @@ var body: some View {
         }
         .padding(.horizontal, JovieTokens.screenInset)
         .padding(.vertical, 8)
-    }
-
-    @ViewBuilder
-    private var entrySaveButton: some View {
-        let configuration = ButtonConfiguration(
-            style: .custom(background: .jovieAction, foreground: .jovieActionText),
-            size: .large,
-            isLoading: isProcessingPhotos || isSavingEntry,
-            isEnabled: canSave && !isProcessingPhotos && !isSavingEntry,
-            fullWidth: true,
-            cornerRadius: 9_999
-        )
-        if usesAccessibleBodyFatLayout {
-            BaseButton(configuration: configuration, action: saveEntry) {
-                Text(saveButtonText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else if isHomeV2WeightEntry {
-            BaseButton(saveButtonText, configuration: configuration, action: saveEntry)
-                .keyboardShortcut(.defaultAction)
-        } else {
-            BaseButton(saveButtonText, configuration: configuration, action: saveEntry)
-        }
     }
 
 // MARK: - GLP-1 Entry View
@@ -620,8 +603,10 @@ func glp1DoseHistoryRow(_ log: Glp1DoseLog) -> some View {
 
     private var homeV2WeightEntryView: some View {
         VStack(spacing: 24) {
-            // Value and unit share one row so the reading cannot paint over the unit.
-            HStack(alignment: .center, spacing: 12) {
+            let valueLayout = usesAccessibleWeightLayout
+                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: HomeV2Tokens.Space.tight))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: HomeV2Tokens.Space.row))
+            valueLayout {
                 TextField("0.0", text: $weight)
                     .keyboardType(.decimalPad)
                     .font(.system(.largeTitle, design: .rounded, weight: .semibold))
@@ -674,6 +659,10 @@ func glp1DoseHistoryRow(_ log: Glp1DoseLog) -> some View {
             .font(.appBodySmall)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+
+            if usesAccessibleWeightLayout {
+                entryDatePicker
+            }
 
             Button {
                 selectedTab = 1

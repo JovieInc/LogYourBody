@@ -24,7 +24,7 @@ func updateWeightUnit(from previous: String, to current: String) {
     var canSave: Bool {
         switch selectedTab {
         case 0:
-            return !weight.isEmpty && Double(weight) != nil && weightError == nil
+            return (try? ValidationService.shared.validateWeight(weight, unit: resolvedWeightUnit)) != nil
         case 1:
             return !bodyFat.isEmpty && Double(bodyFat) != nil && bodyFatError == nil
         case 2:
@@ -94,8 +94,10 @@ var saveButtonText: String {
 
 func saveWeight(userId: String) {
         do {
-            let validatedWeight = try ValidationService.shared.validateWeight(weight, unit: resolvedWeightUnit)
-            let weightInKg = resolvedWeightUnit == "lbs" ? validatedWeight.lbsToKg : validatedWeight
+            let unit = resolvedWeightUnit
+            let date = selectedDate
+            let validatedWeight = try ValidationService.shared.validateWeight(weight, unit: unit)
+            let weightInKg = unit == "lbs" ? validatedWeight.lbsToKg : validatedWeight
 
             weightError = nil
             isSavingEntry = true
@@ -104,8 +106,14 @@ func saveWeight(userId: String) {
                 defer { isSavingEntry = false }
 
                 do {
+                    #if DEBUG
+                    if failFirstWeightSave {
+                        failFirstWeightSave = false
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    #endif
                     let savedResult = try await PhotoMetadataService.shared.createOrUpdateMetricsWithResult(
-                        for: selectedDate,
+                        for: date,
                         weight: weightInKg,
                         userId: userId
                     )
@@ -118,7 +126,7 @@ func saveWeight(userId: String) {
                     trackEntrySaved(
                         type: "weight",
                         properties: [
-                            "unit": resolvedWeightUnit
+                            "unit": unit
                         ]
                     )
                     HapticManager.shared.successAction()
@@ -128,10 +136,8 @@ func saveWeight(userId: String) {
                     dismiss()
                 } catch {
                     guard isPresentationCurrent else { return }
-                    handleValidationError(
-                        .invalidWeight("Your weight could not be saved. Try again."),
-                        for: .weight
-                    )
+                    errorMessage = "Your weight could not be saved. Try again."
+                    showError = true
                 }
             }
         } catch let error as ValidationError {

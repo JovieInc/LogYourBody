@@ -205,10 +205,41 @@ struct AddEntrySheet: View {
     @State var showError = false
     @State var errorMessage = ""
     @State var isSavingEntry = false
+    #if DEBUG
+    @State var failFirstWeightSave = ProcessInfo.processInfo.arguments.contains("-lybUITestFailFirstWeightSave")
+    #endif
     @State var showDeletePhotosPrompt = false
     @State var sheetDetent = NativeSheetPresentationPolicy.initialDetent(for: .addEntry)
     @AppStorage(Constants.deletePhotosAfterImportKey) var deletePhotosAfterImport = false
     @AppStorage(Constants.hasPromptedDeletePhotosKey) var hasPromptedDeletePhotos = false
+
+    @ViewBuilder
+    var entrySaveButton: some View {
+        let configuration = ButtonConfiguration(
+            style: .custom(background: .jovieAction, foreground: .jovieActionText),
+            size: .large,
+            isLoading: isProcessingPhotos || isSavingEntry,
+            isEnabled: canSave && !isProcessingPhotos && !isSavingEntry,
+            fullWidth: true,
+            cornerRadius: 9_999
+        )
+        if usesAccessibleBodyFatLayout {
+            BaseButton(configuration: configuration, action: saveEntry) {
+                Text(saveButtonText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else if isHomeV2WeightEntry {
+            BaseButton(configuration: configuration, action: saveEntry) {
+                Text(saveButtonText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .keyboardShortcut(.defaultAction)
+            .accessibilityValue(isSavingEntry ? "Saving weight" : "")
+        } else {
+            BaseButton(saveButtonText, configuration: configuration, action: saveEntry)
+        }
+    }
 
     // MARK: - Validation Functions
 
