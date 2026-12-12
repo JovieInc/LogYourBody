@@ -343,7 +343,7 @@ print(json.dumps({'accepted': 1, 'rejected': len(failures)}))
       execFileSync('ruby', [script], { encoding: 'utf8', timeout: 20_000 }),
     );
     expect(result.identity).toBe('Apple Distribution');
-    expect(result.cases).toBe(12);
+    expect(result.cases).toBe(13);
   });
   // The Ruby/project check took 6.2s on CI; bound the subprocess below the test budget.
   it('resolves the rest-timer exclusion project path absolutely from the release Fastfile', () => {

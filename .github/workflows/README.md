@@ -185,12 +185,18 @@ When advisory review finds a noncritical issue, open a focused follow-up PR or i
 
 ### Shared Mac qualification
 
-The required `iOS` and `iOS Launch Quality Gate` jobs always use standard hosted
-`macos-15`. Their execution and signing paths are independent of shared Mac
-availability, heartbeat state, and `MAC_RUNNER`; setting that variable cannot
-reroute either required job. Existing tests and quality gates remain required.
+Hosted iOS build jobs use GitHub's standard `xcode-27` image and the exact
+version in [`.xcode-version`](../../.xcode-version). Self-hosted `jovie-mac`
+build jobs require that version at `/Applications/Xcode_<version>.app` or as
+the system-selected Xcode. Setup verifies the version without changing the
+machine's global selection. Check the hosted image inventory and update
+the diagnostics trust digests when changing the pin or SDK checker.
 
-The shared self-hosted Mac pool is retired; the manual heartbeat and setup canary have been removed.
+The SDK check uses Apple's current floor (iOS 26 since April 28, 2026) and
+warns 60 days before the next floor. Apple announced April 2027 without a day,
+so the check conservatively starts requiring iOS 27 on April 1 UTC. Fastlane
+checks `DTSDKName` in the actual IPA again before a binary upload; submitting
+or distributing an existing App Store Connect build does not upload an IPA.
 
 CI tests this hosted policy and the diagnostic heartbeat helpers with Bashcov
 4.0.0, requiring at least 80% executed-line coverage for each helper. The coverage

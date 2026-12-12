@@ -66,7 +66,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    runs-on: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(github.workflow_ref, format('{0}/.github/workflows/ios-quality.yml@', github.repository))) && inputs.mac-child && fromJSON('["self-hosted","macOS","ARM64","jovie-mac"]') || 'macos-15' }}
+    runs-on: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(github.workflow_ref, format('{0}/.github/workflows/ios-quality.yml@', github.repository))) && inputs.mac-child && fromJSON('["self-hosted","macOS","ARM64","jovie-mac"]') || 'xcode-27' }}
     # Setup allowance (4m) plus one 57-minute audit plus the 8-minute performance cap.
     timeout-minutes: 69
     steps:
@@ -100,9 +100,7 @@ jobs:
         id: receipt-xcode
         if: ${{ runner.environment == 'github-hosted' && !inputs.static-audits && ((inputs.receipt-mode == 'ci' && github.event_name == 'pull_request') || (inputs.receipt-mode == 'canary' && github.event_name == 'schedule' && github.ref == 'refs/heads/main')) }}
         continue-on-error: true
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: 'latest-stable'
+        run: python3 -I scripts/ios/app-store-sdk.py setup
 
       - name: Resolve Launch Quality receipt
         id: launch-receipt
@@ -135,7 +133,6 @@ jobs:
         if: steps.launch-receipt.outputs.reused != 'true'
         uses: ./.github/actions/setup-ios-build
         with:
-          xcode-version: 'latest-stable'
           working-directory: apps/ios
           setup-ruby: 'true'
           create-config-files: 'true'
