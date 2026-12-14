@@ -462,12 +462,15 @@ final class BodyScoreShareCardTests: XCTestCase {
                 diagnosticName: "score-only-preview-\(aspect.rawValue)"
             )
             try assertScoreOnlyCopy(previewLines, score: "74", aspect: aspect)
-            assertHeroParity(
-                export: lines,
-                preview: previewLines,
-                score: "74",
-                aspect: aspect
-            )
+            let exportBounds = try ShareCardRenderOracle.scoreBounds(export)
+            let previewBounds = try ShareCardRenderOracle.scoreBounds(preview)
+            XCTAssertTrue(ShareCardRenderOracle.matchesHeroParity(previewBounds, exportBounds),
+                          "\(aspect.rawValue): preview \(previewBounds), export \(exportBounds)")
+            if aspect == .square {
+                let clipped = ShareCardRenderOracle.removing(CGRect(x: 0.02, y: 0.36, width: 0.2, height: 0.24), from: preview)
+                let clippedBounds = try ShareCardRenderOracle.scoreBounds(clipped)
+                XCTAssertFalse(ShareCardRenderOracle.matchesHeroParity(clippedBounds, exportBounds))
+            }
         }
     }
 
@@ -511,7 +514,13 @@ final class BodyScoreShareCardTests: XCTestCase {
             )
             let avatarText = try recognizedShareText(avatarImage, diagnosticName: "avatar-opt-in-\(aspect.rawValue)")
             XCTAssertTrue(avatarText.lowercased().contains("illustrative"))
-            XCTAssertTrue(avatarText.lowercased().contains("not body fat"))
+            if aspect == .square {
+                XCTAssertTrue(try ShareCardRenderOracle.hasSquareAvatarDisclosure(avatarImage))
+                XCTAssertFalse(try ShareCardRenderOracle.hasSquareAvatarDisclosure(
+                    ShareCardRenderOracle.removing(ShareCardRenderOracle.avatarDisclosure, from: avatarImage)))
+            } else {
+                XCTAssertTrue(avatarText.lowercased().contains("not body fat"))
+            }
             XCTAssertFalse(avatarText.lowercased().contains("private"))
             let minimumAvatarSamples = blueSampleCount(try renderFixture(
                 makeScorePayload(),
@@ -813,11 +822,17 @@ final class BodyScoreShareCardTests: XCTestCase {
                 XCTAssertGreaterThan(png.count, 1_000)
                 let text = try recognizedShareText(
                     decoded, diagnosticName: "contextual-\(kind.rawValue)-\(aspect.rawValue).png")
+                let isolatedSteps = kind == .steps && aspect == .story
+                let checkedSteps = isolatedSteps ? try ShareCardRenderOracle.hasSeparatedStoryStepsLabels(decoded) : nil
+                if isolatedSteps {
+                    XCTAssertFalse(try ShareCardRenderOracle.hasSeparatedStoryStepsLabels(
+                        ShareCardRenderOracle.removing(ShareCardRenderOracle.stepUnit, from: decoded)))
+                }
                 let expected = expectation.value.filter(\.isNumber)
                 XCTAssertTrue(text.filter(\.isNumber).contains(expected), "Export must contain selected value for \(kind)")
                 XCTAssertFalse(text.lowercased().contains("body score"))
                 XCTAssertEqual(
-                    pngTruthMismatches(text, expected: expectation), [],
+                    pngTruthMismatches(text, expected: expectation, checkedSteps: checkedSteps), [],
                     "\(kind.rawValue)/\(aspect.rawValue): \(text)"
                 )
             }
@@ -1422,7 +1437,7 @@ final class BodyScoreShareCardTests: XCTestCase {
         return try recognizedShareText(decoded, diagnosticName: name)
     }
 
-    private func pngTruthMismatches(_ text: String, expected: SharePNGTruth) -> Set<String> {
+    private func pngTruthMismatches(_ text: String, expected: SharePNGTruth, checkedSteps: Bool? = nil) -> Set<String> {
         let lower = text.lowercased()
         let compact = lower.filter { $0.isLetter || $0.isNumber }
         let normalized = lower.replacingOccurrences(of: ",", with: "")
@@ -1440,7 +1455,7 @@ final class BodyScoreShareCardTests: XCTestCase {
         let hasSteps = !stepWords.isEmpty
         if expected.unit == "kg" && !hasKilograms { mismatches.insert("unit") }
         // The uppercase metric title cannot substitute for the separate steps unit label.
-        if expected.unit == "steps" && stepWords.count < 2 { mismatches.insert("unit") }
+        if expected.unit == "steps" && !(checkedSteps ?? (stepWords.count >= 2)) { mismatches.insert("unit") }
         if expected.unit == "%" && !lower.contains("%") { mismatches.insert("unit") }
         if expected.unit != "kg" && hasKilograms { mismatches.insert("unit") }
         if expected.unit != "steps" && hasSteps { mismatches.insert("unit") }
@@ -1695,25 +1710,6 @@ final class BodyScoreShareCardTests: XCTestCase {
         let gap = brand.box.minY - hero.box.maxY
         XCTAssertGreaterThan(gap, -0.03, "Brand overlaps the score on \(aspect.rawValue)", file: file, line: line)
         XCTAssertLessThan(gap, 0.20, "Header and score are split by empty space on \(aspect.rawValue)", file: file, line: line)
-    }
-
-    private func assertHeroParity(
-        export: [RecognizedShareLine],
-        preview: [RecognizedShareLine],
-        score: String,
-        aspect: BodyScoreShareAspect,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        guard let exported = try? heroLine(export, score: score),
-              let previewed = try? heroLine(preview, score: score) else {
-            XCTFail("Missing hero line for \(aspect.rawValue)", file: file, line: line)
-            return
-        }
-        XCTAssertEqual(previewed.box.midX, exported.box.midX, accuracy: 0.02, file: file, line: line)
-        XCTAssertEqual(previewed.box.midY, exported.box.midY, accuracy: 0.02, aspect.rawValue, file: file, line: line)
-        XCTAssertEqual(previewed.box.width, exported.box.width, accuracy: 0.025, file: file, line: line)
-        XCTAssertEqual(previewed.box.height, exported.box.height, accuracy: 0.02, aspect.rawValue, file: file, line: line)
     }
 
     private func assertTextInsideSafeMargins(

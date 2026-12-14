@@ -180,7 +180,7 @@ test('a red or unknown post-merge Launch Quality holds native merge groups on La
 });
 
 test('every input the iOS jobs read selects iOS; JS-only roots do not', () => {
-  const native = [
+  const native = ['.xcode-version',
     'apps/ios/LogYourBody.xcodeproj/project.pbxproj',
     'scripts/ios/launch-quality-audit.sh',
     '.github/actions/setup-ios-build/action.yml',
@@ -265,7 +265,7 @@ function jobBlock(name) {
 test('StoreKit evidence runs on every main push and gates native changes', () => {
   const storekit = jobBlock('ios_storekit');
   assert.match(storekit, /if: github\.event_name == 'push' \|\| \(github\.event_name == 'merge_group' && needs\.detect-changes\.outputs\.ios_changed == 'true'\)/);
-  assert.match(storekit, /runs-on: macos-15/);
+  assert.match(storekit, /runs-on: xcode-27/);
   assert.match(storekit, /run: bash scripts\/ios\/storekit-purchase-restore\.sh/);
   assert.match(storekit, /if: always\(\)[\s\S]*actions\/upload-artifact/);
   assert.match(jobBlock('ci-summary'), /needs: \[.*ios_storekit[,\]]/);

@@ -44,6 +44,12 @@ platform :ios do
     value
   end
 
+  verify_ipa_sdk = lambda do |ipa|
+    UI.user_error!("An explicit IPA is required to verify the App Store SDK") if ipa.to_s.empty?
+    path = File.expand_path(ipa, File.expand_path("..", __dir__))
+    sh("python3", "-I", File.expand_path("../../../scripts/ios/app-store-sdk.py", __dir__), "ipa", path)
+    path
+  end
   testflight_upload_options = lambda do |ipa:, groups:, distribute_external:, changelog: nil, skip_waiting_for_build_processing: false, distribute_only: false, app_version: nil, build_number: nil|
     options = {
       # Pilot cannot assign tester groups until Apple has processed the build.
@@ -55,7 +61,7 @@ platform :ios do
       groups: groups,
       distribute_external: distribute_external
     }
-    options[:ipa] = ipa unless ipa.to_s.empty?
+    options[:ipa] = verify_ipa_sdk.call(ipa) unless distribute_only
     options[:changelog] = changelog unless changelog.nil?
     options[:distribute_only] = true if distribute_only
     options[:app_version] = app_version unless app_version.to_s.empty?

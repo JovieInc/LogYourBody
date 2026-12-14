@@ -145,7 +145,7 @@ test('enclosing release budget preserves native caps', () => {
   assert.ok(timeoutMinutes(wait, 'Validate Release') * 60 > configured);
 
   const bind = jobSection(release, 'bind-release-version');
-  assert.match(bind, /runs-on:\s*macos-26/);
+  assert.match(bind, /runs-on:\s*xcode-27/);
   assert.match(bind, /xcodebuild/);
   assert.match(bind, /PINNED_VERSION/);
   assert.match(bind, /MARKETING_VERSION/);

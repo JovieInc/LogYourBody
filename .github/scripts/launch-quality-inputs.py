@@ -20,6 +20,7 @@ TREE_INPUTS = (
 )
 FILE_INPUTS = (
     ".gitattributes",
+    ".xcode-version",
     ".github/workflows/ci.yml",
     ".github/workflows/ios-quality.yml",
     ".github/workflows/ios-post-merge-quality.yml",
