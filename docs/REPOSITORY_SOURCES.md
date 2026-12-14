@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4d3684ea041cda28b7469edd3a9d2428d2256401aca5cc5a3e7609da237d7bc6`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `09c705c34b37c7f132d407f141cc08140e9f1f56da085c940e29a59ab1af6d97`)
 
 ### `package.json`: packageManager
 
@@ -270,7 +270,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "@commitlint/cli": "^19.8.1",
+  "@commitlint/cli": "^21.3.0",
   "@commitlint/config-conventional": "^21.3.0",
   "@typescript-eslint/eslint-plugin": "^8.74.0",
   "@typescript-eslint/parser": "^8.74.0",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `20539d406c5251ffc412bcfeaf45cde8364f5895bdcd5fd4fc567008bc13ec52`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `81950bc05b840e12170466eaf2ac1d56a4091b80273b3588a943ea66e9ca1dc2`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
