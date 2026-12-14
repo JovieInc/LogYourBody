@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `f72c6bba97558868fa920687e12fa14b768a7467281de904e3f005313c9c6aaa`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `ff175a5b1ecf31887a228a70c0cf529523ade5d01f90f8dc6ea8af8a071950ce`)
 
 ### `apps/web/package.json`: engines
 
@@ -165,7 +165,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@next/bundle-analyzer": "^16.4.3",
   "@playwright/test": "^1.63.0",
   "@testing-library/dom": "^10.4.2",
-  "@testing-library/jest-dom": "^6.9.1",
+  "@testing-library/jest-dom": "^8.0.0",
   "@testing-library/react": "^16.3.3",
   "@testing-library/user-event": "^14.6.13",
   "@types/jest": "^30.0.0",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `b58c17c0b771303815a50fe40670975b52e77f211384c65ccacb47460685f9c6`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `1c9c5eb69008ee9ba6e7151256f1f81c10150dd31f9db660712de24b19146d9e`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
