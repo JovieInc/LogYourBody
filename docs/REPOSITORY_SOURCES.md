@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `16673e1def3c4fb15bbf3686caf2263756386ac7845b6eebf13cf99373aa8dc9`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `6027e16831fe950ab8b826c65bda755b92c5b05019168d1b7cee6beebcd73ffd`)
 
 ### `apps/web/package.json`: engines
 
@@ -123,7 +123,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "date-fns": "^4.4.0",
   "embla-carousel-react": "^8.6.0",
   "exifr": "^7.1.3",
-  "framer-motion": "^14.0.0",
+  "framer-motion": "^14.14.0",
   "glob": "^14.0.6",
   "idb": "^8.0.4",
   "input-otp": "^1.5.0",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `18729980ea4f184aab26a1cf40b847d848ec7de54d9a613870c00d5b8e4bf869`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `57447e09881b444435d9bf80beba1e04b4a26bbe2e4157dd0d5b904ea5f53fb2`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
