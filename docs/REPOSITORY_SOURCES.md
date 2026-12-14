@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4d3684ea041cda28b7469edd3a9d2428d2256401aca5cc5a3e7609da237d7bc6`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `503ac43e10b48732051905808b854b1e1f18decdee48fa2f675ae654c310875d`)
 
 ### `package.json`: packageManager
 
@@ -260,7 +260,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```json
 {
   "ai": "^7.1.1",
-  "eve": "0.27.13",
+  "eve": "1.9.0",
   "zod": "^4.6.7"
 }
 ```
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `b58c17c0b771303815a50fe40670975b52e77f211384c65ccacb47460685f9c6`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `d14684c2db86e7cc306d18367b0b8cf369d94832bde680f39f334ac028a768af`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
