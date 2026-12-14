@@ -62,7 +62,7 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "rollup": "^4.70.0",
     "turbo": "^2.11.14",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.34.1",
