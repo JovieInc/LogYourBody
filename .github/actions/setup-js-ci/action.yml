@@ -23,3 +23,7 @@ runs:
     - name: Install dependencies
       shell: bash
       run: pnpm install --frozen-lockfile
+
+    - name: Build workspace dependencies for typecheck and Jest
+      shell: bash
+      run: pnpm exec turbo run build --filter=logyourbody^...

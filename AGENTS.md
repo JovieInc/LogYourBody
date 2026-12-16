@@ -22,12 +22,11 @@ Never fix a problem with only a guardrail at one layer. Fix the code that genera
 
 ## Load-bearing constraints
 
-| Constraint                              | Home                                              | When                                                                                 |
-| --------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| CI, checks, monitor→Linear filing       | [ci-and-checks](docs/agents/ci-and-checks.md)     | Monitors, remediation intake, cron, CI edits                                         |
-| JavaScript CI topology (LYB-INV-CI-001) | [ci-and-checks](docs/agents/ci-and-checks.md)     | `.github/workflows/ci.yml` edits; run `node scripts/invariants/ci-test-topology.mjs` |
-| Smart link `/l/{code}` URL shape        | —                                                 | **N/A:** no smart-links generator in this repo (Jovie owns `POST /api/links`)        |
-| iOS / web / monorepo / registry         | [Load context on demand](#load-context-on-demand) | Platform and domain tasks                                                            |
+| Constraint                        | Home                                              | When                                                                          |
+| --------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| CI, checks, monitor→Linear filing | [ci-and-checks](docs/agents/ci-and-checks.md)     | Monitors, remediation, JS topology (LYB-INV-CI-001)                           |
+| Smart link `/l/{code}` URL shape  | —                                                 | **N/A:** no smart-links generator in this repo (Jovie owns `POST /api/links`) |
+| iOS / web / monorepo / registry   | [Load context on demand](#load-context-on-demand) | Platform and domain tasks                                                     |
 
 ## Load context on demand
 
@@ -61,5 +60,3 @@ Never fix a problem with only a guardrail at one layer. Fix the code that genera
 - Use root `pnpm` scripts and Turborepo (`pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:ci`, `pnpm build`).
 - After product registry or public-copy changes: `pnpm product:generate` and `pnpm product:check`.
 - iOS validation commands live in [ios](docs/agents/ios.md).
-
-Company canon: JovieInc/ci canon/COMPANY.md (applies in full; this file is the repo delta).
