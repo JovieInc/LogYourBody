@@ -14,7 +14,8 @@
       "path": "docs/agents/ci-and-checks.md",
       "mustInclude": [
         "## Positive monitor → Linear invariant",
-        "remediation:<fingerprint>"
+        "remediation:<fingerprint>",
+        "LYB-INV-CI-001"
       ]
     }
   ]

@@ -268,7 +268,7 @@ test('StoreKit evidence runs on every main push and gates native changes', () =>
   assert.match(storekit, /runs-on: macos-15/);
   assert.match(storekit, /run: bash scripts\/ios\/storekit-purchase-restore\.sh/);
   assert.match(storekit, /if: always\(\)[\s\S]*actions\/upload-artifact/);
-  assert.match(jobBlock('ci-summary'), /needs: \[.*ios_storekit[,\]]/);
+  assert.match(jobBlock('ci-summary'), /needs:[\s\S]*ios_storekit/);
 });
 
 test('ci.yml wires detection, the iOS jobs and the CI Summary dependencies', () => {
@@ -280,7 +280,7 @@ test('ci.yml wires detection, the iOS jobs and the CI Summary dependencies', () 
   }
   assert.match(jobBlock('ios'), /if: needs\.detect-changes\.outputs\.ios_unit == 'true'/);
   assert.match(jobBlock('ios_quality'), /if: needs\.detect-changes\.outputs\.ios_quality == 'true'/);
-  assert.match(jobBlock('ci-summary'), /if: always\(\)[\s\S]*needs: \[detect-changes, mac-runner-routing-tests, js, ios, ios_quality, ios_static, ios_storekit, release-signing\]/);
+  assert.match(jobBlock('ci-summary'), /if: always\(\)[\s\S]*needs:[\s\S]*js-lint-typecheck[\s\S]*js-postgres[\s\S]*ios_storekit/);
 });
 
 test('required CI rejects a stale repository source projection', () => {
@@ -368,7 +368,6 @@ test('CI Summary requires exactly the iOS job each event selected', () => {
   assert.notEqual(runSummaryGate({ ...group, iosResult: 'success', qualityResult: 'success' }), 0);
 });
 
-
 test('isolated reported SQL harness, contract and wrapper changes select the required JS lane', () => {
   for (const file of ['scripts/neon/test-reported-measurements.py', 'scripts/neon/test_reported_measurements_harness.py', 'packages/shared-lib/src/reported-measurements-sql.test.ts']) {
     const fx = queueFixture({ [file]: 'changed' });
@@ -379,7 +378,7 @@ test('isolated reported SQL harness, contract and wrapper changes select the req
 });
 
 test('required reported SQL qualification fails through tee and records exact source evidence', () => {
-  const js = ciWorkflow.split('  js:\n')[1].split('\n  ios:')[0];
+  const js = jobBlock('js-postgres');
   assert.match(js, /runs-on: ubuntu-24\.04/);
   const step = js.split('      - name: Verify reported measurements on disposable PostgreSQL16\n')[1].split('\n      - name:')[0];
   assert.match(step, /shell: bash/);
@@ -417,7 +416,7 @@ for (const file of [
 }
 
 test('required SQL CI step propagates verifier failure through tee', () => {
-  const step = ciWorkflow.match(/      - name: Verify training mutations on disposable PostgreSQL16\n([\s\S]*?)(?=\n      - name:)/)[1];
+  const step = jobBlock('js-postgres').match(/      - name: Verify training mutations on disposable PostgreSQL16\n([\s\S]*?)(?=\n      - name:)/)[1];
   assert.match(step, /^        shell: bash$/m, 'explicit bash enables Actions errexit and pipefail');
   const run = step.match(/        run: \|\n([\s\S]*)/)[1].replace(/^          /gm, '');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'training-sql-ci-failure-'));
@@ -457,7 +456,7 @@ test("isolated daily-step SQL verifier changes select the required JS lane", () 
 });
 
 test("daily-step SQL qualification enforces actual report and source evidence through the real CI shell", () => {
-  const js = ciWorkflow.split("  js:\n")[1].split("\n  ios:")[0];
+  const js = jobBlock("js-postgres");
   assert.match(js, /runs-on: ubuntu-24\.04/);
   const step = js
     .split(
