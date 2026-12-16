@@ -13,7 +13,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { bootstrap, installCorrectionLedgerMergeDriver, installGitHooks, maybeRunCli } from './codex-setup.mjs';
+import {
+  assertRubyPresent,
+  bootstrap,
+  installCorrectionLedgerMergeDriver,
+  installGitHooks,
+  maybeRunCli,
+} from './codex-setup.mjs';
 
 function fixture(t, behavior = '') {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'jovie-codex-')));
@@ -53,6 +59,16 @@ function armHookLayout(root) {
   }
   copyFileSync(resolve('scripts/hooks/verify-git-hooks.sh'), join(root, 'scripts/hooks/verify-git-hooks.sh'));
 }
+
+test('bootstrap requires Ruby for shared-lib guard parity', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'jovie-codex-ruby-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.throws(
+    () => assertRubyPresent({ cwd: root, encoding: 'utf8', env: { PATH: '/empty' } }),
+    /Ruby is required/,
+  );
+  assertRubyPresent({ cwd: root, encoding: 'utf8', env: process.env });
+});
 
 test('installs the correction ledger merge driver in a git checkout', (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'jovie-codex-driver-')));
@@ -372,7 +388,10 @@ test('fails closed on missing pnpm, wrong package manager, and failed version pr
     assert.throws(() => bootstrap(root, env), /pnpm must resolve/);
   }
   const { root } = fixture(t);
-  assert.throws(() => bootstrap(root, { PATH: join(root, 'missing') }), /ENOENT/);
+  assert.throws(
+    () => bootstrap(root, { PATH: `${join(root, 'missing')}:/usr/bin:/bin` }),
+    /ENOENT/,
+  );
 });
 
 test('propagates installer failures and signals', (t) => {
