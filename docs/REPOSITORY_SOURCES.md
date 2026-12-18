@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `203f70c7ec03b523b435bb007fda09ad017c1ddc29a277762dfa5c4658b92daa`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `92e105188abdce2912b3c6b789b811f2f442d2ab8920cb54363e23536131be41`)
 
 ### `apps/web/package.json`: engines
 
@@ -186,11 +186,11 @@ A changed fingerprint requires review of its related documentation; it does not 
   "postcss": "^8.5.34",
   "tailwindcss": "^4.3.3",
   "tsx": "^4.23.15",
-  "typescript": "^5.9.3"
+  "typescript": "^7.0.2"
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `1807594a236c2ad1ebbf2fef00560f161f57c368fdfe105a3203530653820bf4`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a7708cc02b4b8557e39a5fa1026099a866ca3668fce78e4ae024a9589ccc8dd9`)
 
 ### `package.json`: packageManager
 
@@ -285,7 +285,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "prettier-plugin-tailwindcss": "^0.8.1",
   "rollup": "^4.70.0",
   "turbo": "^2.11.14",
-  "typescript": "^5.9.3",
+  "typescript": "^7.0.2",
   "vitest": "^5.1.2"
 }
 ```
@@ -326,7 +326,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `packages/product-registry/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a7af4f5df690199f38ee522d697f57a1138868ebbf565089cf51f2ceb61318b5`)
+- `packages/product-registry/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `2aae5bbe8d87889e17896f1cc565b250cdb13222594548145b1b4633c8e04fce`)
 
 ### `packages/product-registry/package.json`: scripts
 
@@ -351,11 +351,11 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@typescript-eslint/parser": "^8.71.0",
   "eslint": "^9.39.5",
   "prettier": "^3.9.10",
-  "typescript": "^5.9.3"
+  "typescript": "^7.0.2"
 }
 ```
 
-- `packages/shared-lib/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `70426c30534b712cb4f1c3f0d5c9898c6c0982fa755ad21afa93a20fed65bdf3`)
+- `packages/shared-lib/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `0c6c68dbab62cbde1cd3fdcd468fc107d166ca20ab7bf9c21543a9a26515daba`)
 
 ### `packages/shared-lib/package.json`: scripts
 
@@ -382,13 +382,13 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-import": "^2.32.0",
   "eslint-plugin-react": "^7.37.5",
   "eslint-plugin-react-hooks": "^5.2.0",
-  "typescript": "^5.9.3",
+  "typescript": "^7.0.2",
   "vitest": "^5.1.0"
 }
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `4e9d854e0bc50b444d50086d3c4f96d45fc537b7b230116d37919dc6af60374a`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `f156fb9a6490244a5945f03762f5631274b3458b93cfb23638de341e47932499`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
