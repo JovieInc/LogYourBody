@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `203f70c7ec03b523b435bb007fda09ad017c1ddc29a277762dfa5c4658b92daa`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `6822326357c37937445ad5eed1a24365b2df140a6c10f49be3c40e8bb5d2d52d`)
 
 ### `apps/web/package.json`: engines
 
@@ -171,7 +171,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@types/jest": "^30.0.0",
   "@types/js-yaml": "4.0.9",
   "@types/lodash": "^4.17.27",
-  "@types/node": "^20.19.43",
+  "@types/node": "^26.6.11",
   "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
   "@types/ws": "8.18.2",
@@ -355,7 +355,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `packages/shared-lib/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `70426c30534b712cb4f1c3f0d5c9898c6c0982fa755ad21afa93a20fed65bdf3`)
+- `packages/shared-lib/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `9d53412368f8d6912ce31ea9d7c9b88cd46afa6db2e71f5f8e8c847d18022185`)
 
 ### `packages/shared-lib/package.json`: scripts
 
@@ -374,7 +374,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "@types/node": "^22.20.4",
+  "@types/node": "^26.6.11",
   "@typescript-eslint/eslint-plugin": "^8.71.2",
   "@typescript-eslint/parser": "^8.71.0",
   "eslint": "^9.39.5",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `4e9d854e0bc50b444d50086d3c4f96d45fc537b7b230116d37919dc6af60374a`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `41cc3be8e403ad99942f8ae9ccaa9fd26f744c2a2dd912fbd4b96930ba58807b`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
