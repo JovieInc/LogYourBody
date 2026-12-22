@@ -263,6 +263,46 @@ final class DashboardViewModelHealthSyncWiringTests: XCTestCase {
         XCTAssertTrue(vendor.capturedErrors.isEmpty, "A locked read is an expected pause, not an error")
     }
 
+    func testLockedStepReadRecoversOnNextForegroundSyncAfterUnlock() async throws {
+        let (authManager, vendor, reporter) = try stepReadFixture()
+        let locked = NSError(
+            domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue
+        )
+        var isDeviceLocked = true
+        var readCount = 0
+        var writes: [DailyMetrics] = []
+        let viewModel = DashboardViewModel(
+            healthSyncCoordinator: MockHealthSyncCoordinator(),
+            todayStepCountLoader: {
+                readCount += 1
+                if isDeviceLocked { throw locked }
+                return 12_345
+            },
+            dailyStepLoader: { _, _ in nil },
+            dailyStepWriter: { metrics, _ in writes.append(metrics) },
+            errorReporter: reporter
+        )
+
+        await viewModel.syncStepsFromHealthKit(
+            authManager: authManager, realtimeSyncManager: RealtimeSyncManager.shared
+        )
+
+        XCTAssertEqual(readCount, 1)
+        XCTAssertTrue(writes.isEmpty, "The locked attempt must not write a partial count")
+        XCTAssertNil(viewModel.dailyMetrics)
+        XCTAssertTrue(vendor.capturedErrors.isEmpty, "A locked read is an expected pause")
+
+        isDeviceLocked = false
+        await viewModel.syncStepsFromHealthKit(
+            authManager: authManager, realtimeSyncManager: RealtimeSyncManager.shared
+        )
+
+        XCTAssertEqual(readCount, 2, "The next foreground sync must retry the HealthKit read")
+        XCTAssertEqual(writes.map(\.steps), [12_345])
+        XCTAssertEqual(viewModel.dailyMetrics?.steps, 12_345)
+        XCTAssertTrue(vendor.capturedErrors.isEmpty)
+    }
+
     func testOtherStepReadFailuresStillReport() async throws {
         let (authManager, vendor, reporter) = try stepReadFixture()
         let failure = NSError(domain: HKErrorDomain, code: HKError.Code.errorNoData.rawValue)
