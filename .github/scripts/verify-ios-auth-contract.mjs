@@ -9,6 +9,29 @@ const DEFAULT_CLIENT_ID = 'logyourbody-ios';
 const DEFAULT_REDIRECT_URI = 'logyourbody://oauth';
 const APPLE_AUTH_HOST = 'appleid.apple.com';
 const PKCE_CHALLENGE = 'A'.repeat(43);
+// Jovie's auth limiter counts per IP in 60s windows, and hosted macOS runners
+// share IPs. One wait of at most one window clears a throttle we did not cause.
+const MAX_THROTTLE_WAIT_SECONDS = 60;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function throttleWaitSeconds(response) {
+  const header = response.headers.get('retry-after') ?? response.headers.get('x-retry-after');
+  const seconds = /^\d+$/.test(header ?? '') ? Number(header) : MAX_THROTTLE_WAIT_SECONDS;
+  return Math.min(Math.max(seconds, 1), MAX_THROTTLE_WAIT_SECONDS);
+}
+
+// A 429 means the request was refused before it was processed. Retry it once
+// per boundary; a second 429 falls through and fails that boundary's check.
+async function fetchPastThrottle(fetchImpl, wait, boundary, url, init) {
+  const response = await fetchImpl(url, init);
+  if (response.status !== 429) return response;
+  const seconds = throttleWaitSeconds(response);
+  const source = response.headers.has('x-jovie-build') ? 'the Jovie app' : 'the edge';
+  console.error(`${boundary} returned HTTP 429 from ${source}; retrying once in ${seconds}s.`);
+  await wait(seconds * 1000);
+  return fetchImpl(url, init);
+}
 
 function requireStatus(response, expected, boundary) {
   if (response.status !== expected) {
@@ -80,6 +103,7 @@ export async function verifyIOSAuthContract({
   clientID = DEFAULT_CLIENT_ID,
   redirectURI = DEFAULT_REDIRECT_URI,
   outerState = `ios-release-probe-${randomUUID()}`,
+  wait = sleep,
 } = {}) {
   const normalizedIssuer = issuer.replace(/\/$/, '');
   const issuerURL = new URL(normalizedIssuer);
@@ -98,7 +122,7 @@ export async function verifyIOSAuthContract({
     code_challenge_method: 'S256',
   }).toString();
 
-  const authorizeResponse = await fetchImpl(authorizeURL, {
+  const authorizeResponse = await fetchPastThrottle(fetchImpl, wait, 'OAuth authorize', authorizeURL, {
     redirect: 'manual',
     headers: { accept: 'text/html,application/xhtml+xml' },
   });
@@ -115,7 +139,8 @@ export async function verifyIOSAuthContract({
     throw new Error('Live identity page did not preserve the signed native OAuth transaction.');
   }
 
-  const socialResponse = await fetchImpl(new URL(`${normalizedIssuer}/sign-in/social`), {
+  const socialURL = new URL(`${normalizedIssuer}/sign-in/social`);
+  const socialResponse = await fetchPastThrottle(fetchImpl, wait, 'Apple provider start', socialURL, {
     method: 'POST',
     redirect: 'manual',
     headers: {
@@ -140,7 +165,7 @@ export async function verifyIOSAuthContract({
     error: 'access_denied',
     state: innerState,
   }).toString();
-  const callbackResponse = await fetchImpl(callbackProbeURL, {
+  const callbackResponse = await fetchPastThrottle(fetchImpl, wait, 'Apple callback', callbackProbeURL, {
     redirect: 'manual',
     headers: {
       accept: 'text/html',
