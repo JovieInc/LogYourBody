@@ -1,0 +1,43 @@
+name: iOS Store Captures
+
+# Unsigned simulator captures of fixture screens for the store and marketing pages.
+# It has no secrets, no signing and no Apple upload. Push a capture/** branch to run it.
+on:
+  push:
+    branches: ['capture/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture fixture screens
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Select hosted Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Build and capture
+        env:
+          OUT_DIR: ${{ runner.temp }}/store-captures
+        run: bash scripts/ios/capture-store-screens.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ios-store-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/store-captures
+          if-no-files-found: error
+          retention-days: 14
