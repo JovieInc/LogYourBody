@@ -2670,7 +2670,7 @@
       }
     },
     "guard": {
-      "path": "apps/web/src/app/__tests__/experiment-waitlist-landing.test.tsx",
+      "path": "apps/web/src/app/__tests__/waitlist-form.test.tsx",
       "anchor": "records bounded funnel outcomes"
     },
     "level": "codebase",
