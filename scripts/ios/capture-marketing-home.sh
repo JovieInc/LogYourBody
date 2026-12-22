@@ -48,8 +48,8 @@ for attempt in $(seq 1 12); do
   xcrun simctl io "$udid" screenshot --type=png "$WORK_DIR/raw.png" >/dev/null
   current="$(shasum -a 256 "$WORK_DIR/raw.png" | cut -d' ' -f1)"
   if [[ "$attempt" -gt 2 && "$current" == "$previous" ]]; then
-    xcrun simctl spawn "$udid" launchctl list | grep -q "$BUNDLE_ID" \
-      || { echo '::error::LogYourBody is not running'; exit 1; }
+    running="$(xcrun simctl spawn "$udid" launchctl list)"
+    [[ "$running" == *"$BUNDLE_ID"* ]] || { echo '::error::LogYourBody is not running'; exit 1; }
     swift "$ROOT_DIR/scripts/ios/flatten-png.swift" "$WORK_DIR/raw.png" "$OUTPUT"
     echo "Captured $OUTPUT from $(git -C "$ROOT_DIR" rev-parse HEAD)"
     exit 0
