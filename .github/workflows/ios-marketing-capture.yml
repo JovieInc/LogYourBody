@@ -1,0 +1,45 @@
+name: iOS Marketing Capture
+
+# Takes the 1320x2868 Home capture that the website and storefront manifest pin
+# (LYB-430). CI simulators are 1179px wide, so no other run produces it.
+# Read-only: it uploads one PNG and never commits, publishes or reaches Apple.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ios-marketing-capture.yml
+      - scripts/ios/capture-marketing-home.sh
+      - scripts/ios/flatten-png.swift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-marketing-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture Home
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Select hosted Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Capture Home
+        run: scripts/ios/capture-marketing-home.sh "$RUNNER_TEMP/capture/01_APP_IPHONE_65.png"
+
+      - name: Upload the capture
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-marketing-home-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/capture/01_APP_IPHONE_65.png
+          if-no-files-found: error
+          retention-days: 14
