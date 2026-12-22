@@ -456,7 +456,6 @@ struct LogYourBodyApp: App {
             UserDefaults.standard.removeObject(forKey: HomeV2Copy.coachDismissedDefaultsKey)
         }
         let usesPaidFixture = arguments.contains("-lybUITestPaidMVPFixture")
-        let usesWeightLoggerFixture = arguments.contains("-lybUITestWeightLoggerMVPFixture")
         let usesPaywallFixture = arguments.contains("-lybUITestPaywallFixture")
         let usesPaywallPlansFixture = arguments.contains("-lybUITestPaywallPlansFixture")
         let usesFullDashboardFixture = arguments.contains("-lybUITestFullDashboardFixture")
@@ -468,7 +467,6 @@ struct LogYourBodyApp: App {
         guard !RealtimeSyncManager.online(true, arguments) else { return false }
 
         let isSubscribed = usesPaidFixture ||
-            usesWeightLoggerFixture ||
             usesFullDashboardFixture ||
             usesPhotoTimelineHUDFixture ||
             usesBodyScoreOnboardingFixture ||
@@ -488,10 +486,6 @@ struct LogYourBodyApp: App {
             fixtureName = "Full Dashboard UI"
             fixtureEmail = "full-dashboard-ui@example.com"
             fixtureUsername = "full_dashboard_ui"
-        } else if usesWeightLoggerFixture {
-            fixtureName = "Weight Logger UI"
-            fixtureEmail = "weight-logger-ui@example.com"
-            fixtureUsername = "weight_logger_ui"
         } else if isSubscribed {
             fixtureName = "Paid MVP UI"
             fixtureEmail = "paid-mvp-ui@example.com"
@@ -508,8 +502,6 @@ struct LogYourBodyApp: App {
             fixtureSlug = "photo_hud"
         } else if usesFullDashboardFixture {
             fixtureSlug = "full_dashboard"
-        } else if usesWeightLoggerFixture {
-            fixtureSlug = "weight_logger"
         } else {
             fixtureSlug = isSubscribed ? "paid_mvp" : "paywall"
         }

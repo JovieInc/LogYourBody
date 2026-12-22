@@ -76,11 +76,11 @@ enum UIAccessibilityContract {
     /// target so a visual refactor cannot silently rename them.
     static let requiredSourceIdentifiers = [
         "continueWithAppleButton",
-        "mvp_weight_text_field",
-        "mvp_keyboard_save_weight_bar_button",
-        "mvp_weight_saved_message",
-        "mvp_weight_validation_message",
-        "mvp_settings_button",
+        "home_v2_log_weight",
+        "home_v2_log_sheet_value",
+        "home_v2_log_sheet_save",
+        "home_v2_logged_sentence",
+        "home_v2_sidebar_settings",
         "paywall_title",
         "paywall_close_button",
         "subscription_gate_view_plans_button",

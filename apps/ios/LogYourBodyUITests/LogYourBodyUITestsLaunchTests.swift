@@ -46,7 +46,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
             XCTAssertTrue(viewPlans.waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["paywall_title"].exists)
             XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
-            XCTAssertFalse(app.buttons["mvp_settings_button"].exists)
+            XCTAssertFalse(app.buttons["photo_timeline_root_menu"].exists)
             viewPlans.tap()
             XCTAssertTrue(close.waitForExistence(timeout: 5))
             XCTAssertTrue(state.waitForExistence(timeout: 10))
@@ -57,16 +57,13 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testWeightGoalCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settings = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
 
         let tracking = app.descendants(matching: .any)["settings_tracking_link"]
         var swipes = 0
@@ -431,16 +428,13 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testExportCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settings = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
 
         let export = app.buttons["home_v2_settings_export"]
         var swipes = 0

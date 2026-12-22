@@ -169,7 +169,6 @@ class RealtimeSyncManager: ObservableObject {
 
     static let offlineUITestFixtures = [
         "-lybUITestPaidMVPFixture",
-        "-lybUITestWeightLoggerMVPFixture",
         "-lybUITestPaywallFixture",
         "-lybUITestPaywallPlansFixture",
         "-lybUITestFullDashboardFixture",

@@ -23,9 +23,10 @@ echo "verify-ui destination: $DESTINATION"
 
 REQUIRED_IDS=(
   continueWithAppleButton
-  mvp_weight_text_field
-  mvp_keyboard_save_weight_bar_button
-  mvp_settings_button
+  home_v2_log_weight
+  home_v2_log_sheet_value
+  home_v2_log_sheet_save
+  home_v2_sidebar_settings
   paywall_title
   paywall_purchase_button
   paywall_restore_purchases_button

@@ -59,7 +59,6 @@ final class BiometricLockPolicyTests: XCTestCase {
     func testAllSupportedFixturesRequireTheirOwnSyntheticIdentity() {
         let fixtures = [
             "-lybUITestPaidMVPFixture": "paid_mvp",
-            "-lybUITestWeightLoggerMVPFixture": "weight_logger",
             "-lybUITestPaywallFixture": "paywall",
             "-lybUITestPaywallPlansFixture": "paywall",
             "-lybUITestFullDashboardFixture": "full_dashboard",

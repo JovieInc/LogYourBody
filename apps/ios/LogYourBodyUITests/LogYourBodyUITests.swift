@@ -471,49 +471,45 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testPaidMVPWeightEntrySavesWithKeyboardOpen() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
 
-        let weightField = app.textFields["mvp_weight_text_field"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 5))
+        let weightField = app.textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
         weightField.tap()
         weightField.typeText("182.4")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
 
-        let keyboardSaveButton = app.buttons["mvp_keyboard_save_weight_bar_button"]
-        XCTAssertTrue(keyboardSaveButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(keyboardSaveButton.isEnabled)
-        keyboardSaveButton.tap()
+        let saveButton = app.buttons["home_v2_log_sheet_save"]
+        XCTAssertTrue(saveButton.isHittable, "Save must stay above the keyboard")
+        XCTAssertTrue(saveButton.isEnabled)
+        saveButton.tap()
 
-        let savedMessage = app.descendants(matching: .any)["mvp_weight_saved_message"]
-        XCTAssertTrue(savedMessage.waitForExistence(timeout: 8))
-        XCTAssertTrue(savedMessage.label.contains("Saved locally"))
+        let savedMessage = app.descendants(matching: .any)["home_v2_logged_sentence"]
+        XCTAssertTrue(savedMessage.waitForExistence(timeout: 10))
+        XCTAssertTrue(savedMessage.label.contains("182.4"), savedMessage.label)
         XCTAssertFalse(app.staticTexts["Pending"].exists)
-
-        let savedWeight = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "182.4")
-        ).firstMatch
-        XCTAssertTrue(savedWeight.waitForExistence(timeout: 5))
     }
 
     func testPaidMVPWeightEntryRejectsImplausibleWeight() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
 
-        let weightField = app.textFields["mvp_weight_text_field"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 5))
+        let weightField = app.textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
         weightField.tap()
         weightField.typeText("999")
 
-        let validationMessage = app.descendants(matching: .any)["mvp_weight_validation_message"]
+        let validationMessage = app.staticTexts["Weight validation error: Enter a weight between 70 and 660 lbs"]
         XCTAssertTrue(validationMessage.waitForExistence(timeout: 3))
-        XCTAssertEqual(validationMessage.label, "Enter a weight between 70 and 660 lbs")
-
-        let keyboardSaveButton = app.buttons["mvp_keyboard_save_weight_bar_button"]
-        XCTAssertTrue(keyboardSaveButton.waitForExistence(timeout: 3))
-        XCTAssertFalse(keyboardSaveButton.isEnabled)
+        XCTAssertFalse(app.buttons["home_v2_log_sheet_save"].isEnabled)
     }
 
     func testPaywallFixtureShowsRestoreAndLogoutEscapePaths() throws {
@@ -634,7 +630,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testSubscribedMVPSettingsExposeSubscriptionEscapePaths() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -670,7 +666,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileLogoutCancelStaysOnProfile() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -701,7 +697,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileLogoutSignsOutFromPushedDetail() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -767,7 +763,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileEditorProvidesAnEscapeRoute() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -795,7 +791,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testSubscribedMVPSettingsWeightGoalUsesNativeValidatedEditor() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -2210,7 +2206,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testBulkPhotoImportHiddenByDefaultInIntegrations() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openIntegrations(in: app)
 
@@ -2229,7 +2225,7 @@ final class LogYourBodyUITests: XCTestCase {
     func testBulkPhotoImportActivationOpensScannerEntry() throws {
         let app = XCUIApplication()
         launch(app, with: [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestBulkPhotoImportEnabledFixture"
         ])
 
@@ -4602,13 +4598,15 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func openSettings(in app: XCUIApplication) throws {
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let menu = app.buttons["photo_timeline_root_menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 30))
+        menu.tap()
 
-        let settingsButton = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
+        let settingsButton = app.buttons["home_v2_sidebar_settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 8))
         settingsButton.tap()
 
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_settings"].exists)
     }
 }

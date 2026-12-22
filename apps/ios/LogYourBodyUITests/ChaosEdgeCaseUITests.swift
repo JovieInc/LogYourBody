@@ -56,7 +56,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let bundle = try XCTUnwrap(ProcessInfo.processInfo.environment["XCTestBundlePath"])
         XCTAssertTrue(bundle.hasSuffix("/LogYourBodyUITests.xctest"))
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
         XCTAssertEqual(app.launchEnvironment["XCTestSessionIdentifier"], session)
         XCTAssertEqual(app.launchEnvironment["XCTestBundlePath"], bundle)
         let configuration = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"]
@@ -120,18 +120,12 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
     func testWeightEntryRejectsInvalidAndOutOfRangeValues() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
-        try openMVPWeightEntry(in: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
+        try openAddEntrySheetFromHome(in: app)
 
-        // Pin the unit so the range check below (70-660 lb) is deterministic
-        // regardless of the device's default measurement system.
-        let unitPicker = app.segmentedControls["mvp_weight_unit_picker"]
-        if unitPicker.waitForExistence(timeout: 5) {
-            unitPicker.buttons["lb"].tap()
-        }
-
+        // The fixture pins imperial units, so the 70-660 lb range applies.
         let invalidValues = ["0", "-1", "999999", "66.6666666", "not-a-number"]
-        let field = app.textFields["mvp_weight_text_field"]
+        let field = app.textFields["home_v2_log_sheet_value"]
 
         for value in invalidValues {
             XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -140,17 +134,19 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             clearText(in: field)
             field.typeText(value)
 
-            let saveBar = app.buttons["mvp_keyboard_save_weight_bar_button"]
+            let saveBar = app.buttons["home_v2_log_sheet_save"]
             if saveBar.waitForExistence(timeout: 3), saveBar.isEnabled {
                 saveBar.tap()
             }
 
             XCTAssertFalse(
-                app.descendants(matching: .any)["mvp_weight_saved_message"].waitForExistence(timeout: 2),
+                app.descendants(matching: .any)["home_v2_logged_sentence"].waitForExistence(timeout: 2),
                 "Value '\(value)' must not save; it is outside the valid range or non-numeric."
             )
             XCTAssertTrue(
-                app.staticTexts["mvp_weight_validation_message"].waitForExistence(timeout: 5),
+                app.staticTexts.matching(
+                    NSPredicate(format: "label BEGINSWITH %@", "Weight validation error")
+                ).firstMatch.waitForExistence(timeout: 5),
                 "Value '\(value)' must show a plain-language validation message."
             )
             field.tap()
@@ -204,21 +200,16 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
     func testRapidDoubleTapSaveCreatesOneEntry() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
-        try openMVPWeightEntry(in: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
+        try openAddEntrySheetFromHome(in: app)
 
-        let unitPicker = app.segmentedControls["mvp_weight_unit_picker"]
-        if unitPicker.waitForExistence(timeout: 5) {
-            unitPicker.buttons["lb"].tap()
-        }
-
-        let field = app.textFields["mvp_weight_text_field"]
+        let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
         field.typeText("201.5")
 
-        let saveBar = app.buttons["mvp_keyboard_save_weight_bar_button"]
+        let saveBar = app.buttons["home_v2_log_sheet_save"]
         XCTAssertTrue(saveBar.waitForExistence(timeout: 3))
         saveBar.tap()
         // Fire a second tap immediately; a well-guarded save button disables
@@ -227,25 +218,29 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             saveBar.tap()
         }
 
-        let savedMessages = app.descendants(matching: .any).matching(identifier: "mvp_weight_saved_message")
-        XCTAssertTrue(savedMessages.firstMatch.waitForExistence(timeout: 8))
-        XCTAssertEqual(savedMessages.count, 1, "A rapid double tap must create exactly one saved entry, not two.")
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_logged_sentence"].waitForExistence(timeout: 10))
+        openPhotoTimelineMenu(in: app)
+        app.buttons["home_v2_sidebar_entries"].tap()
+        let rows = app.buttons.matching(identifier: "home_v2_entries_row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(rows.count, 1, "A rapid double tap must create exactly one saved entry, not two.")
+        XCTAssertTrue(rows.firstMatch.label.contains("201.5"), rows.firstMatch.label)
     }
 
     // MARK: - 4. Background mid-save
 
     func testBackgroundingDuringSaveThenForegroundingPreservesState() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
-        try openMVPWeightEntry(in: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
+        try openAddEntrySheetFromHome(in: app)
 
-        let field = app.textFields["mvp_weight_text_field"]
+        let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
         field.typeText("175.0")
 
-        let saveBar = app.buttons["mvp_keyboard_save_weight_bar_button"]
+        let saveBar = app.buttons["home_v2_log_sheet_save"]
         XCTAssertTrue(saveBar.waitForExistence(timeout: 3))
         saveBar.tap()
 
@@ -647,28 +642,28 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
     func testWeightKeyboardControlsMeetMinimumHitTarget() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
-        try openMVPWeightEntry(in: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
+        try openAddEntrySheetFromHome(in: app)
 
-        let field = app.textFields["mvp_weight_text_field"]
+        let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.tap()
         XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the weight field.")
-        XCTAssertFalse(app.buttons.matching(identifier: "mvp_keyboard_done_button").firstMatch.exists)
-        XCTAssertFalse(app.buttons.matching(identifier: "mvp_keyboard_save_weight_button").firstMatch.exists)
 
         let window = app.windows.firstMatch.frame
-        for identifier in ["mvp_keyboard_bottom_done_button", "mvp_keyboard_save_weight_bar_button"] {
-            let control = app.buttons.matching(identifier: identifier).firstMatch
+        let keyboardTop = app.keyboards.firstMatch.frame.minY
+        for identifier in ["home_v2_log_sheet_minus", "home_v2_log_sheet_plus", "home_v2_log_sheet_save"] {
+            let control = app.buttons[identifier]
             XCTAssertTrue(control.waitForExistence(timeout: 5), identifier)
             let frame = control.frame
             XCTAssertTrue(window.contains(frame), "\(identifier) \(frame) window \(window)")
             XCTAssertGreaterThanOrEqual(frame.width, 44, "\(identifier) \(frame)")
             XCTAssertGreaterThanOrEqual(frame.height, 44, "\(identifier) \(frame)")
         }
-
-        app.buttons.matching(identifier: "mvp_keyboard_bottom_done_button").firstMatch.tap()
-        XCTAssertTrue(app.keyboards.element.waitForNonExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(
+            app.buttons["home_v2_log_sheet_save"].frame.maxY, keyboardTop,
+            "The keyboard must not cover Save"
+        )
     }
 
     // MARK: - 14. Arabic locale renders the root with a hittable composer
@@ -902,12 +897,6 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             let backButton = app.navigationBars.buttons["Back"]
             guard backButton.exists, backButton.isHittable else { return }
             backButton.tap()
-        }
-    }
-
-    private func openMVPWeightEntry(in app: XCUIApplication) throws {
-        guard app.textFields["mvp_weight_text_field"].waitForExistence(timeout: 10) else {
-            throw XCTSkip("MVP weight entry field is not present under this fixture.")
         }
     }
 

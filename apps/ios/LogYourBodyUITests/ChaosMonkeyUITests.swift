@@ -623,7 +623,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_ask_delete",
         "home_v2_log_sheet_delete",
         "glp1DoseHistoryDeleteButton",
-        "mvp_sign_out_button",
         "settings_logout_button",
         "home_v2_paywall_log_out",
         "paywall_logout_button",
@@ -1176,8 +1175,6 @@ final class ChaosMonkeyUITests: XCTestCase {
     private func dismissKeyboard(app: XCUIApplication) -> Bool {
         let candidates = [
             app.keyboards.buttons["Done"],
-            app.buttons["mvp_keyboard_done_button"],
-            app.buttons["mvp_keyboard_bottom_done_button"],
             app.toolbars.buttons["Done"]
         ]
         for candidate in candidates where candidate.exists && candidate.isHittable && !isDenylisted(candidate) {
@@ -1324,17 +1321,14 @@ final class ChaosMonkeyUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.forwardActualXCTestContext()
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settingsButton = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 8))
-        settingsButton.tap()
+        app.openSettingsFromHome()
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 8))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_settings"].waitForExistence(timeout: 5)
@@ -1455,5 +1449,16 @@ final class ChaosMonkeyUITests: XCTestCase {
         tree.name = "\(name)-tree"
         tree.lifetime = .keepAlways
         add(tree)
+    }
+}
+
+extension XCUIApplication {
+    func openSettingsFromHome() {
+        let menu = buttons["photo_timeline_root_menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 30))
+        menu.tap()
+        let settings = buttons["home_v2_sidebar_settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
     }
 }

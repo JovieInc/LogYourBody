@@ -131,42 +131,36 @@ final class GoldenPathTests: XCTestCase {
     // MARK: - Stage 4 · Log weight: the atomic act of value
 
     func testGP4_ValidWeightsAreAcceptedInBothUnits() {
-        XCTAssertTrue(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "182.4", unit: "lbs", isSaving: false)
-        )
-        XCTAssertTrue(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "82.5", unit: "kg", isSaving: false)
-        )
-        XCTAssertNil(PaidWeightLoggerMVPPolicy.validationMessage(weightText: "182.4", unit: "lbs"))
-        XCTAssertNil(PaidWeightLoggerMVPPolicy.validationMessage(weightText: "82.5", unit: "kg"))
+        for validation in [
+            LogWeightFormValidator.validate(weight: "182.4", bodyFat: "", unit: "lbs"),
+            LogWeightFormValidator.validate(weight: "82.5", bodyFat: "", unit: "kg")
+        ] {
+            XCTAssertTrue(validation.isValid)
+            XCTAssertNil(validation.weightError)
+        }
     }
 
     func testGP4_GarbageAndOutOfRangeInputIsRejectedWithPlainLanguage() {
         // Empty and non-numeric input can never save.
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "", unit: "lbs", isSaving: false)
-        )
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "abc", unit: "lbs", isSaving: false)
-        )
+        XCTAssertFalse(LogWeightFormValidator.validate(weight: "", bodyFat: "", unit: "lbs").isValid)
+        XCTAssertFalse(LogWeightFormValidator.validate(weight: "abc", bodyFat: "", unit: "lbs").isValid)
 
         // Out-of-range input is rejected and the message names the exact rule.
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "12", unit: "lbs", isSaving: false)
-        )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.validationMessage(weightText: "12", unit: "lbs"),
-            "Enter a weight between 70 and 660 lbs"
-        )
+        let tooLight = LogWeightFormValidator.validate(weight: "12", bodyFat: "", unit: "lbs")
+        XCTAssertFalse(tooLight.isValid)
+        XCTAssertEqual(tooLight.weightError, "Enter a weight between 70 and 660 lbs")
         XCTAssertNotNil(
-            PaidWeightLoggerMVPPolicy.validationMessage(weightText: "999", unit: "kg"),
+            LogWeightFormValidator.validate(weight: "999", bodyFat: "", unit: "kg").weightError,
             "Out-of-range kg input must produce a validation message"
         )
     }
 
     func testGP4_NoDoubleSubmitWhileSaving() {
+        XCTAssertTrue(
+            NativeSheetPresentationPolicy.canSubmitAddEntry(canSave: true, isSaving: false, isProcessing: false)
+        )
         XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "182.4", unit: "lbs", isSaving: true),
+            NativeSheetPresentationPolicy.canSubmitAddEntry(canSave: true, isSaving: true, isProcessing: false),
             "An in-flight save must disable the save action"
         )
     }
@@ -217,21 +211,14 @@ final class GoldenPathTests: XCTestCase {
 
     func testGP6_OfflineSaveIsHonestAndReassuring() {
         XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .offline, pendingCount: 1),
-            "Saved offline"
+            HomeV2SystemStatePolicy.state(
+                hasLoadedInitialData: true, isOnline: false, healthSyncEnabled: false,
+                healthAuthorized: false, healthEverAuthorized: false, hasHealthData: false, arguments: []
+            ),
+            .offline,
+            "Home must say it is offline rather than look synced"
         )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .idle, pendingCount: 1),
-            "Pending sync"
-        )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.savedConfirmationText(isOnline: false),
-            "Saved locally. Will sync when online."
-        )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.savedConfirmationText(isOnline: true),
-            "Saved locally. Pending sync."
-        )
+        XCTAssertEqual(HomeV2SystemCopy.offline, "Offline. Showing what’s saved on this device.")
     }
 
     func testGP6_SyncBatchingNeverDropsOrReordersEntries() {
@@ -284,7 +271,7 @@ final class GoldenPathTests: XCTestCase {
         // 4. Log today's weight.
         let weightText = "182.4"
         XCTAssertTrue(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: weightText, unit: "lbs", isSaving: false)
+            LogWeightFormValidator.validate(weight: weightText, bodyFat: "", unit: "lbs").isValid
         )
 
         // 5. See it on the timeline, today, as measured.
@@ -296,8 +283,11 @@ final class GoldenPathTests: XCTestCase {
 
         // 6. It survives: offline status is honest while the entry waits to sync.
         XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .offline, pendingCount: 1),
-            "Saved offline"
+            HomeV2SystemStatePolicy.state(
+                hasLoadedInitialData: true, isOnline: false, healthSyncEnabled: false,
+                healthAuthorized: false, healthEverAuthorized: false, hasHealthData: false, arguments: []
+            ),
+            .offline
         )
     }
 

@@ -25,7 +25,6 @@ enum BiometricLockPolicy {
         // Debug launch must keep protecting the personal account on the device.
         let fixtures = [
             "-lybUITestPaidMVPFixture": "ui_test_paid_mvp_user_",
-            "-lybUITestWeightLoggerMVPFixture": "ui_test_weight_logger_user_",
             "-lybUITestPaywallFixture": "ui_test_paywall_user_",
             "-lybUITestPaywallPlansFixture": "ui_test_paywall_user_",
             "-lybUITestFullDashboardFixture": "ui_test_full_dashboard_user_",

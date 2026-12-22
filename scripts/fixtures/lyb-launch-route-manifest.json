@@ -429,7 +429,6 @@
   "observedNativeSurfaces": [
     "ios.mode.legacyFullDashboardBeta",
     "ios.mode.photoTimelineHUD",
-    "ios.mode.weightLoggerMVP",
     "ios.screen.activeSessions",
     "ios.screen.addProgressPhoto",
     "ios.screen.appleHealth",

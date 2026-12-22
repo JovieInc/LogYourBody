@@ -138,7 +138,6 @@ final class PhotoTimelineHUDPolicyTests: XCTestCase {
         XCTAssertTrue(DashboardChromePolicy.appliesGlassToInteractiveChrome)
         XCTAssertTrue(DashboardChromePolicy.usesNativeTabBarMinimizeOnScroll)
         XCTAssertEqual(PaidAppSurfacePolicy.surface(), .photoTimelineHUD)
-        XCTAssertNotEqual(PaidAppSurfacePolicy.surface(), .weightLoggerMVP)
         XCTAssertNotEqual(PaidAppSurfacePolicy.surface(), .legacyFullDashboardBeta)
     }
 
