@@ -13,4 +13,5 @@ test('run-js-test-shard uses bounded vitest workers and three-way sharding', () 
   assert.match(source, /--shard=\$\{vitestShard\}/);
   assert.match(source, /jest.*--shard=1\/2/);
   assert.match(source, /jest.*--shard=2\/2/);
+  assert.match(source, /run\('pnpm', \['test:launch-e2e', '--list'\]\)/);
 });
