@@ -97,10 +97,11 @@ export function repair({ trusted, worktree, baseRef, mode, identity = [] }) {
   }
   if (!projectionFresh(trusted, worktree)) throw new Error(`${output} is still stale after repair`);
 
-  // Integrity: the repaired branch may differ from the base only where the PR already
-  // reached, plus the generated projection and the lockfile.
+  // Integrity: the repaired branch may change only what the PR already reached, plus the
+  // generated projection and the lockfile. Diff from the merge base: a branch that is merely
+  // behind must not be charged for commits that landed on the base after it was cut.
   const allowed = new Set([...touched, output, LOCKFILE]);
-  const changed = lines(git(worktree, ['diff', '--name-only', baseRef, 'HEAD']));
+  const changed = lines(git(worktree, ['diff', '--name-only', `${baseRef}...HEAD`]));
   const outside = changed.filter(name => !allowed.has(name));
   if (outside.length) throw new Error(`repair reached files the PR never touched: ${outside.join(', ')}`);
 
