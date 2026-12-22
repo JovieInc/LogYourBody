@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Captures fixture screens from an unsigned simulator build at App Store sizes.
-# Never signs, uploads to Apple or contacts production services.
+# Captures app screens from an unsigned simulator build at App Store sizes.
+# Launch screens come from fixture arguments. Screens behind a tap come from the
+# screenshots existing UI tests attach. Never signs or uploads to Apple.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -19,10 +20,22 @@ DEVICES=(
 SCREENS=(
   "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
   "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
-  "chat|-lybUITestPhotoTimelineHUDFixture -lybUITestChatFirstFixture"
+  "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
+  "daily-reminder|-lybUITestDailyReminderPromptFixture"
   "paywall-plans|-lybUITestPaywallPlansFixture"
+  "paywall-unavailable|-lybUITestPaywallFixture"
   "onboarding-start|-lybUITestBodyScoreOnboardingFixture"
   "sign-in|-lybUITestSignedOutFixture"
+  "cold-launch|"
+)
+
+# UI test|screenshots it attaches
+WALKS=(
+  "testHomeV2SidebarOpensSettingsAndReminders|home-v2-sidebar home-v2-settings home-v2-reminders"
+  "testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
+  "testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
+  "testHomeV2AskOpensFromTheSidebarWithTheQuietComposer|home-v2-ask"
+  "testHomeV2MetricFirstLogsWeightAndConfirmsInPlace|home-v2-log-sheet"
 )
 
 mkdir -p "$OUT_DIR"
@@ -35,12 +48,27 @@ bash "$ROOT_DIR/scripts/ios/bootstrap-local-config.sh"
 xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
   -configuration Debug -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$DERIVED_DATA" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+  CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build-for-testing
 
 APP="$DERIVED_DATA/Build/Products/Debug-iphonesimulator/LogYourBody.app"
 BUNDLE_ID="$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")"
 RUNTIME="$(xcrun simctl list runtimes --json | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | max_by(.version | split(".") | map(tonumber)) | .identifier')"
 printf 'screen\tdevice\tpixels\tcaptured_at\tsource_sha\tapps_ios_tree\truntime\tfixture\tsha256\n' > "$OUT_DIR/index.tsv"
+
+FAILURES=0
+fail() { echo "::error::$1" >&2; FAILURES=$((FAILURES + 1)); }
+
+record() { # screen, device type, file, expected pixels, fixture
+  local pixels hash
+  pixels="$(sips -g pixelWidth -g pixelHeight "$3" | awk '/pixel/ {print $2}' | paste -sd x -)"
+  [[ "$pixels" == "$4" ]] || fail "$3 is $pixels, expected $4"
+  hash="$(shasum -a 256 "$3" | cut -d' ' -f1)"
+  # Two screens with the same bytes mean a fixture did not open its screen.
+  ! grep -q "$hash" "$OUT_DIR/index.tsv" || fail "$1 on $2 repeats another screen"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$pixels" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SOURCE_SHA" "$APP_TREE" "$RUNTIME" "$5" "$hash" \
+    >> "$OUT_DIR/index.tsv"
+}
 
 for device in "${DEVICES[@]}"; do
   IFS='|' read -r device_name device_type expected <<< "$device"
@@ -49,15 +77,15 @@ for device in "${DEVICES[@]}"; do
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl ui "$udid" appearance dark
   xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
-    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
   xcrun simctl install "$udid" "$APP"
 
   for screen in "${SCREENS[@]}"; do
     IFS='|' read -r screen_name arguments <<< "$screen"
     file="$OUT_DIR/$device_name-$screen_name.png"
-    read -r -a argument_list <<< "$arguments"
+    read -r -a argument_list <<< "$arguments -lybUITestSuppressWhatsNew"
     xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" \
-      "${argument_list[@]}" -lybUITestSuppressWhatsNew -lybUITestDisableBiometricLock
+      "${argument_list[@]}" -lybUITestDisableBiometricLock
     sleep 12
     previous=''
     started="$(date +%s)"
@@ -66,17 +94,40 @@ for device in "${DEVICES[@]}"; do
       current="$(shasum -a 256 "$file" | cut -d' ' -f1)"
       [[ "$current" == "$previous" ]] && break
       if (( $(date +%s) - started > SETTLE_LIMIT_SECONDS )); then
-        echo "::error::$device_name $screen_name never settled" >&2
-        exit 1
+        fail "$device_name $screen_name never settled"
+        break
       fi
       previous="$current"
       sleep 3
     done
-    pixels="$(sips -g pixelWidth -g pixelHeight "$file" | awk '/pixel/ {print $2}' | paste -sd x -)"
-    [[ "$pixels" == "$expected" ]] || { echo "::error::$file is $pixels, expected $expected" >&2; exit 1; }
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$screen_name" "$device_type" "$pixels" \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SOURCE_SHA" "$APP_TREE" "$RUNTIME" "$arguments" "$current" \
-      >> "$OUT_DIR/index.tsv"
+    record "$screen_name" "$device_type" "$file" "$expected" "${arguments:-none}"
+  done
+
+  selectors=()
+  for walk in "${WALKS[@]}"; do
+    selectors+=("-only-testing:LogYourBodyUITests/LogYourBodyUITests/${walk%%|*}")
+  done
+  results="$DERIVED_DATA/$device_name.xcresult"
+  attachments="$DERIVED_DATA/$device_name-attachments"
+  xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
+    -destination "id=$udid" -derivedDataPath "$DERIVED_DATA" -resultBundlePath "$results" \
+    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+    COMPILER_INDEX_STORE_ENABLE=NO "${selectors[@]}" test-without-building \
+    || fail "$device_name UI walk failed"
+  xcrun xcresulttool export attachments --path "$results" --output-path "$attachments"
+  for walk in "${WALKS[@]}"; do
+    IFS='|' read -r test_name names <<< "$walk"
+    for name in $names; do
+      exported="$(jq -r --arg name "$name" '[.[].attachments[] | select(.suggestedHumanReadableName | startswith($name + "_"))][0].exportedFileName // empty' "$attachments/manifest.json")"
+      if [[ -z "$exported" ]]; then
+        fail "$device_name $test_name did not attach $name"
+        continue
+      fi
+      file="$OUT_DIR/$device_name-$name.png"
+      sips -s format png "$attachments/$exported" --out "$file" >/dev/null
+      record "$name" "$device_type" "$file" "$expected" "ui-test:$test_name"
+    done
   done
   xcrun simctl shutdown "$udid"
 done
+(( FAILURES == 0 )) || { echo "::error::$FAILURES capture problem(s)" >&2; exit 1; }

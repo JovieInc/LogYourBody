@@ -1,6 +1,6 @@
 name: iOS Store Captures
 
-# Unsigned simulator captures of fixture screens for the store and marketing pages.
+# Unsigned simulator captures of app screens for the store and marketing pages.
 # It has no secrets, no signing and no Apple upload. Push a capture/** branch to run it.
 on:
   push:
