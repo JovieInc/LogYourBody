@@ -458,7 +458,6 @@ struct LogYourBodyApp: App {
         let usesPaidFixture = arguments.contains("-lybUITestPaidMVPFixture")
         let usesPaywallFixture = arguments.contains("-lybUITestPaywallFixture")
         let usesPaywallPlansFixture = arguments.contains("-lybUITestPaywallPlansFixture")
-        let usesFullDashboardFixture = arguments.contains("-lybUITestFullDashboardFixture")
         let usesPhotoTimelineHUDFixture = arguments.contains("-lybUITestPhotoTimelineHUDFixture")
         let usesBodyScoreOnboardingFixture = arguments.contains("-lybUITestBodyScoreOnboardingFixture") ||
             arguments.contains("-lybUITestBodyScoreFirstPhotoFixture")
@@ -467,7 +466,6 @@ struct LogYourBodyApp: App {
         guard !RealtimeSyncManager.online(true, arguments) else { return false }
 
         let isSubscribed = usesPaidFixture ||
-            usesFullDashboardFixture ||
             usesPhotoTimelineHUDFixture ||
             usesBodyScoreOnboardingFixture ||
             usesDailyReminderPromptFixture
@@ -482,10 +480,6 @@ struct LogYourBodyApp: App {
             fixtureName = "Photo HUD UI"
             fixtureEmail = "photo-hud-ui@example.com"
             fixtureUsername = "photo_hud_ui"
-        } else if usesFullDashboardFixture {
-            fixtureName = "Full Dashboard UI"
-            fixtureEmail = "full-dashboard-ui@example.com"
-            fixtureUsername = "full_dashboard_ui"
         } else if isSubscribed {
             fixtureName = "Paid MVP UI"
             fixtureEmail = "paid-mvp-ui@example.com"
@@ -500,8 +494,6 @@ struct LogYourBodyApp: App {
             fixtureSlug = "onboarding"
         } else if usesPhotoTimelineHUDFixture {
             fixtureSlug = "photo_hud"
-        } else if usesFullDashboardFixture {
-            fixtureSlug = "full_dashboard"
         } else {
             fixtureSlug = isSubscribed ? "paid_mvp" : "paywall"
         }
@@ -549,7 +541,7 @@ struct LogYourBodyApp: App {
         // the HomeV2 fixture arguments that force a particular rollout state.
         let usesEmptyHomeData = arguments.contains(HomeV2Policy.emptyFixtureArgument) ||
             arguments.contains("-lybUITestPhotoTimelineEmptyFixture")
-        if (usesFullDashboardFixture || usesPhotoTimelineHUDFixture) && !usesEmptyHomeData {
+        if usesPhotoTimelineHUDFixture && !usesEmptyHomeData {
             let usesPhotoData = arguments.contains(HomeV2Policy.photoFixtureArgument) ||
                 arguments.contains("-lybUITestPhotoTimelinePhotoFixture")
             let fixturePhotoURL = usesPhotoData ? writeHomeV2FixturePhoto() : nil

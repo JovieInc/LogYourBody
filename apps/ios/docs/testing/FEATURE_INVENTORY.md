@@ -189,17 +189,16 @@ candidate (propose deletion, not tests).
 
 ### A.2 Dashboard (primary paid surface)
 
-| Surface                                                         | File                                               | Risk | Layer           | Status / existing                                                               |
-| --------------------------------------------------------------- | -------------------------------------------------- | ---- | --------------- | ------------------------------------------------------------------------------- |
-| `DashboardViewLiquid` (photoTimelineHUD)                        | `Views/DashboardViewLiquid.swift`                  | H    | unit + XCUITest | 🔶 HUD policy + timeline + formatting tests, UI fixture tests                   |
-| `DashboardViewLiquid` (legacyTabbed) + home/photos/metrics tabs | `Views/DashboardViewLiquid*.swift`                 | M    | XCUITest        | 🔶 legacy UI fixture test                                                       |
-| Stats page (`photoTimelineAnalyticsPage`)                       | `DashboardViewLiquid+PhotoTimelineAnalytics.swift` | M    | XCUITest        | 🔶 UI fixture tests                                                             |
-| `FullMetricChartView`                                           | `Components/FullMetricChartView.swift`             | M    | unit + XCUITest | 🔶 `MetricChartDataPointPresenceTests`, UI tests                                |
-| `DashboardSyncDetailsSheet`                                     | `Components/DashboardSyncComponents.swift`         | M    | unit            | ❌                                                                              |
-| `BackgroundTaskDetailsSheet`                                    | `Components/BackgroundTaskDetailsSheet.swift`      | L    | unit            | ❌ (also duplicated in Models/)                                                 |
-| `BodyScoreShareSheet`                                           | `Components/BodyScoreShareCard.swift`              | M    | unit + XCUITest | 🔶 `BodyScoreShareCardTests`, UI fixtures                                       |
-| `PhotoOptionsSheet`                                             | `Components/DashboardMetricCards.swift`            | L    | —               | 🗑 no caller found                                                               |
-| `DietPhaseHistoryView`                                          | `Views/DietPhaseHistoryView.swift`                 | L    | —               | 🗑 orphaned                                                                      |
+| Surface                                   | File                                               | Risk | Layer           | Status / existing                                             |
+| ----------------------------------------- | -------------------------------------------------- | ---- | --------------- | ------------------------------------------------------------- |
+| `DashboardViewLiquid` (photoTimelineHUD)  | `Views/DashboardViewLiquid.swift`                  | H    | unit + XCUITest | 🔶 HUD policy + timeline + formatting tests, UI fixture tests |
+| Stats page (`photoTimelineAnalyticsPage`) | `DashboardViewLiquid+PhotoTimelineAnalytics.swift` | M    | XCUITest        | 🔶 UI fixture tests                                           |
+| `FullMetricChartView`                     | `Components/FullMetricChartView.swift`             | M    | unit + XCUITest | 🔶 `MetricChartDataPointPresenceTests`, UI tests              |
+| `DashboardSyncDetailsSheet`               | `Components/DashboardSyncComponents.swift`         | M    | unit            | ❌                                                            |
+| `BackgroundTaskDetailsSheet`              | `Components/BackgroundTaskDetailsSheet.swift`      | L    | unit            | ❌ (also duplicated in Models/)                               |
+| `BodyScoreShareSheet`                     | `Components/BodyScoreShareCard.swift`              | M    | unit + XCUITest | 🔶 `BodyScoreShareCardTests`, UI fixtures                     |
+| `PhotoOptionsSheet`                       | `Components/DashboardMetricCards.swift`            | L    | —               | 🗑 no caller found                                             |
+| `DietPhaseHistoryView`                    | `Views/DietPhaseHistoryView.swift`                 | L    | —               | 🗑 orphaned                                                    |
 
 ### A.3 Photo timeline & progress photos
 

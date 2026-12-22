@@ -231,7 +231,6 @@ def check_ui_test_offline_fixture(root: Path, violations: list, violation) -> No
         "-lybUITestPaidMVPFixture",
         "-lybUITestPaywallFixture",
         "-lybUITestPaywallPlansFixture",
-        "-lybUITestFullDashboardFixture",
         "-lybUITestPhotoTimelineHUDFixture",
         "-lybUITestBodyScoreOnboardingFixture",
         "-lybUITestBodyScoreFirstPhotoFixture",

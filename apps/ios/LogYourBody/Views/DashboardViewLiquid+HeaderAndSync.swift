@@ -47,21 +47,6 @@ extension DashboardViewLiquid {
         return "User"
     }
 
-    var userGender: String {
-        authManager.currentUser?.profile?.gender ?? "N/A"
-    }
-
-    var userGenderShort: String {
-        let gender = authManager.currentUser?.profile?.gender ?? ""
-        switch gender.lowercased() {
-        case "male": return "M"
-        case "female": return "F"
-        case "non-binary", "nonbinary": return "NB"
-        case "other": return "O"
-        default: return gender.prefix(1).uppercased()
-        }
-    }
-
     var hasAge: Bool {
         if let dob = authManager.currentUser?.profile?.dateOfBirth,
            let age = calculateAge(from: dob), age > 0 {
@@ -75,23 +60,6 @@ extension DashboardViewLiquid {
             return true
         }
         return false
-    }
-
-    var userAgeDisplay: String {
-        if let dob = authManager.currentUser?.profile?.dateOfBirth,
-           let age = calculateAge(from: dob), age > 0 {
-            return String(age)
-        }
-        return "—"
-    }
-
-    var userHeightDisplay: String {
-        guard let heightCm = authManager.currentUser?.profile?.height else {
-            return "—"
-        }
-
-        let unit = authManager.currentUser?.profile?.heightUnit?.lowercased() ?? "cm"
-        return ProfileSettingsPolicy.storedHeightText(heightCm, useMetric: unit == "cm") ?? "—"
     }
 
     var isSyncError: Bool {

@@ -61,7 +61,6 @@ final class BiometricLockPolicyTests: XCTestCase {
             "-lybUITestPaidMVPFixture": "paid_mvp",
             "-lybUITestPaywallFixture": "paywall",
             "-lybUITestPaywallPlansFixture": "paywall",
-            "-lybUITestFullDashboardFixture": "full_dashboard",
             "-lybUITestPhotoTimelineHUDFixture": "photo_hud",
             "-lybUITestBodyScoreOnboardingFixture": "onboarding",
             "-lybUITestBodyScoreFirstPhotoFixture": "onboarding"

@@ -127,8 +127,6 @@ enum UIAccessibilityContract {
         "photo_timeline_stats_metric_card_weight",
         "photo_timeline_stats_metric_card_body_fat",
         "photo_timeline_stats_metric_card_ffmi",
-        "dashboard_home_timeline_hero",
-        "dashboard_home_quick_answer",
         "metric_detail_headline",
         "metric_detail_chart",
         "chat_tab_root",

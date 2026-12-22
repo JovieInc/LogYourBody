@@ -171,7 +171,6 @@ class RealtimeSyncManager: ObservableObject {
         "-lybUITestPaidMVPFixture",
         "-lybUITestPaywallFixture",
         "-lybUITestPaywallPlansFixture",
-        "-lybUITestFullDashboardFixture",
         "-lybUITestPhotoTimelineHUDFixture",
         "-lybUITestBodyScoreOnboardingFixture",
         "-lybUITestBodyScoreFirstPhotoFixture",

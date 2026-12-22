@@ -27,7 +27,6 @@ enum BiometricLockPolicy {
             "-lybUITestPaidMVPFixture": "ui_test_paid_mvp_user_",
             "-lybUITestPaywallFixture": "ui_test_paywall_user_",
             "-lybUITestPaywallPlansFixture": "ui_test_paywall_user_",
-            "-lybUITestFullDashboardFixture": "ui_test_full_dashboard_user_",
             "-lybUITestPhotoTimelineHUDFixture": "ui_test_photo_hud_user_",
             "-lybUITestBodyScoreOnboardingFixture": "ui_test_onboarding_user_",
             "-lybUITestBodyScoreFirstPhotoFixture": "ui_test_onboarding_user_"

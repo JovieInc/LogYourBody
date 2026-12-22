@@ -20,7 +20,7 @@ LYB_CHAOS_STEPS=40 scripts/ios/chaos-device.sh
 
 # Replay a specific seed/fixture combination that found a bug
 LYB_CHAOS_SEED=20260928 LYB_CHAOS_STEPS=250 \
-  LYB_CHAOS_FIXTURE=-lybUITestFullDashboardFixture \
+  LYB_CHAOS_FIXTURE=-lybUITestPhotoTimelineHUDFixture \
   scripts/ios/chaos-device.sh
 ```
 

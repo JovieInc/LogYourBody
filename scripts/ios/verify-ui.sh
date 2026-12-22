@@ -47,8 +47,6 @@ REQUIRED_IDS=(
   photo_timeline_root_menu
   home_chat_composer_dock
   photo_timeline_stats_metric_card_weight
-  dashboard_home_timeline_hero
-  dashboard_home_quick_answer
   metric_detail_headline
   chat_composer
   chat_send_button

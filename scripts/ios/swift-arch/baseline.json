@@ -98,7 +98,6 @@
       "apps/ios/LogYourBody/Services/HealthKitManager+Part02.swift": 1,
       "apps/ios/LogYourBody/SettingsComponents.swift": 1,
       "apps/ios/LogYourBody/Views/AddEntrySheet+Part01.swift": 1,
-      "apps/ios/LogYourBody/Views/DashboardViewLiquid+Components.swift": 2,
       "apps/ios/LogYourBody/Views/MainTabView.swift": 1
     },
     "main-actor-core-data": {

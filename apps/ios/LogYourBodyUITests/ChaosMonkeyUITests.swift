@@ -645,7 +645,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_log_sheet_photo_back",
         "chat_send_button",
         "export_data_action",
-        "body_score_quick_share_button",
         "home_v2_compare_share",
         "home_v2_share_action"
     ]

@@ -2,37 +2,6 @@ import SwiftUI
 import UIKit
 
 extension DashboardViewLiquid {
-    // MARK: - Hero Card
-
-    func heroCard(metric: BodyMetrics) -> some View {
-        let bodyScore = bodyScoreText()
-        return DashboardBodyScoreHeroCard(
-            score: bodyScore.score,
-            scoreText: bodyScore.scoreText,
-            tagline: bodyScore.tagline,
-            ffmiValue: heroFFMIValue(),
-            bodyFatValue: heroBodyFatValue(),
-            weightValue: heroWeightValue(),
-            deltaText: heroBodyScoreDeltaText(),
-            onTapBodyScore: bodyScore.score > 0 ? {
-                selectedMetricType = .bodyScore
-                isMetricDetailActive = true
-            } : nil,
-            onTapFFMI: {
-                selectedMetricType = .ffmi
-                isMetricDetailActive = true
-            },
-            onTapBodyFat: {
-                selectedMetricType = .bodyFat
-                isMetricDetailActive = true
-            },
-            onTapWeight: {
-                selectedMetricType = .weight
-                isMetricDetailActive = true
-            }
-        )
-    }
-
     func bodyScoreText() -> (score: Int, scoreText: String, tagline: String) {
         _ = bodyScoreRefreshToken
         let hasHeight = authManager.currentUser?.profile?.height != nil
@@ -333,138 +302,6 @@ extension DashboardViewLiquid {
         return stats.delta
     }
 
-    // MARK: - Primary Metric Card
-
-    var stepsCard: some View {
-        let stepsValue = dailyMetrics?.steps ?? 0
-        let goalValue = max(stepGoal, 1)
-        let formattedSteps = formatSteps(stepsValue)
-        let formattedGoal = formatSteps(goalValue)
-        let subtext = stepsGoalSubtext(steps: stepsValue, goal: goalValue)
-
-        return DashboardStepsCard(
-            formattedSteps: formattedSteps,
-            formattedGoal: formattedGoal,
-            subtext: subtext,
-            progressView: {
-                stepsProgressBar(steps: stepsValue, goal: goalValue)
-            },
-            onTap: {
-                selectedMetricType = .steps
-                isMetricDetailActive = true
-            }
-        )
-    }
-
-    // MARK: - Progress Bars
-
-    func stepsProgressBar(steps: Int, goal: Int) -> some View {
-        let clampedGoal = max(goal, 1)
-        let progress = min(Double(steps), Double(clampedGoal))
-
-        return Gauge(value: progress, in: 0...Double(clampedGoal)) {
-            Text("Steps progress")
-        }
-        .gaugeStyle(.accessoryLinearCapacity)
-        .tint(theme.colors.accentOrange)
-        .labelsHidden()
-        .accessibilityHidden(true)
-    }
-
-    func bodyFatProgressBar(current: Double, goal: Double) -> some View {
-        // Body fat range: 0% to 40% (human range)
-        let minBF: Double = 0
-        let maxBF: Double = 40
-
-        return Gauge(value: max(minBF, min(current, maxBF)), in: minBF...maxBF) {
-            Text("Body fat progress")
-        } currentValueLabel: {
-            Text(String(format: "%.1f%%", current))
-        } minimumValueLabel: {
-            Text("0%")
-        } maximumValueLabel: {
-            Text(String(format: "Target %.1f%%", goal))
-        }
-        .gaugeStyle(.accessoryLinearCapacity)
-        .tint(theme.colors.accentPink)
-        .labelsHidden()
-        .accessibilityLabel("Body fat \(String(format: "%.1f%%", current)), target \(String(format: "%.1f%%", goal))")
-    }
-
-    func weightProgressBar(current: Double, goal: Double?, unit: String) -> some View {
-        if let goal = goal {
-            // Determine reasonable weight range based on goal
-            let range = goal * 0.4  // 40% range (±20% from goal)
-            let minWeight = goal - (range / 2)
-            let maxWeight = goal + (range / 2)
-
-            return AnyView(
-                Gauge(value: max(minWeight, min(current, maxWeight)), in: minWeight...maxWeight) {
-                    Text("Weight progress")
-                } currentValueLabel: {
-                    Text(String(format: "%.1f %@", current, unit))
-                } minimumValueLabel: {
-                    Text("")
-                } maximumValueLabel: {
-                    Text(String(format: "Target %.1f %@", goal, unit))
-                }
-                .gaugeStyle(.accessoryLinearCapacity)
-                .tint(theme.colors.accentViolet)
-                .labelsHidden()
-                .accessibilityLabel(
-                    "Weight \(String(format: "%.1f %@", current, unit)), target \(String(format: "%.1f %@", goal, unit))"
-                )
-            )
-        } else {
-            // No goal set - show "Tap to set" placeholder
-            return AnyView(
-                HStack(spacing: 4) {
-                    Image(systemName: "hand.tap.fill")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(theme.colors.textTertiary)
-
-                    Text("Tap to set")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(theme.colors.textTertiary)
-                }
-                .frame(maxWidth: .infinity, minHeight: 8, alignment: .leading)
-            )
-        }
-    }
-
-    func stepsGoalSubtext(steps: Int, goal: Int) -> String {
-        let remaining = max(goal - steps, 0)
-        guard remaining > 0 else {
-            return "Goal reached"
-        }
-
-        let formattedRemaining = FormatterCache.stepsFormatter.string(from: NSNumber(value: remaining)) ?? "\(remaining)"
-        return "\(formattedRemaining) to goal"
-    }
-
-    // MARK: - Quick Actions
-
-    var quickActions: some View {
-        let bodyScore = bodyScoreText()
-        let shareAction = makeBodyScoreShareAction(score: bodyScore.score)
-
-        return HStack(spacing: 12) {
-            GlassPillButton(icon: "plus.circle.fill", title: "Log") {
-                showAddEntrySheet = true
-            }
-
-            if let shareAction {
-                GlassPillButton(icon: "square.and.arrow.up.fill", title: "Share Score") {
-                    shareAction()
-                }
-                .accessibilityIdentifier("body_score_quick_share_button")
-            }
-
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     func makeBodyScoreSharePayload(
         metric: BodyMetrics? = nil,
         photoImageOverride: UIImage? = nil
@@ -518,13 +355,5 @@ extension DashboardViewLiquid {
         }
 
         return OptimizedProgressPhotoView.cachedImage(for: photoUrl)
-    }
-
-    // MARK: - Visual Divider
-
-    var visualDivider: some View {
-        Rectangle()
-            .fill(theme.colors.border)
-            .frame(height: 1)
     }
 }

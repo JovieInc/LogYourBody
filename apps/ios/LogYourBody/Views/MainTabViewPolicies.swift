@@ -6,7 +6,6 @@ import CoreGraphics
 import Foundation
 
 enum PaidAppSurface: Equatable {
-    case legacyFullDashboardBeta
     case photoTimelineHUD
 }
 

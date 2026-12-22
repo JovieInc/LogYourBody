@@ -844,19 +844,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 10))
         XCTAssertTrue(app.staticTexts["Start with a photo"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Weight log"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
-    }
-
-    func testLegacyDashboardFixtureRoutesOnlyToLegacyBetaSurface() throws {
-        let app = XCUIApplication()
-        launch(app, with: ["-lybUITestFullDashboardFixture"])
-
-        XCTAssertTrue(
-            app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 10)
-        )
-        XCTAssertTrue(app.tabBars.buttons["Home"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Metrics"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_hud"].exists)
     }
 
     func testPhotoHUDFixtureRoutesToIntendedPostMVPDashboard() throws {
@@ -887,7 +874,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_stats_presence_legend"].exists)
         XCTAssertFalse(app.staticTexts["Timeline states"].exists)
         attachScreenshot(named: "launch-quality-analytics", from: app)
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
     }
 
     func testPhotoHUDFixtureShowsFocusedNoPhotoTimelineWhenNoPhotoExists() throws {
@@ -901,7 +887,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["launch_timeline_scrubber"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_photo_strip"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_body_score"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["dashboard_home_timeline_avatar"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
@@ -1529,41 +1514,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Set Height"].exists)
         XCTAssertFalse(app.navigationBars["Edit Profile"].exists)
         attachScreenshot(named: "settings-profile-direct-height-editor", from: app)
-    }
-
-    func testAccessibilityDynamicTypeQuickAnswerReservesExpandedHeight() throws {
-        let app = XCUIApplication()
-        launch(
-            app,
-            with: [
-                "-lybUITestFullDashboardFixture",
-                "-UIPreferredContentSizeCategoryName",
-                "UICTContentSizeCategoryAccessibilityXXL"
-            ]
-        )
-
-        let hero = app.descendants(matching: .any)["dashboard_home_timeline_hero"]
-        let quickAnswer = app.descendants(matching: .any)["dashboard_home_quick_answer"]
-        XCTAssertTrue(
-            hero.waitForExistence(timeout: 45),
-            "The accessibility fixture can take longer to settle because every loading label expands"
-        )
-        XCTAssertTrue(quickAnswer.waitForExistence(timeout: 5))
-
-        XCTAssertGreaterThan(
-            quickAnswer.frame.height,
-            quickAnswer.frame.width * 0.85,
-            "Accessibility Dynamic Type must switch the quick-answer hero to its taller layout"
-        )
-        XCTAssertTrue(quickAnswer.label.contains("Quick answer"))
-        XCTAssertGreaterThanOrEqual(
-            quickAnswer.label.components(separatedBy: ". ").count,
-            4,
-            "The combined accessibility label must include the field name, headline, detail, and date"
-        )
-        XCTAssertGreaterThanOrEqual(quickAnswer.frame.minY, hero.frame.minY - 1)
-        XCTAssertLessThanOrEqual(quickAnswer.frame.maxY, hero.frame.maxY + 1)
-        attachScreenshot(named: "launch-quality-home-quick-answer-axxxl", from: app)
     }
 
     func testNarrowIPhoneSegmentedControlsKeepNativeHitTargets() throws {
@@ -2316,7 +2266,6 @@ final class LogYourBodyUITests: XCTestCase {
                 app.descendants(matching: .any)["photo_timeline_root_nav"],
                 app.descendants(matching: .any)["photo_timeline_root_page_timeline"],
                 app.descendants(matching: .any)["launch_timeline_surface"],
-                app.descendants(matching: .any)["dashboard_home_timeline_hero"],
                 app.buttons["Open Menu"],
                 app.staticTexts["Start with a photo"]
             ],
@@ -4473,7 +4422,6 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilExists(ffmiCard, in: app)
         XCTAssertTrue(ffmiCard.exists || ffmiCard.waitForExistence(timeout: 5))
         XCTAssertEqual(try ffmiValue(from: ffmiCard), homeFFMI, "Stats must use the same snapshot FFMI as Home")
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
     }
 
     func testBodyFatKeyboardDoneMeetsMinimumHitTarget() throws {

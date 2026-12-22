@@ -427,7 +427,6 @@
     }
   ],
   "observedNativeSurfaces": [
-    "ios.mode.legacyFullDashboardBeta",
     "ios.mode.photoTimelineHUD",
     "ios.screen.activeSessions",
     "ios.screen.addProgressPhoto",

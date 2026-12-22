@@ -9,7 +9,6 @@ struct MainTabView: View {
     @AppStorage(Constants.healthKitSyncEnabledKey) private var healthKitSyncEnabled = true
     @EnvironmentObject var authManager: AuthManager
     @EnvironmentObject var realtimeSyncManager: RealtimeSyncManager
-    @State private var selectedSurface: PaidAppSurface = PaidAppSurfacePolicy.surface()
     @Binding private var releaseReviewDestination: ReleaseReviewDestination?
 
     init(releaseReviewDestination: Binding<ReleaseReviewDestination?> = .constant(nil)) {
@@ -18,44 +17,25 @@ struct MainTabView: View {
 
     var body: some View {
         NavigationStack {
-            switch selectedSurface {
+            switch PaidAppSurfacePolicy.surface() {
             case .photoTimelineHUD:
                 DashboardViewLiquid(
                     layoutMode: .photoTimelineHUD,
                     releaseReviewDestination: $releaseReviewDestination
                 )
-            case .legacyFullDashboardBeta:
-                DashboardViewLiquid(
-                    layoutMode: .legacyTabbed,
-                    releaseReviewDestination: $releaseReviewDestination
-                )
             }
         }
         .onAppear {
-            updateSelectedSurface()
-        }
-        .onChange(of: releaseReviewDestination) { _, destination in
-            if destination == .timeline {
-                selectedSurface = .photoTimelineHUD
-            }
+            bootstrapHealthSync()
         }
     }
 
-    private func updateSelectedSurface() {
+    private func bootstrapHealthSync() {
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-lybUITestPhotoTimelineHUDFixture") {
-            selectedSurface = .photoTimelineHUD
-            return
-        }
-
-        if arguments.contains("-lybUITestFullDashboardFixture") {
-            selectedSurface = .legacyFullDashboardBeta
+        if ProcessInfo.processInfo.arguments.contains("-lybUITestPhotoTimelineHUDFixture") {
             return
         }
         #endif
-
-        selectedSurface = PaidAppSurfacePolicy.surface()
 
         HealthSyncCoordinator.shared.bootstrapIfNeeded(syncEnabled: healthKitSyncEnabled)
     }

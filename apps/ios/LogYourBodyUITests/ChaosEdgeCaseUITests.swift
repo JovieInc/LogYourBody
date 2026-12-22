@@ -935,7 +935,6 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             app.descendants(matching: .any)["photo_timeline_root_nav"],
             app.descendants(matching: .any)["photo_timeline_root_page_timeline"],
             app.descendants(matching: .any)["launch_timeline_surface"],
-            app.descendants(matching: .any)["dashboard_home_timeline_hero"],
             app.buttons["Open Menu"]
         ]
         return candidates.contains { $0.isHittable }

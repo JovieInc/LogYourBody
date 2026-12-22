@@ -212,19 +212,14 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testDexaPDFCloseMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestFullDashboardFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestDexaPDFSheetFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 20))
-        let settings = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@", "Open profile and settings")
-        ).firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
 
         let integrations = app.descendants(matching: .any)["settings_integrations_link"]
         scrollUntilHittable(integrations, in: app)
@@ -255,16 +250,17 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testSyncDetailsCloseMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestFullDashboardFixture",
+            "-lybUITestHomeRollbackFixture",
+            "-lybUITestPhotoTimelineHUDFixture",
+            "-lybUITestPhotoTimelineEmptyFixture",
             "-lybUITestSyncDetailsFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 20))
         let status = app.descendants(matching: .any)["dashboard_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 8))
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
         status.tap()
 
         XCTAssertTrue(app.navigationBars["Sync"].waitForExistence(timeout: 8))
