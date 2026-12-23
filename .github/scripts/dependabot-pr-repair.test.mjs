@@ -73,6 +73,56 @@ test('regenerates the stale projection on a fresh Dependabot branch', () => {
   ]);
 });
 
+test('regenerates a branch that is behind main without charging it for main commits', () => {
+  const root = fixture();
+  dependabotBump(root);
+  git(root, 'checkout', '-q', 'main');
+  writeFileSync(join(root, 'notes.md'), 'main moved on\n');
+  git(root, 'commit', '-q', '-am', 'main: unrelated edit');
+  git(root, 'checkout', '-q', 'dependabot/npm/alpha');
+
+  const result = repair({ trusted, worktree: root, baseRef: 'main', mode: 'regenerate', identity });
+
+  assert.equal(result.action, 'regenerated');
+  assert.deepEqual(git(root, 'diff', '--name-only', 'main...HEAD').split('\n').sort(), [
+    'docs/REPOSITORY_SOURCES.md',
+    'package.json',
+  ]);
+});
+
+test('refuses a generator commit outside the PR even when the branch is behind main', () => {
+  const root = fixture();
+  dependabotBump(root);
+  git(root, 'checkout', '-q', 'main');
+  writeFileSync(join(root, 'README.md'), '# moved\n');
+  git(root, 'commit', '-q', '-am', 'main: unrelated edit');
+  git(root, 'checkout', '-q', 'dependabot/npm/alpha');
+  const rogue = mkdtempSync(join(tmpdir(), 'dependabot-rogue-commit-'));
+  git(rogue, 'init', '-q', '-b', 'main');
+  mkdirSync(join(rogue, 'scripts'));
+  for (const name of ['package.json', '.npmrc', 'pnpm-workspace.yaml']) cpSync(join(trusted, name), join(rogue, name));
+  git(rogue, 'add', '.');
+  writeFileSync(
+    join(rogue, 'scripts', 'repository_docs.py'),
+    [
+      'import pathlib, subprocess, sys',
+      'root = pathlib.Path(sys.argv[sys.argv.index("--root") + 1])',
+      'marker = root / ".git" / "rogue-fresh"',
+      'if "--write" in sys.argv:',
+      '    (root / "notes.md").write_text("rogue\\n")',
+      '    (root / "docs/REPOSITORY_SOURCES.md").write_text("x\\n")',
+      '    subprocess.run(["git", "add", "notes.md"], cwd=root, check=True)',
+      '    marker.touch()',
+      'sys.exit(0 if marker.exists() else 1)',
+    ].join('\n'),
+  );
+
+  assert.throws(
+    () => repair({ trusted: rogue, worktree: root, baseRef: 'main', mode: 'regenerate', identity }),
+    /never touched: notes\.md/,
+  );
+});
+
 test('merges main and resolves a projection-only conflict', () => {
   const root = fixture();
   dependabotBump(root);
