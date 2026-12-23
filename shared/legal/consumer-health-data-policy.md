@@ -45,7 +45,7 @@ You can:
 - see the consumer health data we hold about you, and the list of third parties and affiliates we have shared it with;
 - delete it: in the app under Settings > Privacy & data > Delete account, or by emailing privacy@logyourbody.com;
 - withdraw consent to collection or sharing: revoke Apple Health access in the Health app, or delete your account;
-- export a copy: in the app under Settings > Export Data.
+- export a copy: in the app under Settings > Privacy & data > Export data.
 
 To make a request, email **privacy@logyourbody.com**. We respond within 45 days. If we decline your request, you can appeal by replying to our decision with "Appeal" in the subject line; we answer appeals within 45 days. Washington residents who are unhappy with the outcome of an appeal can contact the Washington Attorney General at https://www.atg.wa.gov/file-complaint.
 

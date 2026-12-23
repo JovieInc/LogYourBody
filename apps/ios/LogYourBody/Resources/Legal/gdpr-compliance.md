@@ -14,7 +14,7 @@ As a data subject under GDPR, you have the following rights:
 
 - You can request a copy of all personal data we hold about you
 - We provide this information free of charge within 30 days
-- Access your data anytime through Settings → Data Export
+- Access your data anytime through Settings → Privacy & data → Export data
 - If you cannot access Settings, you may also email support@logyourbody.com to request a data export
 
 ### 2. Right to Rectification (Article 16)
@@ -32,7 +32,7 @@ As a data subject under GDPR, you have the following rights:
 ### 4. Right to Data Portability (Article 20)
 
 - Export your data in a machine-readable format (JSON)
-- Available through Settings → Data Export
+- Available through Settings → Privacy & data → Export data
 - Includes all your health metrics, photos, and account information
 
 ### 5. Right to Restrict Processing (Article 18)

@@ -99,7 +99,7 @@ We do not sell, trade, or rent your personal information. We may share your info
 
 You have the right to:
 
-- Access your personal data via Settings > Export Data
+- Access your personal data via Settings > Privacy & data > Export data
 - Update or correct your information
 - Delete your account and all associated data
 - Download a copy of your data in JSON format
