@@ -112,7 +112,6 @@
   "apps/web/src/app/settings/profile/__tests__/profile.test.tsx": 752,
   "apps/web/src/app/settings/profile/page.tsx": 743,
   "apps/web/src/app/steps/page.tsx": 527,
-  "apps/web/src/components/ui/sidebar.tsx": 769,
   "apps/web/src/lib/mcp/tools.ts": 1093,
   "apps/web/src/lib/metrics/weight-lifecycle.test.ts": 581,
   "apps/web/src/lib/metrics/weight-lifecycle.ts": 686,
