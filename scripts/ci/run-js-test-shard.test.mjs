@@ -15,3 +15,10 @@ test('run-js-test-shard uses bounded vitest workers and three-way sharding', () 
   assert.match(source, /jest.*--shard=2\/2/);
   assert.match(source, /run\('pnpm', \['test:launch-e2e', '--list'\]\)/);
 });
+
+test('shard 1 checks committed registry output before turbo can rebuild it', () => {
+  const source = readFileSync(scriptPath, 'utf8');
+  const check = source.indexOf("'generate:check'");
+  assert.notEqual(check, -1);
+  assert.ok(check < source.indexOf("'--filter=@jovieinc/product-registry'"));
+});
