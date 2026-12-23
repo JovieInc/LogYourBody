@@ -1333,11 +1333,11 @@ final class ChaosMonkeyUITests: XCTestCase {
             app.descendants(matching: .any)["world_class_screen_settings"].waitForExistence(timeout: 5)
         )
 
-        let subscription = app.buttons["settings_account_subscription_link"]
-        XCTAssertTrue(subscription.waitForExistence(timeout: 8))
-        subscription.tap()
+        let security = app.buttons["settings_security_link"]
+        XCTAssertTrue(security.waitForExistence(timeout: 8))
+        security.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_subscription"].waitForExistence(timeout: 8)
+            app.descendants(matching: .any)["home_v2_security"].waitForExistence(timeout: 8)
         )
 
         let sessionsRow = app.buttons.matching(
@@ -1348,7 +1348,7 @@ final class ChaosMonkeyUITests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the subscription screen")
+        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the Security screen")
         let rowFrame = sessionsRow.frame
         XCTAssertGreaterThanOrEqual(rowFrame.width, 44, "Active sessions row width \(rowFrame)")
         XCTAssertGreaterThanOrEqual(rowFrame.height, 44, "Active sessions row height \(rowFrame)")
