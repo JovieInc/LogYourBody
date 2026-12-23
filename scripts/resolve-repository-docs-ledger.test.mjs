@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { env, resolver, sourceMapFixture } from './resolve-repository-docs.test.mjs';
+import { env, resolver, sourceMapFixture } from './resolve-repository-docs-fixtures.test-support.mjs';
 import { DIAGNOSTIC_PROJECT, DIAGNOSTIC_WORKFLOW, pinFixture } from './resolve-repository-docs-pin.test.mjs';
 
 function ledgerMergeFixture(t, sourceConflict = false, projectPins = false) {
