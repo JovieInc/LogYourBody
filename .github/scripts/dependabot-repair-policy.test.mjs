@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { CONFLICT_EXIT } from './dependabot-pr-repair.mjs';
 import { assertDataOnlyConfig, repairEnvironment, trustedPin } from './dependabot-repair-policy.mjs';
 
 const source = resolve(import.meta.dirname, '../..');
@@ -176,6 +177,43 @@ test('push step leaves a queued branch to the merge queue and still fails on any
     assert.match(refused.stdout, /::error::#1: push of .* was refused/);
     assert.ok(refused.stdout.includes(refusal));
     assert.match(refused.summary, /#2: pushed/);
+  }
+});
+
+test('only a merge conflict on a draft is a warning; every other failure still fails the job', t => {
+  const workflow = readFileSync(join(source, '.github/workflows/dependabot-pr-repair.yml'), 'utf8');
+  const step = workflow.split('      - name: Prepare repairs\n')[1].split('      - name: Mint')[0];
+  const shell = step.split('        run: |\n')[1].split('\n').map(line => line.slice(10)).join('\n');
+  const sha = 'a'.repeat(40);
+  const prepare = (draft, code, message) => {
+    const root = mkdtempSync(join(tmpdir(), 'lyb-prepare-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const bin = join(root, 'bin'); mkdirSync(bin);
+    const stub = (name, body) => writeFileSync(join(bin, name), `#!${process.execPath}\n${body}\n`, { mode: 0o755 });
+    const pr = { draft, mergeable: false, mergeable_state: 'dirty', head: { ref: 'dependabot/fixture', sha } };
+    stub('gh', `console.log(process.argv.includes('--jq') ? '7' : ${JSON.stringify(JSON.stringify(pr))});`);
+    stub('git', `if (process.argv.includes('rev-parse')) console.log('${sha}');`);
+    stub('node', `console.error(${JSON.stringify(message)}); process.exit(${code});`);
+    const result = spawnSync('bash', ['-c', shell], { cwd: root, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'JovieInc/fixture', GITHUB_OUTPUT: join(root, 'output'), GITHUB_STEP_SUMMARY: join(root, 'summary') } });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return { stdout: result.stdout, output: readFileSync(join(root, 'output'), 'utf8') };
+  };
+  const conflict = 'dependabot-pr-repair: conflicts need a lane: package.json, notes.md';
+
+  const draft = prepare(true, CONFLICT_EXIT, conflict);
+  assert.match(draft.stdout, /::warning::#7 is a draft and was skipped: .*package\.json, notes\.md/);
+  assert.doesNotMatch(draft.stdout, /::error::/);
+  assert.match(draft.output, /^failed=0$/m);
+
+  for (const [isDraft, code, message] of [
+    [false, CONFLICT_EXIT, conflict],
+    [true, 1, 'dependabot-pr-repair: repair reached files the PR never touched: notes.md'],
+    [true, 1, 'dependabot-pr-repair: repository_docs.py --write failed'],
+  ]) {
+    const failed = prepare(isDraft, code, message);
+    assert.ok(failed.stdout.includes(`::error::#7 (merge) needs a lane: ${message}`));
+    assert.doesNotMatch(failed.stdout, /::warning::/);
+    assert.match(failed.output, /^failed=1$/m);
   }
 });
 

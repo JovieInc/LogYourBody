@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { repair } from './dependabot-pr-repair.mjs';
+import { CONFLICT_EXIT, repair } from './dependabot-pr-repair.mjs';
 import { repairEnvironment } from './dependabot-repair-policy.mjs';
 
 // The trusted checkout is this repository: the pinned generator runs from here.
@@ -212,6 +212,12 @@ test('refuses a conflict outside generated files and leaves no merge behind', ()
   );
   assert.equal(git(root, 'rev-parse', 'HEAD'), head);
   assert.equal(git(root, 'status', '--porcelain'), '');
+
+  const cli = base => spawnSync(process.execPath, [join(trusted, '.github/scripts/dependabot-pr-repair.mjs'), `--trusted=${trusted}`, `--worktree=${root}`, `--base=${base}`, '--mode=merge'], { encoding: 'utf8' });
+  const conflict = cli('main');
+  assert.equal(conflict.status, CONFLICT_EXIT);
+  assert.match(conflict.stderr, /conflicts need a lane: notes\.md/);
+  assert.equal(cli('missing-ref').status, 1);
 });
 
 test('refuses a repair that reaches files the PR never touched', () => {
