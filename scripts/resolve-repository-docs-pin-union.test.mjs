@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { env, resolver } from './resolve-repository-docs.test.mjs';
+import { env, resolver } from './resolve-repository-docs-fixtures.test-support.mjs';
 import {
   DIAGNOSTIC_PROJECT,
   DIAGNOSTIC_WORKFLOW,
