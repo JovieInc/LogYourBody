@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { env, resolver } from './resolve-repository-docs.test.mjs';
+import { env, resolver } from './resolve-repository-docs-fixtures.test-support.mjs';
 
 export const DIAGNOSTIC_PROJECT = 'apps/ios/LogYourBody.xcodeproj/project.pbxproj';
 export const DIAGNOSTIC_WORKFLOW = '.github/workflows/ios-ui-diagnostics.yml';
