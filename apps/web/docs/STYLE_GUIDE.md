@@ -6,7 +6,7 @@ All visual and copy decisions must also follow the canonical [Brand Ethos](../..
 
 ## Design Tokens
 
-All colors, typography, spacing, and animation values are stored in `src/styles/design-tokens.ts`. These tokens power every component, ensuring consistency and accessibility.
+Token values are CSS variables in `src/app/globals.css` and the shared `packages/design-tokens` styles it imports, exposed as Tailwind classes in `tailwind.config.ts`.
 
 ## Brand Page
 
@@ -14,7 +14,7 @@ For the full color palette and typography details, see the [Brand Page](BRAND_PA
 
 ## Usage
 
-- **Colors**: Reference tokens via helper functions (`getColor`, `tw` classes) rather than hard‑coding values.
+- **Colors**: Reference tokens via their Tailwind classes rather than hard‑coding values.
 - **Typography**: Use the predefined token styles for headings, labels, and body text.
 - **Spacing**: Leverage tokenized spacing values for consistent layouts.
 

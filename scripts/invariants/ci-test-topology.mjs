@@ -35,6 +35,15 @@ if (!/run-js-test-shard\.mjs/.test(ciYml)) {
   errors.push('ci.yml must invoke scripts/ci/run-js-test-shard.mjs');
 }
 
+// Two Playwright versions mean specs register with one runner while the CLI collects from the
+// other, so every spec fails to load and Nightly reports "No tests found".
+const webDev = JSON.parse(readFileSync(resolve(root, 'apps/web/package.json'), 'utf8')).devDependencies;
+if (!/^\d+\.\d+\.\d+$/.test(webDev.playwright ?? '') || webDev.playwright !== webDev['@playwright/test']) {
+  errors.push(
+    `apps/web must pin playwright (${webDev.playwright}) and @playwright/test (${webDev['@playwright/test']}) to one exact version`,
+  );
+}
+
 if (errors.length) {
   for (const message of errors) {
     console.error(`::error::LYB-INV-CI-001 ${message}`);

@@ -26,6 +26,9 @@ const run = (command, args, { env = process.env } = {}) => {
 const vitestShard = `${shard}/${JS_TEST_SHARD_COUNT}`;
 
 if (shard === 1) {
+  // Building the registry rewrites its generated files, so the committed copies must be
+  // checked before turbo builds anything; the check inside its test task runs too late.
+  run('pnpm', ['--filter', '@jovieinc/product-registry', 'generate:check']);
   run('pnpm', [
     'exec',
     'turbo',
@@ -81,6 +84,9 @@ if (shard === 3) {
     '--test',
     'scripts/customer-voice.test.ts',
   ]);
+  // Nightly runs these specs in a browser. Collecting them here makes a spec that cannot
+  // load (or an empty project) fail the PR; --list starts no web server or browser.
+  run('pnpm', ['test:launch-e2e', '--list']);
 }
 
 console.log(`JS test shard ${shard}/${JS_TEST_SHARD_COUNT} complete (vitest workers=${workers}, heapMb=${LYB_CI_VITEST_HEAP_MB})`);

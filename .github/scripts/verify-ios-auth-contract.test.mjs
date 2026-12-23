@@ -94,6 +94,77 @@ test('proves the production-like authorize, Apple, and native callback contract'
   assert.equal(requests.length, 3);
 });
 
+function throttleFirst(fetchImpl, count, headers = {}) {
+  let remaining = count;
+  const calls = [];
+  return {
+    calls,
+    fetchImpl: async (input, init) => {
+      calls.push(new URL(input).pathname);
+      if (remaining > 0) {
+        remaining -= 1;
+        return response(429, { headers });
+      }
+      return fetchImpl(input, init);
+    },
+  };
+}
+
+test('waits out one throttled reply and then proves the full contract', async () => {
+  for (const [headers, expectedWait] of [
+    [{ 'retry-after': '7' }, 7_000],
+    [{ 'x-retry-after': '12' }, 12_000],
+    [{ 'retry-after': '3600' }, 60_000],
+    [{ 'retry-after': '0' }, 1_000],
+    [{}, 60_000],
+  ]) {
+    const throttled = throttleFirst(makeFetch().fetchImpl, 1, headers);
+    const waits = [];
+    const receipt = await verifyIOSAuthContract({
+      fetchImpl: throttled.fetchImpl,
+      captureProviderRequest,
+      outerState: OUTER_STATE,
+      wait: async (ms) => waits.push(ms),
+    });
+    assert.equal(receipt.callbackStatus, 302);
+    assert.deepEqual(waits, [expectedWait]);
+    assert.equal(throttled.calls.length, 4);
+  }
+});
+
+test('fails after one retry when the throttle does not clear', async () => {
+  const throttled = throttleFirst(makeFetch().fetchImpl, Infinity);
+  const waits = [];
+  await assert.rejects(
+    verifyIOSAuthContract({
+      fetchImpl: throttled.fetchImpl,
+      captureProviderRequest,
+      outerState: OUTER_STATE,
+      wait: async (ms) => waits.push(ms),
+    }),
+    /OAuth authorize returned HTTP 429 without a redirect/,
+  );
+  assert.equal(throttled.calls.length, 2);
+  assert.equal(waits.length, 1);
+});
+
+test('never retries a failure that is not a throttle', async () => {
+  let calls = 0;
+  await assert.rejects(
+    verifyIOSAuthContract({
+      fetchImpl: async () => {
+        calls += 1;
+        return response(503);
+      },
+      captureProviderRequest,
+      outerState: OUTER_STATE,
+      wait: async () => assert.fail('must not wait'),
+    }),
+    /OAuth authorize returned HTTP 503 without a redirect/,
+  );
+  assert.equal(calls, 1);
+});
+
 test('fails when the provider callback strands the user on the web error page', async () => {
   const { fetchImpl } = makeFetch({
     callbackLocation: `${ISSUER}/error?error=access_denied`,

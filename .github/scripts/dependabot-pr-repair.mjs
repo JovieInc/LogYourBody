@@ -19,6 +19,11 @@ export const PROJECTION = 'docs/REPOSITORY_SOURCES.md';
 export const LOCKFILE = 'pnpm-lock.yaml';
 const RESOLVABLE = new Set([PROJECTION, LOCKFILE]);
 
+// A merge conflict exits with its own code so the workflow can tell it from every other
+// failure. Node reserves the low codes for itself.
+export const CONFLICT_EXIT = 20;
+export class MergeConflictError extends Error {}
+
 const git = (cwd, args, input) =>
   execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 const lines = text => text.split('\n').filter(Boolean);
@@ -58,7 +63,7 @@ function mergeBase(trusted, worktree, baseRef, identity) {
   const unexpected = conflicted.filter(name => !RESOLVABLE.has(name) && name !== output);
   if (unexpected.length) {
     git(worktree, ['merge', '--abort']);
-    throw new Error(`conflicts need a lane: ${unexpected.join(', ')}`);
+    throw new MergeConflictError(`conflicts need a lane: ${unexpected.join(', ')}`);
   }
   if (conflicted.includes(LOCKFILE)) {
     // The repository's own tested resolver: seeds main's lockfile, reapplies the PR's
@@ -97,10 +102,11 @@ export function repair({ trusted, worktree, baseRef, mode, identity = [] }) {
   }
   if (!projectionFresh(trusted, worktree)) throw new Error(`${output} is still stale after repair`);
 
-  // Integrity: the repaired branch may differ from the base only where the PR already
-  // reached, plus the generated projection and the lockfile.
+  // Integrity: the repaired branch may change only what the PR already reached, plus the
+  // generated projection and the lockfile. Diff from the merge base: a branch that is merely
+  // behind must not be charged for commits that landed on the base after it was cut.
   const allowed = new Set([...touched, output, LOCKFILE]);
-  const changed = lines(git(worktree, ['diff', '--name-only', baseRef, 'HEAD']));
+  const changed = lines(git(worktree, ['diff', '--name-only', `${baseRef}...HEAD`]));
   const outside = changed.filter(name => !allowed.has(name));
   if (outside.length) throw new Error(`repair reached files the PR never touched: ${outside.join(', ')}`);
 
@@ -128,6 +134,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
     console.error(`dependabot-pr-repair: ${error.message}`);
-    process.exitCode = 1;
+    process.exitCode = error instanceof MergeConflictError ? CONFLICT_EXIT : 1;
   }
 }
