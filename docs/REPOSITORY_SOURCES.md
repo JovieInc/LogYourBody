@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `eb1be35a2dfb973519080c0ae75e616d122c0d00f004eaf833f16613f3582cce`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `6c9b1626633e3a3b7dc97dfdab017a8ac98af16858528523d0b66471cbba0a51`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `efb4097e48acee3c6edca27742e33dfff851abb5f83ef6a7dc9252d01cbcf47a`)
 
 ### `apps/web/package.json`: engines
 
@@ -163,7 +163,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 {
   "@eslint/eslintrc": "^3.3.7",
   "@next/bundle-analyzer": "^16.4.6",
-  "@playwright/test": "1.65.2",
+  "@playwright/test": "1.66.1",
   "@testing-library/dom": "^10.4.2",
   "@testing-library/jest-dom": "^8.0.0",
   "@testing-library/react": "^16.3.3",
@@ -182,7 +182,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-jsx-a11y": "^6.10.2",
   "jest": "^30.5.2",
   "jest-environment-jsdom": "^30.5.2",
-  "playwright": "1.65.2",
+  "playwright": "1.66.1",
   "postcss": "^8.5.35",
   "tailwindcss": "^4.3.5",
   "tsx": "^4.23.16",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `608ef15b78f4a82a9a13eb7af100e1d4f4b358cd81973f6d0e0bf3ba816c1ae3`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `79b0b076efc206ecf4c00e6b0a782cec4388e49c9d1c5502cfd0dd0a25f9d783`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `167fd145853d70cb1330e0207e07d411f739b5c9a0f2ad538e4908a73b3555d6`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
