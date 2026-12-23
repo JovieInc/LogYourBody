@@ -358,12 +358,22 @@ it('repairs additive audit and manifest conflicts while rejecting lost parent ch
     process.execPath,
     [
       '--test',
+      '--test-concurrency=4',
+      'scripts/resolve-repository-docs.test.mjs',
+      'scripts/resolve-repository-docs-dependency-artifacts.test.mjs',
+      'scripts/resolve-repository-docs-auto-merge.test.mjs',
       'scripts/resolve-repository-docs-manifest.test.mjs',
       'scripts/resolve-repository-docs-json.test.mjs',
     ],
     { cwd: fileURLToPath(new URL('../../..', import.meta.url)), encoding: 'utf8', timeout: 30_000 },
   );
   expect(output).toContain('# fail 0');
+  // Shared helpers live outside test files, so no suite runs again through an import.
+  const names = [...output.matchAll(/^ok \d+ - (.+)$/gm)].map(([, name]) => name);
+  expect(names).toEqual([...new Set(names)]);
+  expect(names).toContain(
+    'documentation merge requires an active conflict and a regular documentation path',
+  );
   expect(output).toContain('manifest union keeps both launch-audit sibling registrations');
   expect(output).toContain(
     'manifest union refuses a non-additive launch-audit conflict without staging',

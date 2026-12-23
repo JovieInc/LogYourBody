@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { env, resolver } from './resolve-repository-docs.test.mjs';
+import { env, resolver } from './resolve-repository-docs-fixtures.test-support.mjs';
 import { pinFixture, mergePinFixture } from './resolve-repository-docs-pin.test.mjs';
 
 const PROJECT = 'apps/ios/LogYourBody.xcodeproj/project.pbxproj';

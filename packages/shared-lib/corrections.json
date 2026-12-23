@@ -2403,7 +2403,7 @@
       }
     },
     "guard": {
-      "path": "scripts/correction-classifier.test.mjs",
+      "path": "scripts/correction-classifier-merge.test-support.mjs",
       "anchor": "git('config', 'user.name', 'Ledger fixture');"
     },
     "level": "codebase",
