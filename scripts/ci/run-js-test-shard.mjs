@@ -26,6 +26,9 @@ const run = (command, args, { env = process.env } = {}) => {
 const vitestShard = `${shard}/${JS_TEST_SHARD_COUNT}`;
 
 if (shard === 1) {
+  // Building the registry rewrites its generated files, so the committed copies must be
+  // checked before turbo builds anything; the check inside its test task runs too late.
+  run('pnpm', ['--filter', '@jovieinc/product-registry', 'generate:check']);
   run('pnpm', [
     'exec',
     'turbo',
