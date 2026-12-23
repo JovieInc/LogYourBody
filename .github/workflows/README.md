@@ -146,7 +146,7 @@ Labels Dependabot patch/minor updates `machine-certified` and routes majors to t
 
 ### `dependabot-pr-repair.yml`
 
-Keeps Dependabot PRs mergeable without a human. On each Dependabot PR event, every main push and every two hours, it regenerates the stale `docs/REPOSITORY_SOURCES.md`, or merges main and resolves only projection, lockfile and correction-ledger conflicts with `scripts/resolve-repository-docs.py`. The jovie-bot App pushes the result so PR CI runs and the queue admits the green head. Any other conflict fails the job, naming the PR.
+Keeps Dependabot PRs mergeable without a human. On each Dependabot PR event, every main push and every two hours, it regenerates the stale `docs/REPOSITORY_SOURCES.md`, or merges main and resolves only projection, lockfile and correction-ledger conflicts with `scripts/resolve-repository-docs.py`. The jovie-bot App pushes the result so PR CI runs and the queue admits the green head. Any other conflict fails the job, naming the PR, unless the PR is a draft: a draft cannot merge, so its conflict is a warning until it is marked ready. Every other failure still fails the job, on drafts too. A PR already in the merge queue is skipped with a notice, because GitHub locks its branch.
 
 The automated lockfile path uses the trusted main `packageManager` pin, primed
 before reading PR data. It disables lifecycle and pnpm local/global/plugin hooks

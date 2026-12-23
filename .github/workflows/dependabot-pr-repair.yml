@@ -6,7 +6,9 @@ name: Dependabot PR Repair
 # This job repairs open Dependabot PRs on the repository's own terms: regenerate the
 # projection, or merge main and resolve only generated/lockfile conflicts with the tested
 # resolver. The jovie-bot App pushes the result, so PR CI runs and the native merge queue
-# enrolls the green head. Anything it cannot resolve fails this job loudly, naming the PR.
+# enrolls the green head. Anything it cannot resolve fails this job loudly, naming the PR,
+# with two exceptions: a merge conflict on a draft is a warning, and a PR already in the
+# merge queue is left to the queue.
 #
 # Trust boundary: tools run from the trusted main checkout; the PR worktree is only data.
 # Automated pnpm uses the trusted exact pin with lifecycle and pnpm hooks disabled.
@@ -94,8 +96,10 @@ jobs:
             git -C trusted fetch -q origin "+refs/heads/$ref:refs/remotes/origin/$ref" main
             [ "$(git -C trusted rev-parse "origin/$ref")" = "$sha" ] || { echo "::notice::#$n moved during the sweep; next run repairs it"; continue; }
             rm -rf "pr-$n"; git -C trusted worktree add -q --detach "../pr-$n" "$sha"
-            if out="$(node trusted/.github/scripts/dependabot-pr-repair.mjs \
-                --trusted="$PWD/trusted" --worktree="$PWD/pr-$n" --base=origin/main --mode="$mode" 2>&1)"; then
+            code=0
+            out="$(node trusted/.github/scripts/dependabot-pr-repair.mjs \
+              --trusted="$PWD/trusted" --worktree="$PWD/pr-$n" --base=origin/main --mode="$mode" 2>&1)" || code=$?
+            if [ "$code" = 0 ]; then
               result="$(jq -r .result <<<"${out##*$'\n'}")"
               if [ "$result" != "$sha" ]; then
                 printf '%s\t%s\t%s\t%s\n' "$n" "$ref" "$sha" "$result" >> ready.tsv
@@ -103,6 +107,11 @@ jobs:
               else
                 echo "#$n: projection already fresh" >> "$GITHUB_STEP_SUMMARY"
               fi
+            elif [ "$code" = 20 ] && [ "$(jq -r .draft <<<"$pr")" = true ]; then
+              # Exit 20 is a merge conflict and nothing else. A draft cannot merge, so its
+              # conflict blocks nobody. Once it is marked ready, the next run fails on it.
+              echo "::warning::#$n is a draft and was skipped: ${out//$'\n'/ }"
+              echo "#$n ($mode): draft skipped — $out" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
               echo "::error::#$n ($mode) needs a lane: ${out//$'\n'/ }"
@@ -135,17 +144,23 @@ jobs:
           failed=0
           while IFS=$'\t' read -r n ref sha result; do
             # Fast-forward only: a head that moved since preparation is left for the next run.
-            if GIT_CONFIG_COUNT=3 \
+            if out="$(GIT_CONFIG_COUNT=3 \
                 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
                 GIT_CONFIG_KEY_1=http.extraheader GIT_CONFIG_VALUE_1= \
                 GIT_CONFIG_KEY_2=http.extraheader \
                 GIT_CONFIG_VALUE_2="Authorization: Basic ${authorization}" \
                 git -C trusted -c core.hooksPath=/dev/null push \
                 "https://github.com/${GITHUB_REPOSITORY}.git" \
-                "${result}:refs/heads/${ref}"; then
+                "${result}:refs/heads/${ref}" 2>&1)"; then
               echo "#$n: pushed $result over $sha" >> "$GITHUB_STEP_SUMMARY"
+            elif [[ "$out" == *GH006* && "$out" == *"added to a merge queue"* ]]; then
+              # GitHub locks a queued branch. The queue tests it against main itself, and
+              # drops it on a conflict, so the next run repairs it then.
+              echo "::notice::#$n is in the merge queue; the queue owns it until it merges or leaves"
+              echo "#$n: skipped, in the merge queue" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
+              printf '%s\n' "$out"
               echo "::error::#$n: push of $result to $ref was refused"
             fi
           done < ready.tsv
