@@ -26,9 +26,9 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/ios-testflight-deploy.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `bf3cd24d39d6ff980d4bbc77b5ac72c1aa00aaeb7e92065e7bd467397ac1ac51`)
 - `.github/workflows/native-merge-queue.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `caa264a6f9413fe7f7b36645727a7807fd2443bdb59f93b0589dbf7b4664b416`)
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
-- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2c85d3bafea77b4dbf6230d91f9ca7a387e0e7dc693c0e129baa7551d0a9f74d`)
+- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `eb1be35a2dfb973519080c0ae75e616d122c0d00f004eaf833f16613f3582cce`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `9753d7bd3efb12b6b3d2c1fadce4a085e61fd606e993b3e049d9e3bed2093b07`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `03fce31bc53b4b1da0f77dfef615e4c947aa60e43f77feb4a752206e8ce47b2a`)
 
 ### `apps/web/package.json`: engines
 
@@ -165,7 +165,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@next/bundle-analyzer": "^16.4.6",
   "@playwright/test": "^1.63.0",
   "@testing-library/dom": "^10.4.2",
-  "@testing-library/jest-dom": "^6.9.1",
+  "@testing-library/jest-dom": "^8.0.0",
   "@testing-library/react": "^16.3.3",
   "@testing-library/user-event": "^14.6.15",
   "@types/jest": "^30.0.0",
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `599a8400ebcb69918f7560d8e24122593e7c2128f62da622ba95fd9e618aa74a`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `f09421b7156184156b47c035851bd122e2d2939505897bb638cd6a8dfa169402`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
