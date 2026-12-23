@@ -1,0 +1,42 @@
+name: iOS Store Captures
+
+# Throwaway branch (TIM-334): runs the 21 UI tests Launch Quality does not select.
+# Based on the workflow in #1945. No secrets, no signing, no Apple upload. Do not merge.
+on:
+  push:
+    branches: ['capture/tim-334-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-tests:
+    name: TIM-334 UI tests
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Select hosted Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Run the selected UI tests
+        env:
+          OUT_DIR: ${{ runner.temp }}/tim-334
+        run: bash scripts/ios/tim-334-ui-tests.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: tim-334-ui-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tim-334
+          if-no-files-found: error
+          retention-days: 14
