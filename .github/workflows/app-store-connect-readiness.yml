@@ -14,6 +14,7 @@ on:
       - .github/workflows/app-store-connect-readiness.yml
       - .github/scripts/app-store-readiness.mjs
       - .github/scripts/app-store-readiness.test.mjs
+      - .github/scripts/app-store-readiness-receipt.test.mjs
       - apps/ios/fastlane/metadata/**
       - apps/ios/fastlane/storefront-manifest.generated.json
   schedule:
@@ -46,7 +47,7 @@ jobs:
           node-version: 22
 
       - name: Test the read-only report
-        run: node --test .github/scripts/app-store-readiness.test.mjs
+        run: node --test .github/scripts/app-store-readiness.test.mjs .github/scripts/app-store-readiness-receipt.test.mjs
 
       - name: Read readiness and write pass/fail table
         env:
