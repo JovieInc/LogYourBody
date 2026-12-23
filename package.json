@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
-    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/config-conventional": "^19.8.1",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^9.39.5",
@@ -80,7 +80,7 @@
       "vite": "7.3.7",
       "undici": "^8.12.2",
       "fast-uri": "^3.1.9",
-      "glob": "^14.0.6",
+      "glob": "^14.0.9",
       "minimatch": "^11.0.10",
       "cross-spawn": "^7.1.1",
       "source-map-js": "1.2.2",
