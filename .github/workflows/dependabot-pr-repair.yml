@@ -135,17 +135,23 @@ jobs:
           failed=0
           while IFS=$'\t' read -r n ref sha result; do
             # Fast-forward only: a head that moved since preparation is left for the next run.
-            if GIT_CONFIG_COUNT=3 \
+            if out="$(GIT_CONFIG_COUNT=3 \
                 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
                 GIT_CONFIG_KEY_1=http.extraheader GIT_CONFIG_VALUE_1= \
                 GIT_CONFIG_KEY_2=http.extraheader \
                 GIT_CONFIG_VALUE_2="Authorization: Basic ${authorization}" \
                 git -C trusted -c core.hooksPath=/dev/null push \
                 "https://github.com/${GITHUB_REPOSITORY}.git" \
-                "${result}:refs/heads/${ref}"; then
+                "${result}:refs/heads/${ref}" 2>&1)"; then
               echo "#$n: pushed $result over $sha" >> "$GITHUB_STEP_SUMMARY"
+            elif [[ "$out" == *GH006* && "$out" == *"added to a merge queue"* ]]; then
+              # GitHub locks a queued branch. The queue tests it against main itself, and
+              # drops it on a conflict, so the next run repairs it then.
+              echo "::notice::#$n is in the merge queue; the queue owns it until it merges or leaves"
+              echo "#$n: skipped, in the merge queue" >> "$GITHUB_STEP_SUMMARY"
             else
               failed=1
+              printf '%s\n' "$out"
               echo "::error::#$n: push of $result to $ref was refused"
             fi
           done < ready.tsv

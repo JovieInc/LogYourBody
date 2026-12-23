@@ -150,6 +150,35 @@ test('push step scopes a synthetic masked header to Git environment without cred
   assert.ok(result.stdout.includes(`::add-mask::${encoded}`));
 });
 
+test('push step leaves a queued branch to the merge queue and still fails on any other refusal', t => {
+  const workflow = readFileSync(join(source, '.github/workflows/dependabot-pr-repair.yml'), 'utf8');
+  const step = workflow.split('      - name: Push prepared repairs\n')[1].split('      - name: Fail loudly')[0];
+  const shell = step.split('        run: |\n')[1].split('\n').map(line => line.slice(10)).join('\n');
+  const push = refusals => {
+    const root = mkdtempSync(join(tmpdir(), 'lyb-push-queued-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const bin = join(root, 'bin'); mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), `#!${process.execPath}\nconst refusals = ${JSON.stringify(refusals)};\nconst n = process.argv.at(-1).split('/').at(-1);\nif (refusals[n]) { console.error(refusals[n]); process.exit(1); }\n`, { mode: 0o755 });
+    writeFileSync(join(root, 'ready.tsv'), ['1', '2'].map(n => `${n}\tdependabot/${n}\t${'a'.repeat(40)}\t${'b'.repeat(40)}\n`).join(''));
+    const result = spawnSync('bash', ['-c', shell], { cwd: root, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, TOKEN: 'owned-synthetic-token', GITHUB_REPOSITORY: 'JovieInc/fixture', GITHUB_STEP_SUMMARY: join(root, 'summary') } });
+    return { ...result, summary: readFileSync(join(root, 'summary'), 'utf8') };
+  };
+  const queued = 'remote: error: GH006: Protected branch update failed for refs/heads/dependabot/1.\nremote: - A pull request for this branch has been added to a merge queue. Branches that\nremote:   are queued for merging cannot be updated.';
+
+  const skipped = push({ 1: queued });
+  assert.equal(skipped.status, 0, skipped.stdout + skipped.stderr);
+  assert.match(skipped.stdout, /::notice::#1 is in the merge queue/);
+  assert.match(skipped.summary, /#1: skipped, in the merge queue\n#2: pushed/);
+
+  for (const refusal of ['remote: error: GH006: Protected branch update failed for refs/heads/dependabot/1.', '! [rejected] (non-fast-forward)']) {
+    const refused = push({ 1: refusal });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stdout, /::error::#1: push of .* was refused/);
+    assert.ok(refused.stdout.includes(refusal));
+    assert.match(refused.summary, /#2: pushed/);
+  }
+});
+
 test('required source CI provisions pinned Node and an isolated pnpm cache before real repair tests', () => {
   const workflow = readFileSync(join(source, '.github/workflows/ci.yml'), 'utf8');
   const job = workflow.slice(workflow.indexOf('  detect-changes:\n'));
