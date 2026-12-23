@@ -101,7 +101,7 @@ jobs:
 
           # Intentionally unavailable until the FINAL composed audit and this
           # exact policy hunk are independently reviewed. Never a caller input.
-          REVIEWED_AUDIT_SHA256 = 'cbf29ca6fbdc6c521c6206c3e7c9bfceacf1535d76ef6dfd11f62d8dd8377a0c'
+          REVIEWED_AUDIT_SHA256 = '20c1a6db44abbe57615810142a7e6b25da1a7c229230d98f923b0152e5ef9f2c'
           DEPENDENCIES = {
               'scripts/ios/xcodebuild-command-timeout.py': '66abf226c296005bbf50ca277d1e597f90c74269d26cb1afa039e999cbbc35fa',
               'scripts/ios/bootstrap-local-config.sh': 'aad028c0eff7f9d2a043711a8735963dc66b9bd664f11bf98b7ada67a60ab8db',
