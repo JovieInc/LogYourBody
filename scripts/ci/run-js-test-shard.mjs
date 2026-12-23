@@ -84,6 +84,9 @@ if (shard === 3) {
     '--test',
     'scripts/customer-voice.test.ts',
   ]);
+  // Nightly runs these specs in a browser. Collecting them here makes a spec that cannot
+  // load (or an empty project) fail the PR; --list starts no web server or browser.
+  run('pnpm', ['test:launch-e2e', '--list']);
 }
 
 console.log(`JS test shard ${shard}/${JS_TEST_SHARD_COUNT} complete (vitest workers=${workers}, heapMb=${LYB_CI_VITEST_HEAP_MB})`);
