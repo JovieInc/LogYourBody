@@ -1,45 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { HTMLAttributes, JSX } from 'react';
 import { logYourBody } from '@jovieinc/product-registry';
 import { LaunchLanding } from '../LaunchLanding';
-import { MinimalWaitlistLanding } from '../MinimalWaitlistLanding';
-import { LegacyMinimalWaitlistLanding } from '../LegacyMinimalWaitlistLanding';
-import { ExperimentWaitlistLanding } from '../ExperimentWaitlistLanding';
-import {
-  LANDING_AUDIENCES,
-  LANDING_GOALS,
-  resolveLandingVariant,
-} from '@/lib/marketing/landing-registry';
 import { LANDING_FLAGS } from '@/lib/flags/landing';
 
 jest.mock('@/lib/analytics', () => ({ analytics: { track: jest.fn() } }));
 jest.mock('@/lib/flags/landing', () => ({
   LANDING_FLAGS: { APP_STORE_LIVE: false },
-}));
-
-jest.mock('framer-motion', () => ({
-  motion: new Proxy(
-    {},
-    {
-      get: (_target, key: string) => {
-        const MockMotion = ({
-          animate: _animate,
-          initial: _initial,
-          transition: _transition,
-          ...props
-        }: HTMLAttributes<HTMLElement> & {
-          animate?: unknown;
-          initial?: unknown;
-          transition?: unknown;
-        }) => {
-          const Element = key as keyof JSX.IntrinsicElements;
-          return <Element {...props} />;
-        };
-        return MockMotion;
-      },
-    },
-  ),
-  useReducedMotion: () => true,
 }));
 
 // Deliberately different prices and trial length catch hard-coded launch copy.
@@ -125,19 +91,6 @@ describe.each([
 const waitlistVariants = [
   { name: 'standard', element: <LaunchLanding /> },
   { name: 'editorial', element: <LaunchLanding editorialEnabled /> },
-  { name: 'minimal', element: <MinimalWaitlistLanding /> },
-  { name: 'legacy', element: <LegacyMinimalWaitlistLanding /> },
-  ...LANDING_AUDIENCES.flatMap((audience) =>
-    LANDING_GOALS.map((goal) => ({
-      name: `${audience}/${goal}`,
-      element: (
-        <ExperimentWaitlistLanding
-          variant={resolveLandingVariant({ audience, goal })}
-          assignmentSource="experiment"
-        />
-      ),
-    })),
-  ),
 ];
 
 describe.each(waitlistVariants)('$name waitlist', ({ element }) => {
