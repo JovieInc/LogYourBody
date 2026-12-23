@@ -471,49 +471,47 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testPaidMVPWeightEntrySavesWithKeyboardOpen() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
+        app.selectEmptyWeightEntry()
 
-        let weightField = app.textFields["mvp_weight_text_field"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 5))
+        let weightField = app.textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
         weightField.tap()
         weightField.typeText("182.4")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
 
-        let keyboardSaveButton = app.buttons["mvp_keyboard_save_weight_bar_button"]
-        XCTAssertTrue(keyboardSaveButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(keyboardSaveButton.isEnabled)
-        keyboardSaveButton.tap()
+        let saveButton = app.buttons["home_v2_log_sheet_save"]
+        XCTAssertTrue(saveButton.isHittable, "Save must stay above the keyboard")
+        XCTAssertTrue(saveButton.isEnabled)
+        saveButton.tap()
 
-        let savedMessage = app.descendants(matching: .any)["mvp_weight_saved_message"]
-        XCTAssertTrue(savedMessage.waitForExistence(timeout: 8))
-        XCTAssertTrue(savedMessage.label.contains("Saved locally"))
+        let savedMessage = app.descendants(matching: .any)["home_v2_logged_sentence"]
+        XCTAssertTrue(savedMessage.waitForExistence(timeout: 10))
+        XCTAssertTrue(savedMessage.label.contains("182.4"), savedMessage.label)
         XCTAssertFalse(app.staticTexts["Pending"].exists)
-
-        let savedWeight = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "182.4")
-        ).firstMatch
-        XCTAssertTrue(savedWeight.waitForExistence(timeout: 5))
     }
 
     func testPaidMVPWeightEntryRejectsImplausibleWeight() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
+        app.selectEmptyWeightEntry()
 
-        let weightField = app.textFields["mvp_weight_text_field"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 5))
+        let weightField = app.textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
         weightField.tap()
         weightField.typeText("999")
 
-        let validationMessage = app.descendants(matching: .any)["mvp_weight_validation_message"]
+        let validationMessage = app.staticTexts["Weight validation error: Enter a weight between 70 and 660 lbs"]
         XCTAssertTrue(validationMessage.waitForExistence(timeout: 3))
-        XCTAssertEqual(validationMessage.label, "Enter a weight between 70 and 660 lbs")
-
-        let keyboardSaveButton = app.buttons["mvp_keyboard_save_weight_bar_button"]
-        XCTAssertTrue(keyboardSaveButton.waitForExistence(timeout: 3))
-        XCTAssertFalse(keyboardSaveButton.isEnabled)
+        XCTAssertFalse(app.buttons["home_v2_log_sheet_save"].isEnabled)
     }
 
     func testPaywallFixtureShowsRestoreAndLogoutEscapePaths() throws {
@@ -634,7 +632,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testSubscribedMVPSettingsExposeSubscriptionEscapePaths() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -670,7 +668,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileLogoutCancelStaysOnProfile() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -701,7 +699,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileLogoutSignsOutFromPushedDetail() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -767,7 +765,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testProfileEditorProvidesAnEscapeRoute() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -795,7 +793,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testSubscribedMVPSettingsWeightGoalUsesNativeValidatedEditor() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openSettings(in: app)
 
@@ -846,21 +844,8 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 10))
-        XCTAssertTrue(app.staticTexts["Start with a photo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Start with what you have."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Weight log"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
-    }
-
-    func testLegacyDashboardFixtureRoutesOnlyToLegacyBetaSurface() throws {
-        let app = XCUIApplication()
-        launch(app, with: ["-lybUITestFullDashboardFixture"])
-
-        XCTAssertTrue(
-            app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 10)
-        )
-        XCTAssertTrue(app.tabBars.buttons["Home"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Metrics"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_hud"].exists)
     }
 
     func testPhotoHUDFixtureRoutesToIntendedPostMVPDashboard() throws {
@@ -891,7 +876,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_stats_presence_legend"].exists)
         XCTAssertFalse(app.staticTexts["Timeline states"].exists)
         attachScreenshot(named: "launch-quality-analytics", from: app)
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
     }
 
     func testPhotoHUDFixtureShowsFocusedNoPhotoTimelineWhenNoPhotoExists() throws {
@@ -905,7 +889,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["launch_timeline_scrubber"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_photo_strip"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_body_score"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["dashboard_home_timeline_avatar"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
@@ -1533,41 +1516,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Set Height"].exists)
         XCTAssertFalse(app.navigationBars["Edit Profile"].exists)
         attachScreenshot(named: "settings-profile-direct-height-editor", from: app)
-    }
-
-    func testAccessibilityDynamicTypeQuickAnswerReservesExpandedHeight() throws {
-        let app = XCUIApplication()
-        launch(
-            app,
-            with: [
-                "-lybUITestFullDashboardFixture",
-                "-UIPreferredContentSizeCategoryName",
-                "UICTContentSizeCategoryAccessibilityXXL"
-            ]
-        )
-
-        let hero = app.descendants(matching: .any)["dashboard_home_timeline_hero"]
-        let quickAnswer = app.descendants(matching: .any)["dashboard_home_quick_answer"]
-        XCTAssertTrue(
-            hero.waitForExistence(timeout: 45),
-            "The accessibility fixture can take longer to settle because every loading label expands"
-        )
-        XCTAssertTrue(quickAnswer.waitForExistence(timeout: 5))
-
-        XCTAssertGreaterThan(
-            quickAnswer.frame.height,
-            quickAnswer.frame.width * 0.85,
-            "Accessibility Dynamic Type must switch the quick-answer hero to its taller layout"
-        )
-        XCTAssertTrue(quickAnswer.label.contains("Quick answer"))
-        XCTAssertGreaterThanOrEqual(
-            quickAnswer.label.components(separatedBy: ". ").count,
-            4,
-            "The combined accessibility label must include the field name, headline, detail, and date"
-        )
-        XCTAssertGreaterThanOrEqual(quickAnswer.frame.minY, hero.frame.minY - 1)
-        XCTAssertLessThanOrEqual(quickAnswer.frame.maxY, hero.frame.maxY + 1)
-        attachScreenshot(named: "launch-quality-home-quick-answer-axxxl", from: app)
     }
 
     func testNarrowIPhoneSegmentedControlsKeepNativeHitTargets() throws {
@@ -2210,7 +2158,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testBulkPhotoImportHiddenByDefaultInIntegrations() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestWeightLoggerMVPFixture"])
+        launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         try openIntegrations(in: app)
 
@@ -2229,7 +2177,7 @@ final class LogYourBodyUITests: XCTestCase {
     func testBulkPhotoImportActivationOpensScannerEntry() throws {
         let app = XCUIApplication()
         launch(app, with: [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestBulkPhotoImportEnabledFixture"
         ])
 
@@ -2320,7 +2268,6 @@ final class LogYourBodyUITests: XCTestCase {
                 app.descendants(matching: .any)["photo_timeline_root_nav"],
                 app.descendants(matching: .any)["photo_timeline_root_page_timeline"],
                 app.descendants(matching: .any)["launch_timeline_surface"],
-                app.descendants(matching: .any)["dashboard_home_timeline_hero"],
                 app.buttons["Open Menu"],
                 app.staticTexts["Start with a photo"]
             ],
@@ -3343,12 +3290,17 @@ final class LogYourBodyUITests: XCTestCase {
         settings.tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8), "Settings is one table")
-        let deleteAccount = app.buttons["home_v2_settings_delete"]
-        for _ in 0..<4 where !deleteAccount.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(deleteAccount.exists, "Delete account stays in the root list, never disclosed away")
         attachScreenshot(named: "home-v2-settings", from: app)
+        let privacy = app.buttons["settings_privacy_data_link"]
+        for _ in 0..<4 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        privacy.tap()
+        let deleteAccount = app.buttons["Delete account"]
+        XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 8))
+        for _ in 0..<4 where !deleteAccount.isHittable { app.swipeUp() }
+        XCTAssertTrue(deleteAccount.isHittable, "Delete account stays reachable under Privacy & data")
+        app.navigationBars["Privacy & data"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
 
         app.buttons["home_v2_settings_reminders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_reminders"].waitForExistence(timeout: 8), "Reminders opens")
@@ -3932,7 +3884,7 @@ final class LogYourBodyUITests: XCTestCase {
         let bodyFat = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
         XCTAssertTrue(bodyFat.exists)
         XCTAssertTrue(bodyFat.label.contains("15.8 percent"))
-        let value = app.descendants(matching: .any)["home_v2_weight_value"]
+        let value = app.staticTexts["home_v2_weight_value"]
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(value.frame.minY, card.frame.maxY - 1, "Supporting weight sits below the card")
         XCTAssertFalse(app.buttons["home_v2_range_3M"].exists, "Date ranges live in Progress")
@@ -4477,7 +4429,6 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilExists(ffmiCard, in: app)
         XCTAssertTrue(ffmiCard.exists || ffmiCard.waitForExistence(timeout: 5))
         XCTAssertEqual(try ffmiValue(from: ffmiCard), homeFFMI, "Stats must use the same snapshot FFMI as Home")
-        XCTAssertFalse(app.descendants(matching: .any)["legacy_full_dashboard_beta"].exists)
     }
 
     func testBodyFatKeyboardDoneMeetsMinimumHitTarget() throws {
@@ -4602,13 +4553,15 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func openSettings(in app: XCUIApplication) throws {
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 10))
+        let menu = app.buttons["photo_timeline_root_menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 30))
+        menu.tap()
 
-        let settingsButton = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
+        let settingsButton = app.buttons["home_v2_sidebar_settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 8))
         settingsButton.tap()
 
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_settings"].exists)
     }
 }

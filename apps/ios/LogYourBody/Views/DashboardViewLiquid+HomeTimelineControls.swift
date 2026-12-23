@@ -24,67 +24,6 @@ extension DashboardViewLiquid {
         )
     }
 
-    var homeModeSwitch: some View {
-        JovieSegmentedControl(
-            selection: Binding(
-                get: { selectedDefaultHomeMode },
-                set: { defaultHomeModeRawValue = $0.rawValue }
-            ),
-            items: Array(DefaultHomeMode.allCases),
-            title: { $0.title },
-            systemImage: { $0.iconName },
-            accessibilityLabel: { $0.title },
-            accessibilityHint: { "Shows the \($0.title.lowercased()) home timeline" },
-            accessibilityIdentifier: { "home_mode_\($0.rawValue)_button" },
-            selectedTint: theme.colors.text,
-            selectedForeground: theme.colors.background,
-            unselectedForeground: theme.colors.textSecondary,
-            onSelection: { _ in HapticManager.shared.selection() }
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home_mode_switch")
-    }
-
-    func homeTimelineHero(metric: BodyMetrics) -> some View {
-        let bodyScore = bodyScoreText()
-
-        return DashboardHomeTimelineHero(
-            metric: metric,
-            bodyMetrics: bodyMetrics,
-            selectedIndex: $selectedIndex,
-            displayMode: $photoDisplayMode,
-            homeMode: selectedDefaultHomeMode,
-            dateText: formatHUDDate(metric.date),
-            gender: authManager.currentUser?.profile?.gender,
-            bodyScoreText: bodyScore.scoreText,
-            bodyScoreTagline: bodyScore.tagline,
-            bodyScoreDeltaText: heroBodyScoreDeltaText(),
-            weightValue: heroWeightValue(),
-            weightCaption: heroWeightCaption(),
-            bodyFatValue: heroBodyFatValue(),
-            bodyFatCaption: heroBodyFatCaption(),
-            ffmiValue: heroFFMIValue(),
-            ffmiCaption: heroFFMICaption(),
-            onTapBodyScore: bodyScore.score > 0 ? {
-                selectedMetricType = .bodyScore
-                isMetricDetailActive = true
-            } : nil,
-            onTapWeight: {
-                selectedMetricType = .weight
-                isMetricDetailActive = true
-            },
-            onTapBodyFat: {
-                selectedMetricType = .bodyFat
-                isMetricDetailActive = true
-            },
-            onTapFFMI: {
-                selectedMetricType = .ffmi
-                isMetricDetailActive = true
-            },
-            onShareBodyScore: makeBodyScoreShareAction(metric: metric, score: bodyScore.score)
-        )
-    }
-
     func makeBodyScoreShareAction(metric: BodyMetrics? = nil, score: Int? = nil) -> (() -> Void)? {
         if let score, score <= 0 { return nil }
         guard let ownership = authManager.captureAccountSession(),

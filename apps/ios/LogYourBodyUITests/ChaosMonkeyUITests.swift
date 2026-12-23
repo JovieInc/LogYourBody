@@ -623,7 +623,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_ask_delete",
         "home_v2_log_sheet_delete",
         "glp1DoseHistoryDeleteButton",
-        "mvp_sign_out_button",
         "settings_logout_button",
         "home_v2_paywall_log_out",
         "paywall_logout_button",
@@ -646,7 +645,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_log_sheet_photo_back",
         "chat_send_button",
         "export_data_action",
-        "body_score_quick_share_button",
         "home_v2_compare_share",
         "home_v2_share_action"
     ]
@@ -1176,8 +1174,6 @@ final class ChaosMonkeyUITests: XCTestCase {
     private func dismissKeyboard(app: XCUIApplication) -> Bool {
         let candidates = [
             app.keyboards.buttons["Done"],
-            app.buttons["mvp_keyboard_done_button"],
-            app.buttons["mvp_keyboard_bottom_done_button"],
             app.toolbars.buttons["Done"]
         ]
         for candidate in candidates where candidate.exists && candidate.isHittable && !isDenylisted(candidate) {
@@ -1324,27 +1320,24 @@ final class ChaosMonkeyUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.forwardActualXCTestContext()
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settingsButton = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 8))
-        settingsButton.tap()
+        app.openSettingsFromHome()
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 8))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_settings"].waitForExistence(timeout: 5)
         )
 
-        let subscription = app.buttons["settings_account_subscription_link"]
-        XCTAssertTrue(subscription.waitForExistence(timeout: 8))
-        subscription.tap()
+        let security = app.buttons["settings_security_link"]
+        XCTAssertTrue(security.waitForExistence(timeout: 8))
+        security.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_subscription"].waitForExistence(timeout: 8)
+            app.descendants(matching: .any)["home_v2_security"].waitForExistence(timeout: 8)
         )
 
         let sessionsRow = app.buttons.matching(
@@ -1355,7 +1348,7 @@ final class ChaosMonkeyUITests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the subscription screen")
+        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the Security screen")
         let rowFrame = sessionsRow.frame
         XCTAssertGreaterThanOrEqual(rowFrame.width, 44, "Active sessions row width \(rowFrame)")
         XCTAssertGreaterThanOrEqual(rowFrame.height, 44, "Active sessions row height \(rowFrame)")
@@ -1455,5 +1448,16 @@ final class ChaosMonkeyUITests: XCTestCase {
         tree.name = "\(name)-tree"
         tree.lifetime = .keepAlways
         add(tree)
+    }
+}
+
+extension XCUIApplication {
+    func openSettingsFromHome() {
+        let menu = buttons["photo_timeline_root_menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 30))
+        menu.tap()
+        let settings = buttons["home_v2_sidebar_settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        settings.tap()
     }
 }

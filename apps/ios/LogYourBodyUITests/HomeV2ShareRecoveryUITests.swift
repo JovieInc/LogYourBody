@@ -304,3 +304,18 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         add(attachment)
     }
 }
+
+extension XCUIApplication {
+    /// The Home log button opens on Body Fat, and the weight field starts with a prefilled reading.
+    func selectEmptyWeightEntry() {
+        let segment = segmentedControls.firstMatch.buttons["Weight"]
+        XCTAssertTrue(segment.waitForExistence(timeout: 8))
+        segment.tap()
+        let field = textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        let prefilled = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prefilled.count))
+    }
+}

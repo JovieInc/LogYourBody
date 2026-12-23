@@ -51,7 +51,7 @@ GP7 walks the full journey end-to-end in a single test.
 
 - **Suite:** `apps/ios/LogYourBodyTests/GoldenPathTests.swift` — deterministic unit-level
   contract tests over the app's pure policy seams (`EntryDeepLinkPolicy`,
-  `PaidWeightLoggerMVPPolicy`, `TimelineDataProvider`, `BatterySyncIntervalPolicy`, …).
+  `LogWeightFormValidator`, `TimelineDataProvider`, `BatterySyncIntervalPolicy`, …).
   No network, no simulator state, no flakiness.
 - **CI:** the `ios_golden_path` job in `.github/workflows/ci.yml` runs
   `bundle exec fastlane golden_path` (hard gate — test failures fail the PR) whenever iOS

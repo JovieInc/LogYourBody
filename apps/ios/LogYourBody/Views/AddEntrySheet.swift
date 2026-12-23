@@ -68,6 +68,10 @@ enum NativeSheetPresentationPolicy {
         surface == .camera || surface == .progressPhotoAttach
     }
 
+    static func canSubmitAddEntry(canSave: Bool, isSaving: Bool, isProcessing: Bool) -> Bool {
+        canSave && !isSaving && !isProcessing
+    }
+
     static func canDismissAddEntry(isSaving: Bool, isProcessing: Bool) -> Bool {
         PhotoUploadBatchPolicy.canDismiss(isSaving: isSaving, isProcessing: isProcessing)
     }
@@ -219,7 +223,9 @@ struct AddEntrySheet: View {
             style: .custom(background: .jovieAction, foreground: .jovieActionText),
             size: .large,
             isLoading: isProcessingPhotos || isSavingEntry,
-            isEnabled: canSave && !isProcessingPhotos && !isSavingEntry,
+            isEnabled: NativeSheetPresentationPolicy.canSubmitAddEntry(
+                canSave: canSave, isSaving: isSavingEntry, isProcessing: isProcessingPhotos
+            ),
             fullWidth: true,
             cornerRadius: 9_999
         )

@@ -32,7 +32,6 @@ struct DashboardViewLiquid: View {
     @AppStorage("metricsOrder") private var metricsOrderData = Data()
     @State var metricsOrder: [MetricIdentifier] = [.steps, .weight, .bodyFat, .ffmi]
     @State var draggedMetric: MetricIdentifier?
-    @State private var animatingPlaceholder = false
     @State var showAddEntrySheet = false
     @AppStorage("dashboard_selected_time_range")
     private var storedTimeRangeRawValue: String = TimeRange.month1.rawValue
@@ -73,15 +72,10 @@ struct DashboardViewLiquid: View {
     @AppStorage("dashboard_weight_uses_trend")
     var weightUsesTrend: Bool = true
 
-    // Timeline mode
-    @State private var timelineMode: TimelineMode = .photo
-    @State var photoDisplayMode: DashboardDisplayMode = .photo
     @AppStorage(Constants.defaultHomeModeKey)
     var defaultHomeModeRawValue = DefaultHomeMode.default.rawValue
 
     // Navigation state
-    @State private var selectedTab: DashboardTab = .home
-    @State private var isPhotosTabEnabled = true
     @State var selectedPhotoTimelineRootPage: PhotoTimelineRootPage = .timeline
     @State var isHomeChatExpanded = false
     @State var showsLaunchOutcomeEditor = false
@@ -122,7 +116,6 @@ struct DashboardViewLiquid: View {
     @State var progressPhotoAttachFallbackOverride: Date?
     @State var pendingWeeklyPhotoMoment: Date?
     @State var pendingWeeklyCompare = false
-    @State private var chartMode: ChartMode = .trend
     @State var bodyScoreRefreshToken = UUID()
     @State var bodyScoreShareCapture = AccountBoundShareCapture()
     var bodyScoreSharePayload: BodyScoreSharePayload? {
@@ -167,12 +160,6 @@ struct DashboardViewLiquid: View {
 
     private var usesTimelinePerformanceTraceFixture: Bool {
         ProcessInfo.processInfo.arguments.contains("-lybUITestTimelinePerformanceTraceFixture")
-    }
-
-    enum DashboardTab: Hashable {
-        case home
-        case photos
-        case metrics
     }
 
     enum PhotoTimelineRootPage: Hashable {
@@ -337,11 +324,6 @@ struct DashboardViewLiquid: View {
                 recordHomeV2TimelineSelection(at: newIndex)
                 scheduleDashboardDerivedStateRefresh(animatedIndex: newIndex)
             }
-            .onChange(of: selectedTab) { _, newTab in
-                if newTab == .photos {
-                    AppServicePorts.analyticsTracker.track(event: "photos_tab_opened")
-                }
-            }
             .onChange(of: releaseReviewDestination) { _, _ in
                 openReleaseReviewDestinationIfNeeded()
             }
@@ -391,7 +373,7 @@ struct DashboardViewLiquid: View {
                 photoTimelineStatsDestination
             }
             .onScreenshot {
-                guard scenePhase == .active, selectedTab == .home,
+                guard scenePhase == .active,
                       selectedPhotoTimelineRootPage == .timeline,
                       !isMetricDetailActive, !isStatsDestinationActive,
                       isMetricShareContextVisible, !showsScreenshotShareChoice,
@@ -478,36 +460,6 @@ struct DashboardViewLiquid: View {
         }
     }
 
-    private var homeTab: some View {
-        DashboardHomeTab(
-            header: { progress in
-                compactHeader(scrollProgress: progress)
-            },
-            syncBanner: {
-                syncStatusBanner
-            },
-            metricContent: {
-                VStack(spacing: 16) {
-                    homeModeSwitch
-                        .padding(.horizontal, 20)
-
-                    heroSection
-                }
-            },
-            quickActions: {
-                quickActions
-                    .padding(.horizontal, 20)
-            },
-            onRefresh: {
-                await viewModel.refreshData(
-                    authManager: authManager,
-                    realtimeSyncManager: realtimeSyncManager
-                )
-                scheduleDashboardDerivedStateRefresh(animatedIndex: selectedIndex)
-            }
-        )
-    }
-
     private func handleOnAppear() {
         migrateLegacyWeightGoalIfNeeded()
         loadMetricsOrder()
@@ -538,8 +490,6 @@ struct DashboardViewLiquid: View {
 
         previousSyncStatus = realtimeSyncManager.syncStatus
         handleSyncStatusChange(from: realtimeSyncManager.syncStatus, to: realtimeSyncManager.syncStatus)
-
-        isPhotosTabEnabled = true
 
         loadGlp1WeeklyCheckInDataIfNeeded()
     }
@@ -626,88 +576,6 @@ struct DashboardViewLiquid: View {
         }
     }
 
-    private var heroSection: some View {
-        Group {
-            if let metric = currentMetric {
-                VStack(spacing: 16) {
-                    homeTimelineHero(metric: metric)
-
-                    stepsCard
-                        .padding(.horizontal, 20)
-                }
-            }
-        }
-    }
-
-    private var photosTab: some View {
-        DashboardPhotosTab(
-            header: {
-                compactHeader
-            },
-            syncBanner: {
-                syncStatusBanner
-            },
-            photosContent: {
-                Group {
-                    if !bodyMetrics.isEmpty {
-                        VStack(spacing: 16) {
-                            ProgressPhotoCarouselView(
-                                currentMetric: currentMetric,
-                                historicalMetrics: bodyMetrics,
-                                selectedMetricsIndex: $selectedIndex,
-                                displayMode: $photoDisplayMode
-                            )
-                            .frame(height: 360)
-
-                            timelineScrubber
-                                .padding(.horizontal, 20)
-                        }
-                    }
-                }
-            },
-            onRefresh: {
-                await viewModel.refreshData(
-                    authManager: authManager,
-                    realtimeSyncManager: realtimeSyncManager
-                )
-                scheduleDashboardDerivedStateRefresh(animatedIndex: selectedIndex)
-            }
-        )
-    }
-
-    private var metricsTab: some View {
-        DashboardMetricsTab(
-            header: {
-                compactHeader
-            },
-            syncBanner: {
-                syncStatusBanner
-            },
-            titleBlock: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Your Metrics")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(theme.colors.text)
-                    Text("Reorder and tap any card to drill in.")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundColor(theme.colors.textSecondary)
-                }
-                .padding(.horizontal, 20)
-            },
-            metricsContent: {
-                VStack(spacing: 16) {
-                    metricsView
-                }
-            },
-            onRefresh: {
-                await viewModel.refreshData(
-                    authManager: authManager,
-                    realtimeSyncManager: realtimeSyncManager
-                )
-            }
-        )
-    }
-
     private func loadMetricsOrder() {
         guard !metricsOrderData.isEmpty else { return }
 
@@ -723,16 +591,6 @@ struct DashboardViewLiquid: View {
         }
     }
 
-    // MARK: - Timeline Scrubber (Standalone)
-
-    private var timelineScrubber: some View {
-        DashboardTimelineScrubber(
-            bodyMetrics: bodyMetrics,
-            selectedIndex: $selectedIndex,
-            timelineMode: $timelineMode
-        )
-    }
-
     private var dashboardBackground: some View {
         LinearGradient(
             colors: [theme.colors.background, theme.colors.backgroundSecondary],
@@ -746,46 +604,8 @@ struct DashboardViewLiquid: View {
     private var dashboardContent: some View {
         if viewModel.bodyMetrics.isEmpty && !viewModel.hasLoadedInitialData {
             DashboardSkeleton(measurementSystem: currentMeasurementSystem)
-        } else if layoutMode == .photoTimelineHUD {
-            photoTimelineRoot
-        } else if viewModel.bodyMetrics.isEmpty {
-            emptyState
         } else {
-            TabView(selection: $selectedTab) {
-                homeTab
-                    .tag(DashboardTab.home)
-                    .tabItem {
-                        Image(systemName: "house.fill")
-                        Text("Home")
-                    }
-
-                if isPhotosTabEnabled {
-                    photosTab
-                        .tag(DashboardTab.photos)
-                        .tabItem {
-                            Image(systemName: "camera.fill")
-                            Text("Photos")
-                        }
-                }
-
-                metricsTab
-                    .tag(DashboardTab.metrics)
-                    .tabItem {
-                        Image(systemName: "chart.bar.fill")
-                        Text("Metrics")
-                    }
-            }
-            .tint(theme.colors.primary)
-            .accessibilityIdentifier("legacy_full_dashboard_beta")
-            .modifier(DashboardLegacyTabBarChromeModifier())
-        }
-    }
-
-    // MARK: - Empty State
-
-    private var emptyState: some View {
-        DashboardEmptyStateLiquid {
-            showAddEntrySheet = true
+            photoTimelineRoot
         }
     }
 }

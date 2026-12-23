@@ -46,7 +46,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
             XCTAssertTrue(viewPlans.waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["paywall_title"].exists)
             XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
-            XCTAssertFalse(app.buttons["mvp_settings_button"].exists)
+            XCTAssertFalse(app.buttons["photo_timeline_root_menu"].exists)
             viewPlans.tap()
             XCTAssertTrue(close.waitForExistence(timeout: 5))
             XCTAssertTrue(state.waitForExistence(timeout: 10))
@@ -57,16 +57,13 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testWeightGoalCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settings = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
 
         let tracking = app.descendants(matching: .any)["settings_tracking_link"]
         var swipes = 0
@@ -215,19 +212,14 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testDexaPDFCloseMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestFullDashboardFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestDexaPDFSheetFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 20))
-        let settings = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@", "Open profile and settings")
-        ).firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
 
         let integrations = app.descendants(matching: .any)["settings_integrations_link"]
         scrollUntilHittable(integrations, in: app)
@@ -258,16 +250,17 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testSyncDetailsCloseMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestFullDashboardFixture",
+            "-lybUITestHomeRollbackFixture",
+            "-lybUITestPhotoTimelineHUDFixture",
+            "-lybUITestPhotoTimelineEmptyFixture",
             "-lybUITestSyncDetailsFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.descendants(matching: .any)["legacy_full_dashboard_beta"].waitForExistence(timeout: 20))
         let status = app.descendants(matching: .any)["dashboard_sync_status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 8))
+        XCTAssertTrue(status.waitForExistence(timeout: 20))
         status.tap()
 
         XCTAssertTrue(app.navigationBars["Sync"].waitForExistence(timeout: 8))
@@ -431,16 +424,17 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
     func testExportCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock"
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
-        let settings = app.buttons["mvp_settings_button"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openSettingsFromHome()
+        let privacy = app.buttons["settings_privacy_data_link"]
+        for _ in 0..<4 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.waitForExistence(timeout: 8))
+        privacy.tap()
 
         let export = app.buttons["home_v2_settings_export"]
         var swipes = 0
@@ -473,7 +467,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(actionFrame.width, 44, "Export action \(actionFrame)")
         XCTAssertGreaterThanOrEqual(actionFrame.height, 44, "Export action \(actionFrame)")
         cancel.tap()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_exportData"].waitForNonExistence(timeout: 5)
         )

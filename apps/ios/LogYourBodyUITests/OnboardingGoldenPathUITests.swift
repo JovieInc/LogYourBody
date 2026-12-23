@@ -423,14 +423,15 @@ final class OnboardingGoldenPathUITests: XCTestCase {
     func testBugReportFormOpensAndCancelDismissesIt() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestWeightLoggerMVPFixture",
+            "-lybUITestPaidMVPFixture",
             "-lybUITestSuppressWhatsNew",
             "-lybUITestDisableBiometricLock",
             "-lybUITestPresentBugReport"
         ]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Weight log"].waitForExistence(timeout: 20))
+        let home = app.buttons["photo_timeline_root_menu"]
+        XCTAssertTrue(home.waitForExistence(timeout: 30))
 
         let report = app.buttons["Report a problem"]
         XCTAssertTrue(report.waitForExistence(timeout: 8))
@@ -459,7 +460,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
             app.descendants(matching: .any)["world_class_screen_bugReport"].waitForNonExistence(timeout: 5)
         )
         XCTAssertFalse(app.buttons["Send"].exists)
-        XCTAssertTrue(app.staticTexts["Weight log"].exists)
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
     }
 
     // MARK: - Field helpers

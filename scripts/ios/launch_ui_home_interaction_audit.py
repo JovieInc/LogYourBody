@@ -229,10 +229,8 @@ def check_ui_test_offline_fixture(root: Path, violations: list, violation) -> No
     )[0]
     required = (
         "-lybUITestPaidMVPFixture",
-        "-lybUITestWeightLoggerMVPFixture",
         "-lybUITestPaywallFixture",
         "-lybUITestPaywallPlansFixture",
-        "-lybUITestFullDashboardFixture",
         "-lybUITestPhotoTimelineHUDFixture",
         "-lybUITestBodyScoreOnboardingFixture",
         "-lybUITestBodyScoreFirstPhotoFixture",
