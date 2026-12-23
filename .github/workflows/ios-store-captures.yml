@@ -1,0 +1,64 @@
+name: iOS Store Captures
+
+# Throwaway branch (TIM-334): runs nine UI tests against the app on main,
+# once with the tests on main and once with the versions from #1944 (61b69a5).
+# Based on the workflow in #1945. No secrets, no signing, no Apple upload. Do not merge.
+on:
+  push:
+    branches: ['capture/tim-334-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-tests:
+    name: TIM-334 main app, ${{ matrix.tests }} tests
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [main, pr1944]
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: matrix.tests == 'pr1944'
+        with:
+          ref: 61b69a53eeaf37dca890900986b24a987c42eedf
+          path: pr1944
+          sparse-checkout: apps/ios/LogYourBodyUITests
+          persist-credentials: false
+
+      - name: Use the UI tests from the pull request
+        if: matrix.tests == 'pr1944'
+        run: |
+          rm -rf apps/ios/LogYourBodyUITests
+          mv pr1944/apps/ios/LogYourBodyUITests apps/ios/LogYourBodyUITests
+          rm -rf pr1944
+          git status --short apps/ios
+
+      - name: Select hosted Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Run the selected UI tests
+        env:
+          OUT_DIR: ${{ runner.temp }}/tim-334
+          TESTS_FROM: ${{ matrix.tests }}
+        run: bash scripts/ios/tim-334-ui-tests.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: tim-334-ui-tests-${{ matrix.tests }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tim-334
+          if-no-files-found: error
+          retention-days: 14
