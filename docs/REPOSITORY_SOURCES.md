@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `eb1be35a2dfb973519080c0ae75e616d122c0d00f004eaf833f16613f3582cce`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `03fce31bc53b4b1da0f77dfef615e4c947aa60e43f77feb4a752206e8ce47b2a`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `baebf602d77f6f4c4893fba0928484853e36df117ca54baedc61ce0f2a171000`)
 
 ### `apps/web/package.json`: engines
 
@@ -114,7 +114,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@tailwindcss/typography": "^0.5.20",
   "@tanstack/react-query": "^5.104.5",
   "@types/react-syntax-highlighter": "^15.5.13",
-  "@vercel/analytics": "^1.6.1",
+  "@vercel/analytics": "^2.0.1",
   "@vercel/speed-insights": "^2.0.0",
   "ai": "^7.1.14",
   "class-variance-authority": "^0.7.1",
@@ -163,7 +163,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 {
   "@eslint/eslintrc": "^3.3.7",
   "@next/bundle-analyzer": "^16.4.6",
-  "@playwright/test": "^1.63.0",
+  "@playwright/test": "1.65.2",
   "@testing-library/dom": "^10.4.2",
   "@testing-library/jest-dom": "^8.0.0",
   "@testing-library/react": "^16.3.3",
@@ -182,7 +182,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-jsx-a11y": "^6.10.2",
   "jest": "^30.5.2",
   "jest-environment-jsdom": "^30.5.2",
-  "playwright": "^1.65.2",
+  "playwright": "1.65.2",
   "postcss": "^8.5.35",
   "tailwindcss": "^4.3.5",
   "tsx": "^4.23.16",
@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `4fb9bd3bb6626b2019e19d24be1d4bf676c3bfc43085fac815f55360ae4be9ab`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `196574230a4a97a83e971221aa625a71a9fece559d0619f3179ad681c2bff82d`)
 
 ### `package.json`: packageManager
 
@@ -387,8 +387,8 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86a37859d9f0e95567a7ccd5554becc6ea48e239a57ae50a9601a014c5823a70`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `f09421b7156184156b47c035851bd122e2d2939505897bb638cd6a8dfa169402`)
+- `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `00ff3e0304fab67649d7a959abc88543f3c1af54cdf4aa59fc0fed297c176554`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `f7c4b74e91df8d64b5e8ef97521d11df02fb563db16669073af6df2127962e25`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `64fb3a70d1152e894190caed5602885c92430d0b5017c115769534eac6f5e3d2`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
