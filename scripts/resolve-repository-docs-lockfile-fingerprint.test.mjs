@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { resolver, sourceMapFixture } from './resolve-repository-docs.test.mjs';
+import { resolver, sourceMapFixture } from './resolve-repository-docs-fixtures.test-support.mjs';
 
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
