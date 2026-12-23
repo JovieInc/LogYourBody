@@ -431,6 +431,10 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         app.launch()
 
         app.openSettingsFromHome()
+        let privacy = app.buttons["settings_privacy_data_link"]
+        for _ in 0..<4 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.waitForExistence(timeout: 8))
+        privacy.tap()
 
         let export = app.buttons["home_v2_settings_export"]
         var swipes = 0
@@ -463,7 +467,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(actionFrame.width, 44, "Export action \(actionFrame)")
         XCTAssertGreaterThanOrEqual(actionFrame.height, 44, "Export action \(actionFrame)")
         cancel.tap()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_exportData"].waitForNonExistence(timeout: 5)
         )

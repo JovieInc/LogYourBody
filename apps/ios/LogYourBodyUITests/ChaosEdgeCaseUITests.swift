@@ -122,6 +122,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
+        app.selectEmptyWeightEntry()
 
         // The fixture pins imperial units, so the 70-660 lb range applies.
         let invalidValues = ["0", "-1", "999999", "66.6666666", "not-a-number"]
@@ -202,6 +203,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
+        app.selectEmptyWeightEntry()
 
         let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -233,6 +235,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
+        app.selectEmptyWeightEntry()
 
         let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -644,6 +647,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
+        app.selectEmptyWeightEntry()
 
         let field = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))

@@ -1333,11 +1333,11 @@ final class ChaosMonkeyUITests: XCTestCase {
             app.descendants(matching: .any)["world_class_screen_settings"].waitForExistence(timeout: 5)
         )
 
-        let subscription = app.buttons["settings_account_subscription_link"]
-        XCTAssertTrue(subscription.waitForExistence(timeout: 8))
-        subscription.tap()
+        let security = app.buttons["settings_security_link"]
+        XCTAssertTrue(security.waitForExistence(timeout: 8))
+        security.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_subscription"].waitForExistence(timeout: 8)
+            app.descendants(matching: .any)["home_v2_security"].waitForExistence(timeout: 8)
         )
 
         let sessionsRow = app.buttons.matching(
@@ -1348,7 +1348,7 @@ final class ChaosMonkeyUITests: XCTestCase {
             app.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the subscription screen")
+        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the Security screen")
         let rowFrame = sessionsRow.frame
         XCTAssertGreaterThanOrEqual(rowFrame.width, 44, "Active sessions row width \(rowFrame)")
         XCTAssertGreaterThanOrEqual(rowFrame.height, 44, "Active sessions row height \(rowFrame)")
@@ -1459,5 +1459,18 @@ extension XCUIApplication {
         let settings = buttons["home_v2_sidebar_settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 8))
         settings.tap()
+    }
+
+    /// The Home log button opens on Body Fat, and the weight field starts with a prefilled reading.
+    func selectEmptyWeightEntry() {
+        let segment = segmentedControls.firstMatch.buttons["Weight"]
+        XCTAssertTrue(segment.waitForExistence(timeout: 8))
+        segment.tap()
+        let field = textFields["home_v2_log_sheet_value"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        let prefilled = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prefilled.count))
     }
 }

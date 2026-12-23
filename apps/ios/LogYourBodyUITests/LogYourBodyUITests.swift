@@ -476,6 +476,7 @@ final class LogYourBodyUITests: XCTestCase {
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
         logWeight.tap()
+        app.selectEmptyWeightEntry()
 
         let weightField = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(weightField.waitForExistence(timeout: 8))
@@ -501,6 +502,7 @@ final class LogYourBodyUITests: XCTestCase {
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
         logWeight.tap()
+        app.selectEmptyWeightEntry()
 
         let weightField = app.textFields["home_v2_log_sheet_value"]
         XCTAssertTrue(weightField.waitForExistence(timeout: 8))
@@ -842,7 +844,7 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: ["-lybUITestPaidMVPFixture"])
 
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 10))
-        XCTAssertTrue(app.staticTexts["Start with a photo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Start with what you have."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Weight log"].exists)
     }
 
@@ -3288,12 +3290,17 @@ final class LogYourBodyUITests: XCTestCase {
         settings.tap()
 
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8), "Settings is one table")
-        let deleteAccount = app.buttons["home_v2_settings_delete"]
-        for _ in 0..<4 where !deleteAccount.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(deleteAccount.exists, "Delete account stays in the root list, never disclosed away")
         attachScreenshot(named: "home-v2-settings", from: app)
+        let privacy = app.buttons["settings_privacy_data_link"]
+        for _ in 0..<4 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        privacy.tap()
+        let deleteAccount = app.buttons["Delete account"]
+        XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 8))
+        for _ in 0..<4 where !deleteAccount.isHittable { app.swipeUp() }
+        XCTAssertTrue(deleteAccount.isHittable, "Delete account stays reachable under Privacy & data")
+        app.navigationBars["Privacy & data"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
 
         app.buttons["home_v2_settings_reminders"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_reminders"].waitForExistence(timeout: 8), "Reminders opens")
@@ -3877,7 +3884,7 @@ final class LogYourBodyUITests: XCTestCase {
         let bodyFat = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
         XCTAssertTrue(bodyFat.exists)
         XCTAssertTrue(bodyFat.label.contains("15.8 percent"))
-        let value = app.descendants(matching: .any)["home_v2_weight_value"]
+        let value = app.staticTexts["home_v2_weight_value"]
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(value.frame.minY, card.frame.maxY - 1, "Supporting weight sits below the card")
         XCTAssertFalse(app.buttons["home_v2_range_3M"].exists, "Date ranges live in Progress")

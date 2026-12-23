@@ -1,6 +1,6 @@
 name: iOS Store Captures
 
-# Throwaway branch (TIM-334): runs the 21 UI tests Launch Quality does not select.
+# Throwaway branch (TIM-334): runs the 11 UI tests fixed for #1944.
 # Based on the workflow in #1945. No secrets, no signing, no Apple upload. Do not merge.
 on:
   push:
