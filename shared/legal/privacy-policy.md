@@ -73,7 +73,7 @@ We use the information we collect to:
 ### Data Retention
 
 - We retain your data as long as your account is active
-- You can request deletion via Settings > Delete Account
+- You can request deletion via Settings > Privacy & data > Delete account
 
 ## Data Sharing and Disclosure
 

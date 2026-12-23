@@ -35,8 +35,8 @@ export default function DeleteAccountPage() {
           the app, support can help process the request by email.
         </p>
         <ol className="text-secondary-token list-decimal space-y-4 pl-6 text-base leading-7">
-          <li>In the iOS app, go to Settings, then Account.</li>
-          <li>Choose Delete Account and follow the confirmation prompts.</li>
+          <li>In the iOS app, go to Settings, then Privacy &amp; data.</li>
+          <li>Choose Delete account and follow the confirmation prompts.</li>
           <li>
             If you need help, contact support with the email address associated with your account.
           </li>

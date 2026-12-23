@@ -26,7 +26,7 @@ You can request deletion of personal information we collected from you, subject 
 
 **How to Exercise:**
 
-- Use "Delete Account" in Settings → Account
+- Use "Delete account" in Settings → Privacy & data
 - Or email privacy@logyourbody.com with deletion request
 - For a copy of your data (export), you may also email support@logyourbody.com with a data export request
 
