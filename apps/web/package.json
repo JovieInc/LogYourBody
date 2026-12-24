@@ -30,6 +30,7 @@
     "@ai-sdk/gateway": "^4.0.176",
     "@headlessui/react": "^2.2.10",
     "@hookform/resolvers": "^7.0.24",
+    "@jovie/campaign": "workspace:*",
     "@jovie/ui": "workspace:*",
     "@jovieinc/product-registry": "workspace:*",
     "@neondatabase/serverless": "1.0.2",

@@ -34,6 +34,24 @@ export const LANDING_RECIPE = {
   desktopPhotoTreatment: 'full-bleed-right',
 } as const;
 
+/**
+ * Campaign pages (LYB-432): one brief-driven recipe on Jovie's shared engine
+ * (packages/jovie-campaign). A campaign is a CampaignBrief plus the LogYourBody
+ * brand pack, registered in lib/marketing/campaigns/registry.ts and rendered by
+ * app/landing/[campaign]. brief.headline feeds both the page headline and the
+ * ad's final message slide; the end slide belongs to the brand pack.
+ */
+export const LANDING_CAMPAIGN_RECIPE = {
+  id: 'campaign-brief-v1',
+  source: 'renderPage(brief, LOG_YOUR_BODY_BRAND_PACK)',
+  route: '/landing/[campaign]',
+  reviewRoute: '/landing/[campaign]/slides',
+  sectionOrder: ['headline', 'capture', 'sections'],
+  sharedHeadline: 'brief.headline',
+  primaryCtaCount: 1,
+  draftIndexing: 'noindex-nofollow-unlisted',
+} as const;
+
 export const LANDING_MEDIA: Record<
   LandingAudience,
   { src: string; alt: string; width: number; height: number }
