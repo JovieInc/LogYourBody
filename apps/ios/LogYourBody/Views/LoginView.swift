@@ -118,6 +118,14 @@ enum SignInCopy {
     static let retry = "Try again"
     static let legal = "By continuing you agree to the [Terms](lyb-legal://terms) and [Privacy Policy](lyb-legal://privacy)."
     static let supportURL = URL(string: "\(ProductRegistry.Hosts.marketing)/support")
+
+    static var legalText: AttributedString {
+        var text = (try? AttributedString(markdown: legal)) ?? AttributedString(legal)
+        for run in text.runs where run.link != nil {
+            text[run.range].underlineStyle = .single
+        }
+        return text
+    }
 }
 
 /// Sign-in methods this app offers, in order. Google and email join when Jovie identity accepts them here.
@@ -297,7 +305,7 @@ struct LoginView: View {
     }
 
     private var legalLine: some View {
-        Text(.init(SignInCopy.legal))
+        Text(SignInCopy.legalText)
             .scaledSystemFont(size: SignInLayout.legalSize, relativeTo: .caption2)
             .foregroundStyle(SignInLayout.legalInk)
             .tint(SignInLayout.legalInk)
