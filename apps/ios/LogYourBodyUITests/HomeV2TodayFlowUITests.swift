@@ -1,7 +1,8 @@
 import XCTest
 
 /// The approved Today flows (LYB-433): when Today asks, typing a number,
-/// saving, undoing, a failed save and two readings for one time.
+/// saving, undoing, a failed save and two readings for one time. Pressing
+/// Today's composer opens Ask, where a typed number is still offered and saved.
 final class HomeV2TodayFlowUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -20,7 +21,7 @@ final class HomeV2TodayFlowUITests: XCTestCase {
 
     func testStepsAloneRemoveTheAsk() {
         let app = launch(["-lybUITestHomeV2TodayStepsOnlyFixture"])
-        XCTAssertTrue(app.textFields["home_v2_composer_field"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["home_v2_composer_field"].waitForExistence(timeout: 30))
         let steps = app.buttons["home_v2_steps_summary"]
         XCTAssertTrue(steps.waitForExistence(timeout: 10))
         XCTAssertTrue(steps.label.contains("812"), steps.label)
@@ -38,13 +39,16 @@ final class HomeV2TodayFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["home_v2_checkin_ask_text"].exists, "The typed number replaces the ask")
         capture(app, named: "today-typed")
 
-        app.buttons["home_v2_composer_send"].tap()
+        app.buttons["chat_send_button"].tap()
         let logged = app.staticTexts["home_v2_logged_sentence"]
-        XCTAssertTrue(logged.waitForExistence(timeout: 8))
+        XCTAssertTrue(logged.waitForExistence(timeout: 8), "Saving closes Ask to Today's receipt")
         XCTAssertTrue(logged.label.contains("182.4 lb"), logged.label)
-        let field = app.textFields["home_v2_composer_field"]
+        app.openAskFromToday()
+        let field = app.textFields["chat_composer"]
         let cleared = field.value as? String ?? ""
         XCTAssertTrue(cleared.isEmpty || cleared == field.placeholderValue, "Sending clears the composer: \(cleared)")
+        XCTAssertFalse(app.staticTexts["home_v2_log_offer_text"].exists)
+        app.closeAsk()
         let weight = app.buttons["home_v2_weight_summary"]
         XCTAssertTrue(weight.waitForExistence(timeout: 8))
         XCTAssertTrue(weight.label.contains("182.4"), weight.label)
@@ -60,11 +64,11 @@ final class HomeV2TodayFlowUITests: XCTestCase {
         let app = launch(["-lybUITestHomeV2NoTodayFixture", "-lybUITestFailFirstWeightSave"])
         XCTAssertTrue(app.staticTexts["home_v2_checkin_ask_text"].waitForExistence(timeout: 30))
         type("182.4", in: app)
-        app.buttons["home_v2_composer_send"].tap()
+        app.buttons["chat_send_button"].tap()
         let failed = app.staticTexts["home_v2_save_failed_text"]
         XCTAssertTrue(failed.waitForExistence(timeout: 8))
         XCTAssertEqual(failed.label, "Not saved yet. Your number is still here.")
-        XCTAssertEqual(app.textFields["home_v2_composer_field"].value as? String, "182.4")
+        XCTAssertEqual(app.textFields["chat_composer"].value as? String, "182.4", "A failed save keeps Ask open")
         capture(app, named: "today-save-failed")
 
         app.buttons["home_v2_retry_save"].tap()
@@ -103,8 +107,8 @@ final class HomeV2TodayFlowUITests: XCTestCase {
     }
 
     private func type(_ text: String, in app: XCUIApplication) {
-        let field = app.textFields["home_v2_composer_field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.openAskFromToday()
+        let field = app.textFields["chat_composer"]
         field.tap()
         field.typeText(text)
     }

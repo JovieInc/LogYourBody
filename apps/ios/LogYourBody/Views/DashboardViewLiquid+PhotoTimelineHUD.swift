@@ -67,6 +67,11 @@ extension DashboardViewLiquid {
             Group {
                 if isHomeV2CheckIn {
                     homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
+                } else if isHomeV2Chrome {
+                    homeV2PageHeader(onSwipe: applyPhotoTimelineSwipe)
+                        .overlay(alignment: .topLeading) {
+                            timelineAccessibilityMarker(id: "photo_timeline_root_nav", label: "Timeline navigation")
+                        }
                 } else {
                     photoTimelineRootNavigation
                         .padding(.horizontal, JovieTokens.screenInset)
@@ -81,16 +86,18 @@ extension DashboardViewLiquid {
                 .frame(maxWidth: .infinity, maxHeight: isHomeChatExpanded ? 0 : .infinity)
                 .contentShape(Rectangle())
                 .zIndex(0)
-                // The edge swipe lives on the content, below the header. A
-                // high-priority drag that shares the menu button's edge drops
-                // the Open Menu tap before the sidebar can present.
+                // The older menu's edge swipe lives on the content, below the
+                // header, so it never drops the Open Menu tap. Home v2 has no
+                // menu, so its chart keeps the whole width.
                 .overlay(alignment: .leading) {
-                    Color.clear
-                        .frame(width: 20)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .highPriorityGesture(photoTimelineSwipe)
-                        .accessibilityHidden(true)
+                    if !isHomeV2Chrome {
+                        Color.clear
+                            .frame(width: 20)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(photoTimelineSwipe)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .opacity(isHomeChatExpanded ? 0 : 1)
                 .allowsHitTesting(!isHomeChatExpanded)
@@ -108,7 +115,10 @@ extension DashboardViewLiquid {
                         isHomeChatExpanded = true
                     },
                     loggingPrototypeEnabled: isComposerLoggingPrototypeEnabled,
-                    onLoggingModeSelected: presentComposerLoggingMode
+                    onLoggingModeSelected: presentComposerLoggingMode,
+                    askLogging: homeV2AskLogging,
+                    focusesComposerOnAppear: homeV2AskFocusesComposer,
+                    isSearchingEarlier: $isHomeV2AskSearching
                 )
                 .frame(maxWidth: .infinity, maxHeight: isHomeChatExpanded ? .infinity : nil)
                 .layoutPriority(!isHomeChatExpanded && dynamicTypeSize.isAccessibilitySize ? 1 : 0)
@@ -151,18 +161,10 @@ extension DashboardViewLiquid {
             homeV2EntriesView
         }
         .fullScreenCover(isPresented: $isShowingPhotoTimelineMenu) {
-            if HomeV2Policy.isEnabled() {
-                homeV2Sidebar
-            } else {
-                photoTimelineNavigationMenuCover
-            }
+            photoTimelineNavigationMenuCover
         }
-        .navigationDestination(isPresented: $isHomeV2SettingsPresented) {
+        .fullScreenCover(isPresented: $isHomeV2SettingsPresented) {
             homeV2SettingsView
-        }
-        .sheet(isPresented: $isHomeV2HelpPresented) {
-            BugReportPromptSheet()
-                .environmentObject(BugReportManager.shared)
         }
         .navigationDestination(isPresented: $isPhotoTimelineSettingsPresented) {
             PreferencesView()
@@ -277,20 +279,12 @@ extension DashboardViewLiquid {
             Button {
                 isShowingPhotoTimelineMenu = true
             } label: {
-                if isHomeV2Chrome {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
-                } else {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(theme.colors.text)
-                        .frame(width: 32, height: 32)
-                        .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                }
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(theme.colors.text)
+                    .frame(width: 32, height: 32)
+                    .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
+                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open Menu")
@@ -312,20 +306,12 @@ extension DashboardViewLiquid {
                 Button {
                     isHomeChatExpanded = false
                 } label: {
-                    if isHomeV2Chrome {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                            .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                            .contentShape(Rectangle())
-                    } else {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(theme.colors.text)
-                            .frame(width: 32, height: 32)
-                            .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
-                            .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(theme.colors.text)
+                        .frame(width: 32, height: 32)
+                        .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
+                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close chat")
@@ -357,7 +343,8 @@ extension DashboardViewLiquid {
             translationY: value.translation.height,
             startX: value.startLocation.x,
             isOnStats: selectedPhotoTimelineRootPage == .analytics,
-            isChatExpanded: isHomeChatExpanded
+            isChatExpanded: isHomeChatExpanded,
+            hasMenu: !isHomeV2Chrome
         )
 
         switch destination {

@@ -34,7 +34,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testMetricOfflineAtLargestTextKeepsLogDockAndDetailsReachable() {
         let app = launch(photo: false, state: "Offline", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "metric-offline-largest-text")
-        XCTAssertTrue(app.buttons["home_v2_context_button"].isHittable, "The calendar keeps today's details one tap away")
+        XCTAssertTrue(app.buttons["home_v2_calendar"].isHittable, "The calendar keeps every day's details one tap away")
         assertReachableByScrolling("home_v2_ffmi_summary", in: app)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "metric-offline-largest-text-scrolled")
         app.buttons["home_v2_log_weight"].tap()
@@ -221,8 +221,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launchEditorial(fixture: "-lybUITestHomeV2EmptyFixture", largestText: true)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_day_zero"].waitForExistence(timeout: 30))
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "editorial-empty-largest-text")
-        let field = app.textFields["home_v2_composer_field"]
-        XCTAssertTrue(field.isHittable)
+        XCTAssertTrue(app.buttons["home_v2_composer_field"].isHittable)
+        app.openAskFromToday()
+        let field = app.textFields["chat_composer"]
         field.tap()
         field.typeText("181")
         let offer = app.staticTexts["home_v2_log_offer_text"]
@@ -231,6 +232,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.frame.contains(offer.frame))
         capture(app, named: "editorial-empty-largest-text-scrolled")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        app.closeAsk()
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
     }
@@ -456,8 +458,7 @@ final class HomeV2LayoutUITests: XCTestCase {
             assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "weight-review-dock-\(largestText)")
             // Today's details is empty for this historical import. Open the
             // exact saved entry to inspect its original value and provenance.
-            app.buttons["photo_timeline_root_menu"].tap()
-            app.buttons.matching(NSPredicate(format: "label == %@", "Entries")).firstMatch.tap()
+            app.buttons["home_v2_calendar"].tap()
             let rows = app.buttons.matching(identifier: "home_v2_entries_row")
             let imported = rows.matching(NSPredicate(format: "label CONTAINS %@", "17.99 kg")).firstMatch
             XCTAssertTrue(imported.waitForExistence(timeout: 8))
@@ -482,8 +483,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["home_v2_today_chart"].exists, "Today does not chart 2018 samples")
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "historical-only-today-empty")
 
-        app.buttons["photo_timeline_root_menu"].tap()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Entries")).firstMatch.tap()
+        app.buttons["home_v2_calendar"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_entries"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["November 2018"].exists)
         let rows = app.buttons.matching(identifier: "home_v2_entries_row")
@@ -558,7 +558,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         // XCUI includes the covered safe-area inset in ScrollView.frame. A tappable
         // point there can hit the composer instead of the intended content row.
-        let pinned = [app.textFields["home_v2_composer_field"], app.buttons["home_v2_log_weight"],
+        let pinned = [app.buttons["home_v2_composer_field"], app.buttons["home_v2_log_weight"],
                       app.buttons["home_v2_connect_health"], app.staticTexts["home_v2_health_off"]]
         let bottom = pinned.filter(\.exists).map { $0.frame.minY }.min() ?? scroll.frame.maxY
         let viewport = CGRect(x: scroll.frame.minX, y: scroll.frame.minY, width: scroll.frame.width,

@@ -44,7 +44,7 @@
       "bodyFat": "Log body fat",
       "plainInput": "Ask a question"
     },
-    "placeholder": "Ask about your progress",
+    "placeholder": "Ask, or type a number",
     "interaction": "Each capsule opens its existing action. Plain input focuses the existing composer without sending a message. Keep keyboard and VoiceOver access to plain input even when it scrolls out of view. Render ranker output without inventing, reinserting or reordering actions."
   },
   "earned_win": {

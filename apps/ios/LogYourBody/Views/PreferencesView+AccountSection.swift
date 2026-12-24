@@ -120,100 +120,22 @@ extension PreferencesView {
             return
         }
 
-        saveProfileField(updates: ["fullName": name]) { profile in
-            UserProfile(
-                id: profile.id,
-                email: profile.email,
-                username: profile.username,
-                fullName: name,
-                dateOfBirth: profile.dateOfBirth,
-                height: profile.height,
-                heightUnit: profile.heightUnit,
-                gender: profile.gender,
-                activityLevel: profile.activityLevel,
-                goalWeight: profile.goalWeight,
-                goalWeightUnit: profile.goalWeightUnit,
-                onboardingCompleted: profile.onboardingCompleted
-            )
-        }
+        saveProfileField(.fullName(name))
     }
 
     func saveProfileDateOfBirth() {
-        saveProfileField(updates: ["dateOfBirth": profileEditorDateOfBirth]) { profile in
-            UserProfile(
-                id: profile.id,
-                email: profile.email,
-                username: profile.username,
-                fullName: profile.fullName,
-                dateOfBirth: profileEditorDateOfBirth,
-                height: profile.height,
-                heightUnit: profile.heightUnit,
-                gender: profile.gender,
-                activityLevel: profile.activityLevel,
-                goalWeight: profile.goalWeight,
-                goalWeightUnit: profile.goalWeightUnit,
-                onboardingCompleted: profile.onboardingCompleted
-            )
-        }
+        saveProfileField(.dateOfBirth(profileEditorDateOfBirth))
     }
 
     func saveProfileHeight() {
-        saveProfileField(
-            updates: [
-                "height": Double(profileEditorHeightCm),
-                "heightUnit": profileEditorUsesMetricHeight ? "cm" : "in"
-            ]
-        ) { profile in
-            UserProfile(
-                id: profile.id,
-                email: profile.email,
-                username: profile.username,
-                fullName: profile.fullName,
-                dateOfBirth: profile.dateOfBirth,
-                height: Double(profileEditorHeightCm),
-                heightUnit: profileEditorUsesMetricHeight ? "cm" : "in",
-                gender: profile.gender,
-                activityLevel: profile.activityLevel,
-                goalWeight: profile.goalWeight,
-                goalWeightUnit: profile.goalWeightUnit,
-                onboardingCompleted: profile.onboardingCompleted
-            )
-        }
+        saveProfileField(.height(centimeters: profileEditorHeightCm, usesMetric: profileEditorUsesMetricHeight))
     }
 
-    private func saveProfileField(
-        updates: [String: Any],
-        updatedProfile: @escaping (UserProfile) -> UserProfile
-    ) {
-        guard let currentUser = authManager.currentUser else { return }
-        let currentProfile = authManager.currentUser?.profile ?? UserProfile(
-            id: currentUser.id,
-            email: currentUser.email,
-            username: nil,
-            fullName: currentUser.name,
-            dateOfBirth: nil,
-            height: nil,
-            heightUnit: nil,
-            gender: nil,
-            activityLevel: nil,
-            goalWeight: nil,
-            goalWeightUnit: nil,
-            onboardingCompleted: currentUser.onboardingCompleted
-        )
-        let nextProfile = updatedProfile(currentProfile)
-
-        CoreDataManager.shared.saveProfile(
-            nextProfile,
-            userId: currentUser.id,
-            email: currentUser.email,
-            markSynced: false
-        )
+    private func saveProfileField(_ edit: ProfileFieldEdit) {
+        guard let save = ProfileFieldSaver.save(edit, authManager: authManager) else { return }
 
         Task { @MainActor in
-            do {
-                try await authManager.updateProfileDurably(updates)
-                _ = authManager.applySavedProfileToCurrentUser(nextProfile)
-            } catch {
+            if await save.value == .queued {
                 profileEditorErrorMessage = "Your change is saved locally and will retry when the connection is available."
             }
         }

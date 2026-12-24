@@ -1,0 +1,57 @@
+//
+// HomeV2NavigationUITestSupport.swift
+// LogYourBodyUITests
+//
+import XCTest
+
+/// The ways in from Today now that the side menu is gone (LYB-433).
+extension XCUIApplication {
+    /// Today's photo, or the older menu button behind the Home v2 kill switch.
+    var homeHeaderButton: XCUIElement {
+        buttons.matching(
+            NSPredicate(format: "identifier IN %@", ["home_v2_profile", "photo_timeline_root_menu"])
+        ).firstMatch
+    }
+
+    /// The calendar opens Entries; its newest row opens that day.
+    func openNewestDay(file: StaticString = #filePath, line: UInt = #line) {
+        let calendar = buttons["home_v2_calendar"]
+        XCTAssertTrue(calendar.waitForExistence(timeout: 30), "Today's calendar", file: file, line: line)
+        calendar.tap()
+        XCTAssertTrue(
+            descendants(matching: .any)["home_v2_entries"].waitForExistence(timeout: 8), "Entries", file: file, line: line
+        )
+        let newest = buttons.matching(identifier: "home_v2_entries_row").firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 8), "The newest entry", file: file, line: line)
+        newest.tap()
+        XCTAssertTrue(
+            descendants(matching: .any)["home_v2_context"].waitForExistence(timeout: 8), "The day", file: file, line: line
+        )
+    }
+
+    /// Pressing Today's composer opens Ask with the keyboard up.
+    func openAskFromToday(file: StaticString = #filePath, line: UInt = #line) {
+        let composer = buttons["home_v2_composer_field"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 30), "Today's composer", file: file, line: line)
+        composer.tap()
+        XCTAssertTrue(textFields["chat_composer"].waitForExistence(timeout: 8), "Ask's composer", file: file, line: line)
+    }
+
+    /// Close returns to Today.
+    func closeAsk(file: StaticString = #filePath, line: UInt = #line) {
+        let close = buttons["home_chat_collapse"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Ask's close", file: file, line: line)
+        close.tap()
+        XCTAssertTrue(buttons["home_v2_composer_field"].waitForExistence(timeout: 8), "Back on Today", file: file, line: line)
+    }
+}
+
+extension XCUIApplication {
+    /// A day opened from Entries closes to Entries, which goes back to Today.
+    func closeDayToToday(file: StaticString = #filePath, line: UInt = #line) {
+        buttons["home_v2_context_close"].tap()
+        let back = buttons["home_v2_entries_back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Entries", file: file, line: line)
+        back.tap()
+    }
+}

@@ -197,7 +197,9 @@ final class NotificationManager: ObservableObject {
         return true
     }
 
-    func updateDailyWeighInReminderTime(to date: Date) async {
+    /// Returns false when the reminder is on but iOS would not schedule it.
+    @discardableResult
+    func updateDailyWeighInReminderTime(to date: Date) async -> Bool {
         let components = Calendar.current.dateComponents([.hour, .minute], from: date)
         let normalized = DailyReminderPolicy.normalizedTime(
             hour: components.hour ?? DailyReminderPolicy.defaultHour,
@@ -209,8 +211,13 @@ final class NotificationManager: ObservableObject {
             minute: normalized.minute
         )
 
-        guard isDailyWeighInReminderEnabled else { return }
-        try? await scheduleDailyWeighInReminder(hour: normalized.hour, minute: normalized.minute)
+        guard isDailyWeighInReminderEnabled else { return true }
+        do {
+            try await scheduleDailyWeighInReminder(hour: normalized.hour, minute: normalized.minute)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func skipDailyWeighInPrompt() {

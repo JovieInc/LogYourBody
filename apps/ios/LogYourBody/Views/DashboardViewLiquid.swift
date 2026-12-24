@@ -78,6 +78,8 @@ struct DashboardViewLiquid: View {
     // Navigation state
     @State var selectedPhotoTimelineRootPage: PhotoTimelineRootPage = .timeline
     @State var isHomeChatExpanded = false
+    @State var homeV2AskFocusesComposer = false
+    @State var isHomeV2AskSearching = false
     @State var showsLaunchOutcomeEditor = false
     @State var launchOutcomeError: String?
     @State var launchHoldNote: String?
@@ -102,7 +104,6 @@ struct DashboardViewLiquid: View {
     @State var homeV2EditingSession: HomeV2EditSession?
     @State var homeV2PhotoRoute: HomeV2PhotoRoute?
     @State var isHomeV2SettingsPresented = false
-    @State var isHomeV2HelpPresented = false
     @State var isHomeV2AllPhotosPresented = false
     @State var homeV2Logged: HomeV2LoggedEntry?
     @State var isHomeV2Undoing = false

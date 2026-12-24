@@ -72,10 +72,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestIntegrationsDirectoryFixture"])
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
+        app.openYouPage()
 
         let integrations = app.buttons.matching(
             NSPredicate(format: "identifier CONTAINS 'settings_integrations_link'")
@@ -193,8 +190,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         }
 
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_logged_sentence"].waitForExistence(timeout: 10))
-        openPhotoTimelineMenu(in: app)
-        app.buttons["home_v2_sidebar_entries"].tap()
+        app.buttons["home_v2_calendar"].tap()
         let rows = app.buttons.matching(identifier: "home_v2_entries_row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
         XCTAssertEqual(rows.count, 1, "A rapid double tap must create exactly one saved entry, not two.")
@@ -249,14 +245,9 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         assertTimelineRootAppears(in: app, timeout: 30)
         attachScreenshot(named: "rotate-timeline", from: app)
 
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        if settings.waitForExistence(timeout: 5) {
-            settings.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
-            attachScreenshot(named: "rotate-settings", from: app)
-            app.buttons["home_v2_settings_back"].tap()
-        }
+        app.openYouPage()
+        attachScreenshot(named: "rotate-settings", from: app)
+        app.closeYouPage()
 
         assertTimelineRootAppears(in: app, timeout: 8)
         XCTAssertEqual(app.state, .runningForeground)
@@ -278,12 +269,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestBulkPhotoImportEnabledFixture"])
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        guard settings.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Settings entry point not reachable from this fixture.")
-        }
-        settings.tap()
+        app.openYouPage()
 
         let integrationsLink = app.buttons["settings_integrations_link"]
         guard integrationsLink.waitForExistence(timeout: 8) else {
@@ -351,24 +337,25 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
 
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        let settingsRoot = app.descendants(matching: .any)["home_v2_settings"]
+        app.openYouPage()
+        let settingsRoot = app.descendants(matching: .any)["home_v2_you"]
         XCTAssertTrue(settingsRoot.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["home_v2_settings_target"].exists)
         XCTAssertFalse(app.staticTexts["Activity"].exists)
+        for identifier in ["home_v2_settings_units", "home_v2_settings_reminders"] {
+            let control = app.descendants(matching: .any)[identifier]
+            for _ in 0..<2 where !control.isHittable { app.swipeUp() }
+            XCTAssertTrue(control.waitForExistence(timeout: 5), "'\(identifier)' must sit on the You page.")
+        }
         let trackingIdentifier = "settings_tracking_link"
         // Deliberately excludes "home_v2_settings_delete" (destructive).
         let sectionIdentifiers = [
-            "settings_profile_link", "settings_account_subscription_link", trackingIdentifier,
-            "home_v2_settings_units", "home_v2_settings_reminders", "settings_privacy_data_link"
+            trackingIdentifier, "settings_integrations_link", "home_v2_settings_export", "home_v2_you_legal"
         ]
 
         for identifier in sectionIdentifiers {
             let link = app.buttons[identifier]
-            for _ in 0..<2 where identifier == trackingIdentifier && !link.isHittable { app.swipeUp() }
+            for _ in 0..<6 where !link.isHittable { app.swipeUp() }
             guard link.waitForExistence(timeout: 5), link.isHittable else {
                 XCTAssertNotEqual(identifier, trackingIdentifier, "Tracking must be reachable from Settings.")
                 continue
@@ -384,7 +371,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             XCTAssertTrue(settingsRoot.waitForExistence(timeout: 8), "Section '\(identifier)' must return to Settings.")
         }
 
-        app.buttons["home_v2_settings_back"].tap()
+        app.closeYouPage()
         assertTimelineRootAppears(in: app, timeout: 8)
     }
 
@@ -417,10 +404,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
 
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
+        app.openYouPage()
 
         let integrationsLink = app.buttons["settings_integrations_link"]
         guard integrationsLink.waitForExistence(timeout: 8) else {
@@ -506,14 +490,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
 
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-
-        let profileLink = app.buttons["settings_profile_link"]
-        XCTAssertTrue(profileLink.waitForExistence(timeout: 8))
-        profileLink.tap()
+        app.openYouPage()
 
         let nameRow = app.descendants(matching: .any)["settings_profile_name_row"]
         XCTAssertTrue(nameRow.waitForExistence(timeout: 8))
@@ -556,68 +533,44 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         assertTimelineRootAppears(in: app, timeout: 30)
         assertNoLayoutAnomalies(in: app, context: "timeline root")
 
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
+        app.openYouPage()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8))
         assertNoLayoutAnomalies(in: app, context: "settings root")
 
-        let profileLink = app.buttons["settings_profile_link"]
         let window = app.windows.firstMatch.frame
-        let navigationBottom = app.navigationBars.firstMatch.frame.maxY
-        let visibleViewport = CGRect(x: window.minX, y: navigationBottom, width: window.width,
-                                     height: window.maxY - navigationBottom)
-        let settingsList = app.collectionViews["home_v2_settings"]
-        XCTAssertTrue(settingsList.exists)
-        attachDiagnosticTree(from: app, named: "xxxl-profile-before-bounded-scroll")
-        for _ in 0..<6 {
-            // A native lazy list does not materialize the Profile row while the
-            // XXXL account header fills the viewport. Scroll before requiring it.
-            if profileLink.exists && visibleViewport.contains(profileLink.frame) && profileLink.isHittable { break }
-            let moveDown = profileLink.exists && profileLink.frame.minY < visibleViewport.minY
-            let start = settingsList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: moveDown ? 0.4 : 0.65))
-            let end = settingsList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: moveDown ? 0.65 : 0.4))
-            // Finish the bounded pan at rest so list inertia cannot skip a
-            // virtualized row between existence checks.
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        }
-        attachDiagnosticTree(from: app, named: "xxxl-profile-row-before-tap")
-        XCTAssertTrue(profileLink.waitForExistence(timeout: 8), "Bounded native scrolling must materialize the Profile row.")
-        XCTAssertTrue(visibleViewport.contains(profileLink.frame), "Scroll the whole profile row into view before tapping.")
-        XCTAssertTrue(profileLink.isHittable)
-        profileLink.tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["Email"].waitForExistence(timeout: 8))
-        attachDiagnosticTree(from: app, named: "xxxl-profile-after-tap")
-        attachScreenshot(named: "xxxl-profile-after-tap", from: app)
-        let emailIcon = app.images["envelope.fill"]
-        let emailTitle = app.staticTexts["Email"]
-        XCTAssertTrue(emailIcon.exists)
-        XCTAssertTrue(emailTitle.exists)
-        let iconGeometry = XCTAttachment(string: "icon=\(emailIcon.frame) title=\(emailTitle.frame)")
-        iconGeometry.name = "XXXL Profile Email icon and title geometry"
-        iconGeometry.lifetime = .keepAlways
-        add(iconGeometry)
-        XCTAssertLessThanOrEqual(emailIcon.frame.maxX, emailTitle.frame.minX, "The scaled Email icon must not overlap its title.")
-        assertNoLayoutAnomalies(in: app, context: "profile")
+        let close = app.buttons["home_v2_you_close"]
+        XCTAssertTrue(close.exists)
+        let visibleViewport = CGRect(x: window.minX, y: close.frame.maxY, width: window.width,
+                                     height: window.maxY - close.frame.maxY)
         let nameRow = app.buttons["settings_profile_name_row"]
-        let profileList = app.collectionViews.firstMatch
-        for _ in 0..<8 {
-            if nameRow.exists { break }
-            let start = profileList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-            let end = profileList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-        XCTAssertTrue(nameRow.exists, "The profile name control must remain reachable at XXXL.")
+        attachDiagnosticTree(from: app, named: "xxxl-profile-before-bounded-scroll")
+        XCTAssertTrue(nameRow.waitForExistence(timeout: 8), "The profile name control must remain reachable at XXXL.")
+        XCTAssertTrue(visibleViewport.contains(nameRow.frame), "The name sits whole in view under the header.")
+        XCTAssertTrue(nameRow.isHittable)
+        attachDiagnosticTree(from: app, named: "xxxl-profile-row-before-tap")
         assertNoLayoutAnomalies(in: app, context: "profile name row")
 
-        navigateBack(in: app)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8),
-            "Profile must return cleanly to the settings root."
-        )
-        app.buttons["home_v2_settings_back"].tap()
+        let birthdayRow = app.buttons["settings_profile_date_of_birth_row"]
+        for _ in 0..<6 {
+            if birthdayRow.exists && visibleViewport.contains(birthdayRow.frame) && birthdayRow.isHittable { break }
+            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+            let end = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            // Finish the bounded pan at rest so scroll inertia cannot skip a row between checks.
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(birthdayRow.waitForExistence(timeout: 8), "Bounded scrolling must reach the Birthday row.")
+        XCTAssertTrue(visibleViewport.contains(birthdayRow.frame), "Scroll the whole birthday row into view.")
+        XCTAssertTrue(birthdayRow.isHittable)
+        attachDiagnosticTree(from: app, named: "xxxl-profile-after-tap")
+        attachScreenshot(named: "xxxl-profile-after-tap", from: app)
+        let geometry = XCTAttachment(string: "name=\(nameRow.frame) birthday=\(birthdayRow.frame)")
+        geometry.name = "XXXL name and birthday geometry"
+        geometry.lifetime = .keepAlways
+        add(geometry)
+        XCTAssertLessThanOrEqual(nameRow.frame.maxY, birthdayRow.frame.minY, "The scaled name must not overlap Birthday.")
+        assertNoLayoutAnomalies(in: app, context: "profile")
+
+        app.closeYouPage()
         assertTimelineRootAppears(in: app, timeout: 8)
         assertNoLayoutAnomalies(in: app, context: "timeline root after round trip")
     }
@@ -656,7 +609,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
         assertTimelineRootAppears(in: app, timeout: 30)
 
-        let composer = app.textFields["home_v2_composer_field"]
+        let composer = app.buttons["home_v2_composer_field"]
         XCTAssertTrue(composer.waitForExistence(timeout: 12), "Today's composer must render under Arabic/RTL.")
         XCTAssertTrue(composer.isHittable)
         attachScreenshot(named: "edge-arabic-locale-root", from: app)
@@ -669,23 +622,14 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture"])
 
         assertTimelineRootAppears(in: app, timeout: 30)
-        openPhotoTimelineMenu(in: app)
-        let settings = waitForSettingsMenuEntry(in: app)
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
-
-        let privacy = revealButton("settings_privacy_data_link", in: app)
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
-        XCTAssertTrue(privacy.isHittable)
-        privacy.tap()
-        XCTAssertTrue(waitForSettingsDetailScreen(in: app, timeout: 8))
-        XCTAssertTrue(app.staticTexts["Remove from Photos after import"].waitForExistence(timeout: 5))
-        navigateBack(in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
+        app.openYouPage()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8))
 
         let export = revealButton("home_v2_settings_export", in: app)
         XCTAssertTrue(export.isHittable)
+        let removeFromPhotos = app.switches["home_v2_you_remove_from_photos"]
+        XCTAssertTrue(removeFromPhotos.waitForExistence(timeout: 5))
+        XCTAssertEqual(removeFromPhotos.label, "Remove from Photos after import")
         export.tap()
         XCTAssertTrue(
             app.staticTexts["Export your data"].waitForExistence(timeout: 8),
@@ -698,7 +642,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertTrue(exportAction.waitForExistence(timeout: 3))
         XCTAssertTrue(exportAction.isHittable)
         navigateBack(in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8))
 
         let delete = revealButton("home_v2_settings_delete", in: app)
         XCTAssertTrue(delete.isHittable)
@@ -943,30 +887,11 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         return false
     }
 
-    /// Finds the Settings entry inside the currently open root menu overlay.
-    /// The overlay differs by surface: the legacy `PhotoTimelineNavigationMenu`
-    /// exposes `photo_timeline_menu_settings`
-    /// (DashboardViewLiquid+PhotoTimelineHUD.swift), the HomeV2 sidebar
-    /// exposes `home_v2_sidebar_settings` (HomeV2SidebarView.swift). Prefer
-    /// the concrete identifier for whichever is active; fall back to a
-    /// label-based lookup only if neither is present yet.
-    private func waitForSettingsMenuEntry(in app: XCUIApplication, timeout: TimeInterval = 5) -> XCUIElement {
-        let deadline = Date().addingTimeInterval(timeout)
-        let legacy = app.buttons["photo_timeline_menu_settings"]
-        let homeV2 = app.buttons["home_v2_sidebar_settings"]
-        while Date() < deadline {
-            if legacy.exists { return legacy }
-            if homeV2.exists { return homeV2 }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        }
-        return app.buttons["Settings"]
-    }
-
     private func waitForSettingsDetailScreen(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             let hasNavBarButton = !app.navigationBars.buttons.allElementsBoundByIndex.isEmpty
-            if hasNavBarButton && !app.descendants(matching: .any)["home_v2_settings"].exists {
+            if hasNavBarButton && !app.descendants(matching: .any)["home_v2_you"].exists {
                 return true
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))

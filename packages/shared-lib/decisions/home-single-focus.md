@@ -82,7 +82,8 @@ Never show the verified-calm sentence solely because selection has no candidate.
 | `bodyFat`    | Log body fat   |
 | `plainInput` | Ask a question |
 
-Keep the existing composer placeholder: “Ask about your progress.” Capsule
+The composer placeholder is “Ask, or type a number” (approved Ask drawing,
+LYB-433, where a typed number still offers to log). Capsule
 activation opens the existing flow; plain input focuses the composer and sends
 nothing. Accessibility names match these labels; decorative icons stay hidden.
 

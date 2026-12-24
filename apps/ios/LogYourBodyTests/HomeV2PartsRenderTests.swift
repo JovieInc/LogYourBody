@@ -71,6 +71,7 @@ final class HomeV2PartsRenderTests: XCTestCase {
             HomeV2ProfileButton(image: nil, initials: "AM", identifier: "profile") {}
         } trailing: {
             HomeV2HeaderStatusIcon(systemImage: "icloud.slash", label: "Offline", identifier: "offline")
+            HomeV2HeaderIconButton(systemImage: "photo.on.rectangle", label: "Photos", identifier: "photos") {}
             HomeV2HeaderIconButton(systemImage: "calendar", label: "Entries", identifier: "calendar") {}
         }
     }

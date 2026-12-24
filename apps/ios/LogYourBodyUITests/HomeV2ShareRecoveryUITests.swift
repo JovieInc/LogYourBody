@@ -53,7 +53,7 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         let directive = app.descendants(matching: .any)["launch_directive_timeline"]
         XCTAssertTrue(directive.waitForExistence(timeout: 30))
         XCTAssertLessThanOrEqual(directive.frame.height, 161)
-        let menu = app.buttons["photo_timeline_root_menu"]
+        let menu = app.homeHeaderButton
         XCTAssertTrue(menu.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(menu.frame))
         let scroll = app.scrollViews["launch_directive_scroll"]

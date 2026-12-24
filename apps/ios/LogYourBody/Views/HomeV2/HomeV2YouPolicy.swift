@@ -1,0 +1,329 @@
+//
+// HomeV2YouPolicy.swift
+// LogYourBody
+//
+import Foundation
+
+/// The You page behind the profile photo (LYB-433, drawings nm-you and nm-you2).
+enum HomeV2YouSection: String, CaseIterable, Identifiable {
+    case you
+    case app
+    case plan
+    case data
+    case account
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .you: "You"
+        case .app: "App"
+        case .plan: "Plan"
+        case .data: "Data"
+        case .account: "Account"
+        }
+    }
+}
+
+enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
+    case birthday
+    case height
+    case goals
+    case units
+    case dailyWeighIn
+    case faceID
+    case appleHealth
+    case otherConnections
+    case plan
+    case restorePurchases
+    case importPhotos
+    case scanHistory
+    case export
+    case removeFromPhotos
+    case activeSessions
+    case help
+    case legal
+    case deleteAccount
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .birthday: "Birthday"
+        case .height: "Height"
+        case .goals: "Goals"
+        case .units: "Units"
+        case .dailyWeighIn: "Daily weigh-in"
+        case .faceID: "Face ID lock"
+        case .appleHealth: "Apple Health"
+        case .otherConnections: "Other connections"
+        case .plan: "Plan"
+        case .restorePurchases: "Restore purchases"
+        case .importPhotos: "Bring in old photos"
+        case .scanHistory: "Scan history"
+        case .export: "Export everything"
+        case .removeFromPhotos: "Remove from Photos after import"
+        case .activeSessions: "Active sessions"
+        case .help: "Help and feedback"
+        case .legal: "Terms and privacy"
+        case .deleteAccount: "Delete account"
+        }
+    }
+
+    /// The identifiers Settings used for the same control, so UI tests carry over.
+    var identifier: String {
+        switch self {
+        case .birthday: SettingsSurfacePolicy.profileDateOfBirthRowIdentifier
+        case .height: SettingsSurfacePolicy.profileHeightRowIdentifier
+        case .goals: "settings_tracking_link"
+        case .units: "home_v2_settings_units"
+        case .dailyWeighIn: "settings_daily_weigh_in_reminder_toggle"
+        case .faceID: "home_v2_settings_face_id"
+        case .appleHealth: "home_v2_you_health"
+        case .otherConnections: "settings_integrations_link"
+        case .plan: "settings_subscription_status_row"
+        case .restorePurchases: "settings_restore_purchases_button"
+        case .importPhotos: "home_v2_you_import"
+        case .scanHistory: "home_v2_you_scans"
+        case .export: "home_v2_settings_export"
+        case .removeFromPhotos: "home_v2_you_remove_from_photos"
+        case .activeSessions: "home_v2_you_sessions"
+        case .help: "home_v2_you_help"
+        case .legal: "home_v2_you_legal"
+        case .deleteAccount: "home_v2_settings_delete"
+        }
+    }
+
+    /// Rows that open another page or sheet show a chevron, as drawn.
+    var showsChevron: Bool {
+        switch self {
+        case .birthday, .height, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos:
+            false
+        case .appleHealth, .otherConnections, .plan, .restorePurchases, .importPhotos, .scanHistory,
+             .export, .activeSessions, .help, .legal, .deleteAccount:
+            true
+        }
+    }
+}
+
+/// Rows that only exist where the app offers them today.
+struct HomeV2YouAvailability: Equatable {
+    /// Same gate as Integrations: `BulkProgressPhotoImportPolicy.isUnlocked`.
+    var showsPhotoImport: Bool
+}
+
+/// The goal shown on the Goals row: "175 lb", with a date tile for a dated outcome.
+struct HomeV2YouGoalSummary: Equatable {
+    let value: String
+    let unit: String?
+    let date: Date?
+
+    static let notSet = HomeV2YouGoalSummary(value: HomeV2SettingsCopy.notSet, unit: nil, date: nil)
+
+    var text: String {
+        guard let unit else { return value }
+        return unit == "%" ? value + unit : "\(value) \(unit)"
+    }
+}
+
+/// A short line under a row after a save did not go through.
+enum HomeV2YouRowNote: Equatable {
+    case couldNotSave
+    case savedOnDevice
+    case couldNotUpload
+    case message(String)
+
+    var text: String {
+        switch self {
+        case .couldNotSave: "Couldn’t save. Try again."
+        case .savedOnDevice: "Saved on this iPhone. It syncs when you’re online."
+        case .couldNotUpload: "Couldn’t upload. Try again."
+        case .message(let text): text
+        }
+    }
+
+    var isFailure: Bool { self != .savedOnDevice }
+}
+
+/// The things on the page whose save can fail, each with its own note.
+enum HomeV2YouField: Hashable {
+    case photo
+    case name
+    case row(HomeV2YouRow)
+}
+
+struct HomeV2YouNotes: Equatable {
+    private var notes: [HomeV2YouField: HomeV2YouRowNote] = [:]
+
+    subscript(field: HomeV2YouField) -> HomeV2YouRowNote? {
+        notes[field]
+    }
+
+    mutating func set(_ note: HomeV2YouRowNote?, for field: HomeV2YouField) {
+        notes[field] = note
+    }
+}
+
+/// What a write left behind: the value to show and the note for its row.
+struct HomeV2YouSaveResult<Value: Equatable>: Equatable {
+    let value: Value
+    let note: HomeV2YouRowNote?
+}
+
+enum HomeV2YouPolicy {
+    static let sections = HomeV2YouSection.allCases
+
+    static func rows(in section: HomeV2YouSection, availability: HomeV2YouAvailability) -> [HomeV2YouRow] {
+        switch section {
+        case .you:
+            return [.birthday, .height, .goals]
+        case .app:
+            return [.units, .dailyWeighIn, .faceID, .appleHealth, .otherConnections]
+        case .plan:
+            return [.plan, .restorePurchases]
+        case .data:
+            let rows: [HomeV2YouRow] = [.importPhotos, .scanHistory, .export, .removeFromPhotos]
+            return availability.showsPhotoImport ? rows : rows.filter { $0 != .importPhotos }
+        case .account:
+            return [.activeSessions, .help, .legal, .deleteAccount]
+        }
+    }
+
+    /// A failed write puts the old value back and says so on its row.
+    static func settle<Value: Equatable>(
+        previous: Value,
+        attempted: Value,
+        didSave: Bool,
+        failure: HomeV2YouRowNote = .couldNotSave
+    ) -> HomeV2YouSaveResult<Value> {
+        didSave
+            ? HomeV2YouSaveResult(value: attempted, note: nil)
+            : HomeV2YouSaveResult(value: previous, note: failure)
+    }
+
+    /// Profile fields are saved on the device and queued for sync before the
+    /// account call, so a failed call is not a lost change. Only a save with no
+    /// signed-in account is a failure.
+    static func profileNote(for outcome: ProfileFieldSaver.Outcome?) -> HomeV2YouRowNote? {
+        switch outcome {
+        case .synced: nil
+        case .queued: .savedOnDevice
+        case nil: .couldNotSave
+        }
+    }
+
+    /// The header title shows the name once the name has scrolled under it:
+    /// `nameBottom` is the name's bottom edge in the scroll view's visible area.
+    static func showsNameInTitle(nameBottom: CGFloat) -> Bool {
+        nameBottom <= 0
+    }
+
+    static func displayName(fullName: String?, name: String?, email: String?) -> String {
+        for candidate in [fullName, name] {
+            if let trimmed = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
+                return trimmed
+            }
+        }
+        return email ?? "You"
+    }
+
+    static func initials(for name: String) -> String {
+        let words = name.split(separator: " ")
+        let letters = [words.first, words.dropFirst().first].compactMap { $0?.first.map(String.init) }
+        let joined = letters.joined().uppercased()
+        return joined.isEmpty ? "Y" : joined
+    }
+
+    static func planTitle(isSubscribed: Bool) -> String {
+        isSubscribed ? "Pro" : "Free"
+    }
+
+    static func planDetail(
+        isSubscribed: Bool,
+        isTrial: Bool,
+        willRenew: Bool,
+        expiration: Date?,
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        guard isSubscribed else { return "See plans" }
+        guard let expiration else { return "" }
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar,
+                                     timeZone: calendar.timeZone)
+        let date = expiration.formatted(style)
+        if isTrial { return "Trial ends \(date)" }
+        return willRenew ? "Renews \(date)" : "Ends \(date)"
+    }
+
+    static func unitsText(_ system: MeasurementSystem) -> String {
+        system == .metric ? "kg, cm" : "lb, ft"
+    }
+
+    static func countText(_ count: Int?) -> String? {
+        guard let count, count > 0 else { return nil }
+        return String(count)
+    }
+
+    static func appleHealthText(isAuthorized: Bool, syncEnabled: Bool) -> String {
+        isAuthorized && syncEnabled ? "On" : "Off"
+    }
+
+    static func reminderDetail(isEnabled: Bool, notificationsDenied: Bool) -> String? {
+        guard !isEnabled, notificationsDenied else { return nil }
+        return "Notifications are off in iOS Settings."
+    }
+
+    static func goalSummary(
+        datedOutcome: DatedOutcome?,
+        weightGoalKilograms: Double?,
+        bodyFatGoal: Double?,
+        ffmiGoal: Double?,
+        system: MeasurementSystem
+    ) -> HomeV2YouGoalSummary {
+        if let datedOutcome {
+            return summary(
+                metric: datedOutcome.outcome.metric,
+                value: datedOutcome.outcome.targetValue,
+                system: system,
+                date: DatedOutcome.calendarDate(datedOutcome.outcomeDate)
+            )
+        }
+        if let weightGoalKilograms, let goal = WeightGoal(kilograms: weightGoalKilograms) {
+            return summary(metric: .weightKg, value: goal.kilograms, system: system, date: nil)
+        }
+        if let bodyFatGoal {
+            return summary(metric: .bodyFatPercentage, value: bodyFatGoal, system: system, date: nil)
+        }
+        if let ffmiGoal {
+            return summary(metric: .ffmi, value: ffmiGoal, system: system, date: nil)
+        }
+        return .notSet
+    }
+
+    private static func summary(
+        metric: DatedOutcome.Metric, value: Double, system: MeasurementSystem, date: Date?
+    ) -> HomeV2YouGoalSummary {
+        switch metric {
+        case .weightKg:
+            let shown = system == .imperial ? UnitConversion.kgToLbs(value) : value
+            return HomeV2YouGoalSummary(value: number(shown), unit: HomeV2Copy.displayUnit(system), date: date)
+        case .bodyFatPercentage:
+            return HomeV2YouGoalSummary(value: number(value), unit: "%", date: date)
+        case .ffmi:
+            return HomeV2YouGoalSummary(value: number(value), unit: nil, date: date)
+        }
+    }
+
+    /// One decimal, without a trailing ".0": 175, 175.5.
+    static func number(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        return rounded == rounded.rounded() ? String(format: "%.0f", rounded) : String(format: "%.1f", rounded)
+    }
+
+    /// Outcome dates are calendar days stored at UTC; show that day.
+    static var outcomeDateCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return calendar
+    }
+}

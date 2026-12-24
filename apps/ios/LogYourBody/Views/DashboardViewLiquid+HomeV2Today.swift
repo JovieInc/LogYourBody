@@ -43,16 +43,59 @@ extension DashboardViewLiquid {
         }
     }
 
-    /// Photo on the left opens the side menu for now; the calendar opens days.
+    /// Every place the side menu held now has a way in from Today (LYB-433):
+    /// the photo opens your page, then Photos and Entries.
     func homeV2TodayHeader(onSwipe: @escaping (DragGesture.Value) -> Void) -> some View {
         HomeV2TodayHeader(
             avatarURL: avatarURL,
             initials: String(userFirstName.prefix(1)).uppercased(),
             isOffline: homeV2SystemState == .offline,
-            onProfile: { isShowingPhotoTimelineMenu = true },
-            onCalendar: { openHomeV2Context() },
+            onProfile: {
+                HapticManager.shared.selection()
+                isHomeV2SettingsPresented = true
+            },
+            onPhotos: {
+                HapticManager.shared.selection()
+                isHomeV2AllPhotosPresented = true
+            },
+            onEntries: {
+                HapticManager.shared.selection()
+                isHomeV2EntriesPresented = true
+            },
             onSwipe: onSwipe
         )
+    }
+
+    /// Progress and Ask: Progress goes back to Today; Ask closes to Today as it
+    /// was and searches its earlier questions.
+    func homeV2PageHeader(onSwipe: @escaping (DragGesture.Value) -> Void) -> some View {
+        let isAsk = isHomeChatExpanded
+        return HomeV2ScreenHeader(title: isAsk ? HomeV2AskCopy.title : HomeV2ProgressCopy.title) {
+            if isAsk {
+                HomeV2HeaderIconButton(
+                    systemImage: "xmark", label: HomeV2AskCopy.close, identifier: "home_chat_collapse"
+                ) { closeHomeV2Ask() }
+            } else {
+                HomeV2HeaderIconButton(
+                    systemImage: "arrow.left", label: HomeV2AskCopy.back, identifier: "home_v2_progress_back"
+                ) {
+                    HapticManager.shared.selection()
+                    selectedPhotoTimelineRootPage = .timeline
+                }
+            }
+        } trailing: {
+            if isAsk {
+                HomeV2HeaderIconButton(
+                    systemImage: "magnifyingglass", label: HomeV2AskCopy.search, identifier: "home_v2_ask_search"
+                ) { isHomeV2AskSearching.toggle() }
+            }
+        }
+        .background {
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 30).onEnded(onSwipe))
+                .accessibilityHidden(true)
+        }
     }
 
     private var homeV2TodayActions: HomeV2TodayActions {
@@ -67,9 +110,8 @@ extension DashboardViewLiquid {
             onLogWeight: { presentHomeV2LogSheet(initialTab: 0) },
             onAddBodyFat: { presentHomeV2LogSheet(initialTab: 1) },
             onConnectHealth: { Task { _ = await HealthKitManager.shared.requestAuthorization() } },
-            onAsk: { openHomeV2Ask(draft: $0) },
-            onMic: { openHomeV2Ask(draft: "") },
-            onSaveWeight: { await saveHomeV2ComposerWeight($0) },
+            onOpenAsk: { openHomeV2Ask(focusingComposer: true) },
+            onMic: { openHomeV2Ask(focusingComposer: false) },
             onUndo: { Task { await undoHomeV2Logged() } },
             onKeep: { await keepHomeV2Reading($0, discarding: $1) }
         )
@@ -83,13 +125,28 @@ extension DashboardViewLiquid {
         return nil
     }
 
-    /// Anything that is not a plain weight goes to Ask, as before.
-    func openHomeV2Ask(draft: String) {
-        if !draft.isEmpty {
-            let session = homeChatSessionBinding
-            session.wrappedValue.draft = draft
-        }
+    /// Pressing Today's composer opens Ask with the keyboard up.
+    func openHomeV2Ask(focusingComposer: Bool) {
+        homeV2AskFocusesComposer = focusingComposer
+        isHomeV2AskSearching = false
         isHomeChatExpanded = true
+    }
+
+    /// Today stays mounted under Ask, so closing returns to it as it was.
+    func closeHomeV2Ask() {
+        isHomeV2AskSearching = false
+        isHomeChatExpanded = false
+    }
+
+    /// A number typed in Ask logs as it did on Today; once saved, Ask closes
+    /// and Today shows Saved for today with Undo.
+    var homeV2AskLogging: HomeV2AskLogging? {
+        guard HomeV2Policy.isEnabled() else { return nil }
+        return HomeV2AskLogging(system: currentMeasurementSystem) { offer in
+            let saved = await saveHomeV2ComposerWeight(offer)
+            if saved { closeHomeV2Ask() }
+            return saved
+        }
     }
 
     /// The composer's send: the same write as the log sheet, then Undo.

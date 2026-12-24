@@ -130,7 +130,9 @@ final class HomeV2TodayRenderTests: XCTestCase {
 
     func testTheHeaderKeepsItsHeightAndShowsTheOfflineCloud() throws {
         for offline in [false, true] {
-            let header = HomeV2TodayHeader(avatarURL: nil, initials: "T", isOffline: offline, onProfile: {}, onCalendar: {})
+            let header = HomeV2TodayHeader(
+                avatarURL: nil, initials: "T", isOffline: offline, onProfile: {}, onPhotos: {}, onEntries: {}
+            )
             let image = try render(AnyView(header), textSize: .large)
             XCTAssertEqual(image.size.height, HomeV2Tokens.Header.height, accuracy: 1)
             attach(image, "home-v2-header-offline-\(offline)")
