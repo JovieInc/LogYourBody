@@ -481,7 +481,18 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             XCTFail("GLP-1 notes field is not reachable from this fixture.")
             return
         }
+        // The check-in keeps Save pinned below its scrolling content; bring the
+        // notes row fully above it before tapping.
+        let save = app.buttons["add_entry_save_button"]
+        let content = app.scrollViews["add_entry_content"]
+        for _ in 0..<6 where !notesField.isHittable || notesField.frame.maxY > save.frame.minY {
+            content.swipeUp()
+        }
+        XCTAssertLessThanOrEqual(notesField.frame.maxY, save.frame.minY, "The notes field must clear Save")
         notesField.tap()
+        if !waitForKeyboard(in: app) {
+            attachDiagnosticTree(from: app, named: "notes-field-no-keyboard-tree")
+        }
         XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
         let longNote = String(repeating: "n", count: 300)
         notesField.typeText(longNote)
