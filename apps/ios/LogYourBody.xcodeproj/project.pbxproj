@@ -468,6 +468,7 @@
 		ADDC47EC2E2D89F3003C97E7 /* PreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD723B062E15FA5C002376C6 /* PreferencesView.swift */; };
 		ADDC47F22E2D89F3003C97E7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD723B0E2E15FA5C002376C6 /* ContentView.swift */; };
 		ADDC47F62E2D89F3003C97E7 /* LogYourBodyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */; };
+		844A71F9E58BFDBB176FBE87 /* UITestTodayFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */; };
 		ADDC47F72E2D89F3003C97E7 /* AnimatedTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE6D38B2E24A948001F82A8 /* AnimatedTabView.swift */; };
 		ADDC47F82E2D89F3003C97E7 /* DashboardComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5C4B002E25B10100123456 /* DashboardComponents.swift */; };
 		ADDC47FA2E2D89F3003C97E7 /* DietPhaseCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE6D38C2E24A948001F82A8 /* DietPhaseCard.swift */; };
@@ -1038,6 +1039,7 @@
 		AD723B102E15FA5C002376C6 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		AD723B112E15FA5C002376C6 /* LogYourBody.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = LogYourBody.entitlements; sourceTree = "<group>"; };
 		AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogYourBodyApp.swift; sourceTree = "<group>"; };
+		197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UITestTodayFixtures.swift; sourceTree = "<group>"; };
 		AD723B142E15FA5C002376C6 /* LogYourBody.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LogYourBody.xcdatamodel; sourceTree = "<group>"; };
 		AD7D30922E14907F0072AA5B /* LogYourBody.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LogYourBody.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD7D30952E14907F0072AA5B /* LogYourBodyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogYourBodyApp.swift; sourceTree = "<group>"; };
@@ -2201,6 +2203,7 @@
 				AD723B102E15FA5C002376C6 /* LaunchScreen.storyboard */,
 				AD723B112E15FA5C002376C6 /* LogYourBody.entitlements */,
 				AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */,
+				197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */,
 				60C9D5106098C441A5EF3D53 /* Components */,
 				ADF287A72E14AFA900198D6F /* LogYourBody.entitlements */,
 				AD99F2982E1491FA00F5ECE4 /* AuthManager.swift */,
@@ -3185,6 +3188,7 @@
 				ADA600502ED401000088042 /* BodyScoreFirstProgressPhotoView.swift in Sources */,
 				ADDC47F22E2D89F3003C97E7 /* ContentView.swift in Sources */,
 				ADDC47F62E2D89F3003C97E7 /* LogYourBodyApp.swift in Sources */,
+				844A71F9E58BFDBB176FBE87 /* UITestTodayFixtures.swift in Sources */,
 				ADDC47F72E2D89F3003C97E7 /* AnimatedTabView.swift in Sources */,
 				ADA600262ED259A700088042 /* BodyScoreShareCard.swift in Sources */,
 				A16800000000000000000001 /* ContextualMetricShare.swift in Sources */,

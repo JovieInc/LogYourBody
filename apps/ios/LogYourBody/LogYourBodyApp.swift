@@ -861,8 +861,7 @@ enum UITestFixtureIsolation {
         let editorialArguments = arguments
         let usesWeightOnlyHero = editorialArguments.contains("-lybUITestHomeV2WeightOnlyHeroFixture")
         let usesSingleWeightHero = editorialArguments.contains("-lybUITestHomeV2SingleWeightHeroFixture")
-        let usesSingleReading = usesSingleWeightHero ||
-            editorialArguments.contains("-lybUITestHomeV2SingleReadingFixture")
+        let usesSingleReading = usesSingleWeightHero || editorialArguments.contains("-lybUITestHomeV2SingleReadingFixture")
         let usesVisualEstimateHero = editorialArguments.contains("-lybUITestHomeV2EstimateHeroFixture")
         for entry in entries {
             if usesSingleReading && entry.daysAgo != 0 { continue }
@@ -913,8 +912,8 @@ enum UITestFixtureIsolation {
             )
         }
 
-        return entries.filter { !usesSingleReading || $0.daysAgo == 0 }
-            .map { "\(metricIdPrefix)_\($0.daysAgo)" }
+        let seeded = entries.filter { !usesSingleReading || $0.daysAgo == 0 }.map { "\(metricIdPrefix)_\($0.daysAgo)" }
+        return try await adjustTodayFixture(ids: seeded, userId: userId, now: now, arguments: arguments)
     }
 
     static func removeBodyMetrics(ids: [String]) async throws {
