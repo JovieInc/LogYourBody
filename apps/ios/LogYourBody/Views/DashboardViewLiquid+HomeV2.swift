@@ -5,7 +5,7 @@
 import SwiftUI
 
 extension DashboardViewLiquid {
-    /// Home v2 owns the Today page: v2 chrome, no chat composer, the check-in dock.
+    /// Home v2 owns the Today page: its own header and composer replace the chat composer.
     var isHomeV2CheckIn: Bool {
         HomeV2Policy.isEnabled() && selectedPhotoTimelineRootPage == .timeline && !isHomeChatExpanded
     }
@@ -55,106 +55,6 @@ extension DashboardViewLiquid {
             return retained
         }
         return today.max { $0.date < $1.date }
-    }
-
-    /// Photo-first Home behind `HomeV2Policy`; the legacy `LaunchTimelineSurface`
-    /// keeps serving when the gate is off. The pager is this metric's calendar day
-    /// unless Slice 1 metric-axis scrub is active.
-    func homeV2Surface(for metric: BodyMetrics) -> some View {
-        let unit = homeV2DisplayUnit
-        let owner = authManager.currentUser?.id
-        let heightCm = authManager.currentUser?.profile?.height
-        let todayTimeline = HomeV2TimelinePolicy.Snapshot(
-            metrics: HomeV2TimelinePolicy.metrics(onSameDayAs: metric.date, in: bodyMetrics, owner: owner),
-            owner: owner
-        )
-        let axis = homeV2MetricAxisContext(todayTimeline: todayTimeline)
-        let hero = axis.enabled ? homeV2MetricAxisDisplay(for: metric) : nil
-        let weightValue = hero?.weightValue
-            ?? HomeV2EditorialPolicy.displayWeight(in: metric, system: currentMeasurementSystem)
-                .map { String(format: "%.1f", $0) }
-            ?? "—"
-        let ffmiValue = hero?.ffmiValue ?? homeV2FFMIValue(metric).map { String(format: "%.1f", $0) }
-
-        return HomeV2Surface(
-            metric: metric,
-            bodyMetrics: axis.surfaceTimeline.metrics,
-            timeline: axis.surfaceTimeline,
-            selectedID: Binding(get: { HomeV2TimelinePolicy.EntryID(metric) }, set: selectHomeV2TimelineEntry),
-            weightValue: weightValue,
-            weightUnit: unit,
-            ffmiValue: ffmiValue,
-            bodyFatValue: hero?.bodyFatValue ?? "—",
-            stepsValue: homeV2StepsText(for: metric).value,
-            stepsDetail: homeV2StepsText(for: metric).detail,
-            changeSentence: homeV2Timeline.weightChangeSentence(
-                for: HomeV2TimelinePolicy.EntryID(metric), system: currentMeasurementSystem
-            ),
-            dateText: { formatHUDDate($0.date) },
-            loggedSentence: homeV2Logged.map { $0.confirmationText },
-            systemState: homeV2SystemState,
-            healthSyncStatus: HealthSyncPresentationPolicy.isEnabled() ? healthSyncPresentation.syncStatus : nil,
-            healthWeightReceipt: healthSyncPresentation.receipt,
-            onRecentReadings: {
-                if let receipt = healthSyncPresentation.receipt {
-                    healthSyncPresentation.dismissReceipt(id: receipt.id)
-                }
-                showsRecentHealthReadings = true
-            },
-            onOpenPhoto: { isHomeV2ViewerPresented = true },
-            onAddPhoto: { presentProgressPhotoAttach(for: metric) },
-            onViewProgress: { openHomeV2Progress() },
-            onViewMetric: { openHomeV2Progress(metric: $0) },
-            onTodayDetails: { openHomeV2Context() },
-            onLogWeight: { presentHomeV2LogSheet(for: metric.date, initialTab: 1) },
-            onConnectHealth: {
-                Task { _ = await HealthKitManager.shared.requestAuthorization() }
-            },
-            onDone: { homeV2Logged = nil },
-            onUndo: { Task { await undoHomeV2Logged() } },
-            onProvenancePresentationChange: { isHomeV2MetricProvenancePresented = $0 },
-            weeklyPhotoPrompt: WeeklyPhotoCheckInPolicy.prompt(
-                metrics: bodyMetrics,
-                dismissedWeekKey: UserDefaults.standard.string(
-                    forKey: WeeklyPhotoCheckInPolicy.dismissedWeekDefaultsKey
-                ),
-                enabled: WeeklyPhotoCheckInPolicy.promptsAreEnabled()
-            ),
-            onAddWeeklyPhoto: { presentWeeklyPhotoCheckIn() },
-            isPhotoScrubNavigating: isHomeV2PhotoScrubNavigating,
-            metricAxisEnabled: axis.enabled,
-            activeTimelineAxis: axis.axis,
-            metricAxisScrubOrder: axis.scrubOrder,
-            metricAxisStatusCopy: axis.statusCopy,
-            ffmiEstimated: hero?.ffmiEstimated ?? false,
-            weightEstimated: hero?.weightEstimated ?? false,
-            bodyFatEstimated: hero?.bodyFatEstimated ?? false,
-            onSelectMetricAxis: selectHomeV2MetricAxis
-        )
-        .task(id: homeV2StepsRequest(on: metric.date)) {
-            guard let ownership = authManager.captureAccountSession() else { return }
-            await homeV2StepsReader.load(
-                metric: metric, ownership: ownership, ownsSession: authManager.ownsAccountSession
-            )
-        }
-        // Chart caches refresh centrally when measurements change. Phase copy
-        // must also follow edits to an existing day, not just added rows.
-        // The fingerprint omits source metadata so a timeline render does not
-        // compare every stored record on the main thread.
-        .task(id: HomeV2PhaseRefreshID(metrics: bodyMetrics)) {
-            let insight = PhaseInsightPolicy.insight(for: homeV2InsightMetrics)
-            homeV2PhaseSentence = HomeV2Copy.phaseSentence(
-                kind: insight.kind,
-                weeks: HomeV2PhasePolicy.weeks(kind: insight.kind, metrics: homeV2InsightMetrics)
-            )
-        }
-    }
-
-    private var isHomeV2PhotoScrubNavigating: Bool {
-        selectedPhotoTimelineRootPage != .timeline || isHomeChatExpanded ||
-            isShowingPhotoTimelineMenu || isHomeV2ViewerPresented || isHomeV2ContextPresented ||
-            isHomeV2EntriesPresented || isHomeV2AllPhotosPresented || isHomeV2SettingsPresented ||
-            isHomeV2HelpPresented || showAddEntrySheet || isMetricDetailActive || isStatsDestinationActive
     }
 
     /// The ID remains authoritative when a background refresh inserts, reorders or deletes rows.
@@ -213,28 +113,6 @@ extension DashboardViewLiquid {
         )
     }
 
-    /// H0, shown instead of the legacy empty state while the gate is on.
-    var homeV2DayZero: some View {
-        let date = Date()
-        let steps = homeV2StepsText(on: date)
-        return HomeV2DayZero(
-            stepsValue: steps.value,
-            stepsDetail: steps.detail,
-            onViewSteps: { openHomeV2Progress(metric: .steps) },
-            onConnectHealth: {
-                Task { _ = await HealthKitManager.shared.requestAuthorization() }
-            },
-            onLogWeight: { presentHomeV2LogSheet(initialTab: 1) },
-            onAddPhoto: { presentProgressPhotoAttach(for: nil) }
-        )
-        .task(id: homeV2StepsRequest(on: date)) {
-            guard let ownership = authManager.captureAccountSession() else { return }
-            await homeV2StepsReader.load(
-                date: date, ownership: ownership, ownsSession: authManager.ownsAccountSession
-            )
-        }
-    }
-
     struct HomeV2StepsRequest: Hashable {
         let key: HomeV2DailyStepsReader.Key?
         let revisions: [String]
@@ -250,28 +128,6 @@ extension DashboardViewLiquid {
                 $0.userId == ownership?.subject && Calendar.current.isDate($0.date, inSameDayAs: date)
             }.map { "\($0.id)|\($0.steps.map(String.init) ?? "nil")|\($0.updatedAt.timeIntervalSince1970)" }.sorted()
         )
-    }
-
-    func homeV2StepsText(for metric: BodyMetrics) -> (value: String, detail: String) {
-        let state = homeV2StepsReader.state(
-            for: metric, ownership: authManager.captureAccountSession(), ownsSession: authManager.ownsAccountSession
-        )
-        return homeV2StepsText(state)
-    }
-
-    func homeV2StepsText(on date: Date) -> (value: String, detail: String) {
-        let state = homeV2StepsReader.state(
-            for: date, ownership: authManager.captureAccountSession(), ownsSession: authManager.ownsAccountSession
-        )
-        return homeV2StepsText(state)
-    }
-
-    private func homeV2StepsText(_ state: HomeV2DailyStepsReader.State) -> (value: String, detail: String) {
-        switch state {
-        case .loading: return ("—", "Loading steps…")
-        case .missing: return ("—", "No step data")
-        case .value(let value): return (value.formatted(), "Daily total")
-        }
     }
 
     func presentHomeV2LogSheet(for date: Date = Date(), initialTab: Int = 0) {

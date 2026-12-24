@@ -1,6 +1,6 @@
 import XCTest
 
-/// Guards the Home dock against content that exceeds a compact viewport.
+/// Guards Today's composer and rows against content that exceeds a compact viewport.
 final class HomeV2LayoutUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -9,6 +9,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testPhotoOfflineDockIsFullyVisibleAndOpensLogSheet() {
         let app = launch(photo: true, state: "Offline")
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "photo-offline-dock")
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_offline"].exists, "Offline shows the crossed-out cloud")
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
     }
@@ -16,7 +17,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testPhotoOfflineAtLargestTextKeepsDockPinnedAndDetailsReachable() {
         let app = launch(photo: true, state: "Offline", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "photo-offline-largest-text")
-        assertReachableByScrolling("home_v2_add_weekly_photo", in: app)
+        assertReachableByScrolling("home_v2_weight_summary", in: app)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "photo-offline-largest-text-scrolled")
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
@@ -26,14 +27,15 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launch(photo: true, state: "HealthOff", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "photo-health-off-largest-text")
         assertHealthLabelCanWrap(in: app)
-        assertReachableByScrolling("home_v2_add_weekly_photo", in: app)
+        assertReachableByScrolling("home_v2_weight_summary", in: app)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "photo-health-off-largest-text-scrolled")
     }
 
     func testMetricOfflineAtLargestTextKeepsLogDockAndDetailsReachable() {
         let app = launch(photo: false, state: "Offline", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "metric-offline-largest-text")
-        assertReachableByScrolling("home_v2_today_details", in: app)
+        XCTAssertTrue(app.buttons["home_v2_context_button"].isHittable, "The calendar keeps today's details one tap away")
+        assertReachableByScrolling("home_v2_ffmi_summary", in: app)
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "metric-offline-largest-text-scrolled")
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
@@ -43,9 +45,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launch(photo: false, state: "HealthOff", largestText: true)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "metric-health-off-largest-text")
         assertHealthLabelCanWrap(in: app)
-        assertReachableByScrolling("home_v2_today_details", in: app)
+        assertReachableByScrolling("home_v2_ffmi_summary", in: app)
         assertDockVisible(in: app, identifier: "home_v2_connect_health", screenshot: "metric-health-off-largest-text-scrolled")
-        app.buttons["home_v2_today_details"].tap()
+        app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
         capture(app, named: "revealed-link-manual-log-destination")
     }
@@ -64,7 +66,7 @@ final class HomeV2LayoutUITests: XCTestCase {
 
     func testLogSheetEditsUnitsWithKeyboardAndCancelsWithoutChangingHome() {
         let app = launch(photo: false, state: "Offline")
-        let originalWeight = app.staticTexts["home_v2_weight_value"].label
+        let originalWeight = app.buttons["home_v2_weight_summary"].label
         app.buttons["home_v2_log_weight"].tap()
         selectWeightEntry(in: app)
         let field = app.checkInValue()
@@ -93,7 +95,7 @@ final class HomeV2LayoutUITests: XCTestCase {
 
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, originalWeight)
+        XCTAssertEqual(app.buttons["home_v2_weight_summary"].label, originalWeight)
         XCTAssertFalse(app.buttons["home_v2_undo"].exists)
     }
 
@@ -122,21 +124,23 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     func testEditorialCardKeepsFullBleedGeometryWithPhotoDataAndNoMeasurements() {
-        var expected: CGSize?
-        let fixtures = ["-lybUITestHomeV2PhotoFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2EmptyFixture"]
-        for fixture in fixtures {
+        // Today replaced the 4:5 card: an edge-to-edge chart and one composer geometry for photo, data and nothing.
+        var expected: CGRect?
+        for fixture in ["-lybUITestHomeV2PhotoFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2EmptyFixture"] {
             let app = launchEditorial(fixture: fixture)
-            let card = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 30))
-            XCTAssertEqual(card.frame.minX, app.windows.firstMatch.frame.minX, accuracy: 1)
-            XCTAssertEqual(card.frame.width, app.windows.firstMatch.frame.width, accuracy: 1)
-            XCTAssertEqual(card.frame.height, card.frame.width / 0.8, accuracy: 1)
-            if let expected {
-                XCTAssertEqual(card.frame.width, expected.width, accuracy: 1)
-                XCTAssertEqual(card.frame.height, expected.height, accuracy: 1)
+            let window = app.windows.firstMatch.frame
+            if fixture == "-lybUITestHomeV2EmptyFixture" {
+                XCTAssertTrue(app.descendants(matching: .any)["home_v2_day_zero"].waitForExistence(timeout: 30))
             } else {
-                expected = card.frame.size
+                let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+                XCTAssertTrue(chart.waitForExistence(timeout: 30))
+                XCTAssertEqual(chart.frame.minX, window.minX, accuracy: 1)
+                XCTAssertEqual(chart.frame.width, window.width, accuracy: 1)
             }
+            let plus = app.buttons["home_v2_log_weight"].frame
+            XCTAssertEqual(plus.minY, (expected ?? plus).minY, accuracy: 1, "The composer must not move between states")
+            XCTAssertEqual(plus.minX, (expected ?? plus).minX, accuracy: 1)
+            expected = expected ?? plus
             assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "editorial-\(fixture)")
             app.terminate()
         }
@@ -150,29 +154,28 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(graphic.label.contains("Visual estimate"))
         XCTAssertFalse(graphic.label.contains("muscle"))
         capture(app, named: "editorial-visual-estimate")
-        assertReachableByScrolling("home_v2_view_progress", in: app)
-        app.buttons["home_v2_view_progress"].tap()
+        graphic.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_progress_value"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["home_v2_progress_tab_body_fat"].isSelected,
-                      "Generic Progress opens body fat; explicit metric taps choose their own workspace")
+                      "The body-fat number opens body fat; explicit metric taps choose their own workspace")
         capture(app, named: "revealed-link-progress-destination")
     }
 
     func testEditorialWeightOnlyHeroShowsActualSparseReadings() {
         for largestText in [false, true] {
             let app = launchEditorial(extra: ["-lybUITestHomeV2WeightOnlyHeroFixture"], largestText: largestText)
-            let graphic = app.descendants(matching: .any)["home_v2_editorial_card"]
-            XCTAssertTrue(graphic.waitForExistence(timeout: 30))
-            let summary = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@", "4 recorded weight entries")
-            ).firstMatch
-            XCTAssertTrue(summary.waitForExistence(timeout: 8), app.debugDescription)
-            XCTAssertTrue(summary.label.contains("Latest 181.0 lb"), summary.label)
-            XCTAssertEqual(graphic.frame.width, app.windows.firstMatch.frame.width, accuracy: 1)
-            XCTAssertEqual(graphic.frame.height, graphic.frame.width / 0.8, accuracy: 1)
+            let graphic = app.descendants(matching: .any)["home_v2_weight_graphic"]
+            XCTAssertTrue(graphic.waitForExistence(timeout: 30), app.debugDescription)
+            // Four saved weights in 30 days: 185.2 lb three weeks ago to 181.0 lb today.
+            XCTAssertTrue(graphic.label.contains("181.0 lb"), graphic.label)
+            XCTAssertEqual(app.staticTexts["home_v2_change_sentence"].label, "Down 4.2 lb in 30 days")
+            let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+            XCTAssertTrue(chart.exists)
+            XCTAssertEqual(chart.frame.width, app.windows.firstMatch.frame.width, accuracy: 1)
             XCTAssertFalse(app.descendants(matching: .any)["home_v2_body_fat_graphic"].exists)
             capture(app, named: largestText ? "editorial-weight-only-ax5" : "editorial-weight-only")
-            assertReachableByScrolling("home_v2_today_details", in: app)
+            assertReachableByScrolling("home_v2_body_fat_summary", in: app)
+            XCTAssertTrue(app.buttons["home_v2_body_fat_summary"].label.contains("Add"), "Missing body fat is never invented")
             capture(app, named: largestText ? "editorial-weight-only-ax5-scrolled" : "editorial-weight-only-scrolled")
             app.terminate()
         }
@@ -181,12 +184,11 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testEditorialSingleWeightDoesNotInventAHistory() {
         let launchedAt = Date()
         let app = launchEditorial(extra: ["-lybUITestHomeV2SingleWeightHeroFixture"])
-        let graphic = app.descendants(matching: .any)["home_v2_editorial_card"]
+        let graphic = app.descendants(matching: .any)["home_v2_weight_graphic"]
         XCTAssertTrue(graphic.waitForExistence(timeout: 30))
-        XCTAssertTrue(graphic.label.contains("1 recorded weight entry"))
-        XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, "181.0")
+        XCTAssertTrue(graphic.label.contains("181.0 lb"), graphic.label)
         XCTAssertEqual(app.staticTexts["home_v2_change_sentence"].label, "No 30-day trend yet")
-        assertSingleReadingRulerShowsToday(in: app, launchedAt: launchedAt)
+        assertSingleReadingChartShowsToday(in: app, launchedAt: launchedAt)
         capture(app, named: "editorial-single-weight")
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
@@ -199,19 +201,17 @@ final class HomeV2LayoutUITests: XCTestCase {
                 fixture: photo ? "-lybUITestHomeV2PhotoFixture" : "-lybUITestHomeV2Fixture",
                 extra: ["-lybUITestHomeV2SingleReadingFixture"]
             )
-            XCTAssertTrue(app.descendants(matching: .any)["home_v2_editorial_card"].waitForExistence(timeout: 30))
-            if photo {
-                XCTAssertTrue(app.buttons["home_v2_photo_stage"].exists)
-            } else {
-                let bodyFat = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
-                XCTAssertTrue(bodyFat.label.contains("15.8 percent"))
-                XCTAssertTrue(bodyFat.label.contains("Entered by you"))
-            }
-            XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, "181.0")
-            XCTAssertFalse(app.staticTexts["home_v2_change_sentence"].exists,
-                           "A body-fat-led card must not restore the removed weight-trend headline")
+            let bodyFat = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
+            XCTAssertTrue(bodyFat.waitForExistence(timeout: 30))
+            if photo { XCTAssertTrue(app.buttons["home_v2_photo_stage"].exists) }
+            XCTAssertTrue(bodyFat.label.contains("15.8 percent"))
+            XCTAssertTrue(bodyFat.label.contains("Entered by you"))
+            XCTAssertTrue(app.buttons["home_v2_weight_summary"].label.contains("181.0"))
+            let sentence = app.staticTexts["home_v2_change_sentence"].label
+            XCTAssertEqual(sentence, "No 30-day trend yet")
+            XCTAssertFalse(sentence.contains("lb"), "A body-fat-led Today must not restore the removed weight-trend headline")
             XCTAssertFalse(app.staticTexts["No change in 30 days"].exists)
-            assertSingleReadingRulerShowsToday(in: app, launchedAt: launchedAt)
+            assertSingleReadingChartShowsToday(in: app, launchedAt: launchedAt)
             capture(app, named: photo ? "editorial-single-reading-photo" : "editorial-single-reading-body-fat")
             app.terminate()
         }
@@ -221,8 +221,16 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launchEditorial(fixture: "-lybUITestHomeV2EmptyFixture", largestText: true)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_day_zero"].waitForExistence(timeout: 30))
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "editorial-empty-largest-text")
-        assertReachableByScrolling("home_v2_connect_health", in: app)
+        let field = app.textFields["home_v2_composer_field"]
+        XCTAssertTrue(field.isHittable)
+        field.tap()
+        field.typeText("181")
+        let offer = app.staticTexts["home_v2_log_offer_text"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        XCTAssertEqual(offer.label, "Logs 181.0 lb for today")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(offer.frame))
         capture(app, named: "editorial-empty-largest-text-scrolled")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
     }
@@ -230,21 +238,20 @@ final class HomeV2LayoutUITests: XCTestCase {
     func testCompositionHomeShowsBodyFatFirstAndHonestSupportingMetrics() {
         for photo in [false, true] {
             let app = launchEditorial(fixture: photo ? "-lybUITestHomeV2PhotoFixture" : "-lybUITestHomeV2Fixture")
-            let primary = app.descendants(matching: .any)[photo ? "home_v2_photo_stage" : "home_v2_body_fat_graphic"]
+            let primary = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
             XCTAssertTrue(primary.waitForExistence(timeout: 30))
+            if photo { XCTAssertTrue(app.buttons["home_v2_photo_stage"].exists, "This week's photo sits above the number") }
             XCTAssertTrue(primary.label.contains("15.8"), primary.label)
             XCTAssertTrue(primary.label.contains("Entered by you"), primary.label)
-            XCTAssertFalse(app.staticTexts["home_v2_change_sentence"].exists)
+            XCTAssertFalse(app.staticTexts["home_v2_change_sentence"].label.contains("lb"))
             XCTAssertEqual(app.buttons["home_v2_log_weight"].label, "Log check-in")
             capture(app, named: photo ? "composition-photo-primary" : "composition-data-primary")
 
             assertReachableByScrolling("home_v2_ffmi_summary", in: app)
-            XCTAssertEqual(app.staticTexts["home_v2_ffmi_value"].label, "21.9")
+            XCTAssertTrue(app.buttons["home_v2_ffmi_summary"].label.contains("21.9"))
             assertReachableByScrolling("home_v2_weight_summary", in: app)
-            XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, "181.0")
-            assertReachableByScrolling("home_v2_steps_summary", in: app)
-            XCTAssertTrue(app.staticTexts["No step data"].waitForExistence(timeout: 8))
-            XCTAssertEqual(app.staticTexts["home_v2_steps_value"].label, "—",
+            XCTAssertTrue(app.buttons["home_v2_weight_summary"].label.contains("181.0"))
+            XCTAssertFalse(app.buttons["home_v2_steps_summary"].exists,
                            "The fixture has no daily step row; missing must not become zero or another day's total")
             capture(app, named: photo ? "composition-photo-context" : "composition-data-context")
             app.buttons["home_v2_log_weight"].tap()
@@ -255,8 +262,8 @@ final class HomeV2LayoutUITests: XCTestCase {
 
     func testSupportingMetricTapsOpenTheirOwnProgressWorkspace() {
         for metric in ["ffmi", "weight", "steps"] {
-            let app = launchEditorial()
-            XCTAssertTrue(app.descendants(matching: .any)["home_v2_editorial_card"].waitForExistence(timeout: 30))
+            let app = launchEditorial(extra: ["-lybUITestHomeV2StepsFixture"])
+            XCTAssertTrue(app.descendants(matching: .any)["home_v2_body_fat_graphic"].waitForExistence(timeout: 30))
             let identifier = "home_v2_\(metric)_summary"
             assertReachableByScrolling(identifier, in: app)
             detailControl(identifier, in: app).tap()
@@ -273,7 +280,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launchEditorial()
         let graphic = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
         XCTAssertTrue(graphic.waitForExistence(timeout: 30))
-        let weight = app.staticTexts["home_v2_weight_value"].label
+        let weight = app.buttons["home_v2_weight_summary"].label
         app.buttons["home_v2_log_weight"].tap()
         assertBodyFatEntry(in: app, expected: "15.8")
         app.replaceCheckInValue(with: "17.0", identifier: "add_entry_body_fat_value")
@@ -284,11 +291,10 @@ final class HomeV2LayoutUITests: XCTestCase {
             for: NSPredicate(format: "label CONTAINS %@", "17.0 percent"), evaluatedWith: graphic
         )
         XCTAssertEqual(XCTWaiter.wait(for: [refreshed], timeout: 8), .completed)
-        XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, weight)
-        XCTAssertEqual(app.staticTexts["home_v2_ffmi_value"].label, "21.6")
+        XCTAssertEqual(app.buttons["home_v2_weight_summary"].label, weight)
+        XCTAssertTrue(app.buttons["home_v2_ffmi_summary"].label.contains("21.6"))
         XCTAssertTrue(graphic.label.contains("Entered by you"), "Editing a value must preserve its recorded method")
         XCTAssertFalse(app.buttons["home_v2_undo"].exists)
-        XCTAssertFalse(app.buttons["home_v2_done"].exists)
         XCTAssertFalse(app.staticTexts["home_v2_logged_sentence"].exists)
         capture(app, named: "composition-body-fat-save-data")
         app.buttons["home_v2_log_weight"].tap()
@@ -297,31 +303,31 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     func testCompositionContextAtLargestTextKeepsEachSupportingMetricReachable() {
-        let cases: [(name: String, fixture: String, extra: [String], ffmi: String)] = [
-            ("data", "-lybUITestHomeV2Fixture", [], "21.9"),
-            ("photo", "-lybUITestHomeV2PhotoFixture", [], "21.9"),
-            ("estimate", "-lybUITestHomeV2Fixture", ["-lybUITestHomeV2EstimateHeroFixture"], "21.9"),
-            ("single-weight", "-lybUITestHomeV2Fixture", ["-lybUITestHomeV2SingleWeightHeroFixture"], "—")
+        let cases: [(name: String, fixture: String, extra: [String], rows: [String: String])] = [
+            ("data", "-lybUITestHomeV2Fixture", [], ["ffmi": "21.9", "weight": "181.0"]),
+            ("photo", "-lybUITestHomeV2PhotoFixture", [], ["ffmi": "21.9", "weight": "181.0"]),
+            ("estimate", "-lybUITestHomeV2Fixture", ["-lybUITestHomeV2EstimateHeroFixture"], ["ffmi": "21.9", "weight": "181.0"]),
+            ("single-weight", "-lybUITestHomeV2Fixture", ["-lybUITestHomeV2SingleWeightHeroFixture"], ["body_fat": "Add"])
         ]
         for item in cases {
             let app = launchEditorial(fixture: item.fixture, extra: item.extra, largestText: true)
-            XCTAssertTrue(app.descendants(matching: .any)["home_v2_editorial_card"].waitForExistence(timeout: 30))
+            XCTAssertTrue(app.scrollViews["home_v2_content_scroll"].waitForExistence(timeout: 30))
             assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "composition-ax5-\(item.name)-primary")
-            for metric in ["ffmi", "weight", "steps"] {
+            for (metric, expected) in item.rows.sorted(by: { $0.key < $1.key }) {
                 assertReachableByScrolling("home_v2_\(metric)_summary", in: app)
-                let expected = metric == "ffmi" ? item.ffmi : (metric == "weight" ? "181.0" : "—")
-                XCTAssertEqual(app.staticTexts["home_v2_\(metric)_value"].label, expected)
+                XCTAssertTrue(app.buttons["home_v2_\(metric)_summary"].label.contains(expected))
                 capture(app, named: "composition-ax5-\(item.name)-\(metric)")
             }
+            XCTAssertFalse(app.buttons["home_v2_steps_summary"].exists, "No step row is ever drawn as zero")
             app.terminate()
         }
     }
 
     func testBodyFatEditorAtLargestTextPreservesMethodUntilExplicitSelection() {
         let app = launchEditorial(fixture: "-lybUITestHomeV2PhotoFixture", largestText: true)
-        let stage = app.buttons["home_v2_photo_stage"]
-        XCTAssertTrue(stage.waitForExistence(timeout: 30))
-        let weight = app.staticTexts["home_v2_weight_value"].label
+        XCTAssertTrue(app.buttons["home_v2_photo_stage"].waitForExistence(timeout: 30))
+        let stage = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
+        let weight = app.buttons["home_v2_weight_summary"].label
         for (value, changesMethod) in [("17.0", false), ("18.0", true)] {
             app.buttons["home_v2_log_weight"].tap()
             XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
@@ -352,7 +358,7 @@ final class HomeV2LayoutUITests: XCTestCase {
             let updated = expectation(for: NSPredicate(format: "label CONTAINS %@", value), evaluatedWith: stage)
             XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 8), .completed)
             XCTAssertTrue(stage.label.contains(changesMethod ? "From your DEXA scan" : "Entered by you"))
-            XCTAssertEqual(app.staticTexts["home_v2_weight_value"].label, weight)
+            XCTAssertEqual(app.buttons["home_v2_weight_summary"].label, weight)
             capture(app, named: "body-fat-ax5-saved-\(value)")
         }
         app.buttons["home_v2_log_weight"].tap()
@@ -445,9 +451,8 @@ final class HomeV2LayoutUITests: XCTestCase {
             XCTAssertFalse(app.descendants(matching: .any)["home_v2_weight_review_graphic"].exists,
                            "A 2018 import must not be drawn as Today")
             XCTAssertFalse(app.descendants(matching: .any)["home_v2_weight_graphic"].exists)
-            XCTAssertFalse(app.descendants(matching: .any)["home_v2_weight_plot"].exists,
+            XCTAssertFalse(app.descendants(matching: .any)["home_v2_today_chart"].exists,
                            "An unsupported source value must not be rendered as a supported trend")
-            XCTAssertFalse(app.descendants(matching: .any)["home_v2_timeline_scrubber"].exists)
             assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "weight-review-dock-\(largestText)")
             // Today's details is empty for this historical import. Open the
             // exact saved entry to inspect its original value and provenance.
@@ -474,8 +479,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launchEditorial(extra: ["-lybUITestHomeV2HistoricalOnlyFixture"], largestText: true)
 
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_day_zero"].waitForExistence(timeout: 30))
-        XCTAssertFalse(app.descendants(matching: .any)["home_v2_timeline_scrubber"].exists,
-                       "Today does not scrub 2018 samples")
+        XCTAssertFalse(app.descendants(matching: .any)["home_v2_today_chart"].exists, "Today does not chart 2018 samples")
         assertDockVisible(in: app, identifier: "home_v2_log_weight", screenshot: "historical-only-today-empty")
 
         app.buttons["photo_timeline_root_menu"].tap()
@@ -517,24 +521,21 @@ final class HomeV2LayoutUITests: XCTestCase {
             "-lybUITestSuppressWhatsNew"
         ]
         if largestText {
-            app.launchArguments += [
-                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-            ]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()
-        let marker = photo ? "home_v2_photo_stage" : "home_v2_editorial_card"
+        let marker = photo ? "home_v2_photo_stage" : "home_v2_today_chart"
         XCTAssertTrue(app.descendants(matching: .any)[marker].waitForExistence(timeout: 30))
         return app
     }
 
-    private func assertSingleReadingRulerShowsToday(in app: XCUIApplication, launchedAt: Date) {
-        let ruler = app.descendants(matching: .any)["home_v2_timeline_scrubber"]
-        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("EEE MMM d")
-        let possibleDays = [launchedAt, Date()].map { formatter.string(from: $0) }
-        XCTAssertTrue(possibleDays.contains(ruler.value as? String ?? ""), "The selected ruler date must be the saved day")
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(ruler.frame), "The complete ruler must remain visible")
+    private func assertSingleReadingChartShowsToday(in app: XCUIApplication, launchedAt: Date) {
+        let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        let value = chart.value as? String ?? ""
+        let days = [launchedAt, Date()].map { $0.formatted(.dateTime.month(.wide).day()) }
+        XCTAssertTrue(days.contains { value.hasSuffix(", \($0)") }, "The one dot must be the saved day: \(value)")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(chart.frame), "The complete chart must remain visible")
     }
 
     private func assertDockVisible(in app: XCUIApplication, identifier: String, screenshot: String) {
@@ -547,11 +548,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     private func detailControl(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        if identifier.hasSuffix("_summary") {
-            // SwiftUI exposes the contained summary as an Other wrapping its real button.
-            return app.otherElements[identifier].buttons.firstMatch
-        }
-        return app.buttons[identifier]
+        app.buttons[identifier] // Today's rows carry their identifier on the row button itself.
     }
 
     private func assertReachableByScrolling(_ identifier: String, in app: XCUIApplication) {
@@ -560,9 +557,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         let target = detailControl(identifier, in: app)
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         // XCUI includes the covered safe-area inset in ScrollView.frame. A tappable
-        // point there can hit the ruler/dock instead of the intended content row.
-        let pinned = [app.descendants(matching: .any)["home_v2_timeline_scrubber"],
-                      app.buttons["home_v2_log_weight"], app.buttons["home_v2_connect_health"]]
+        // point there can hit the composer instead of the intended content row.
+        let pinned = [app.textFields["home_v2_composer_field"], app.buttons["home_v2_log_weight"],
+                      app.buttons["home_v2_connect_health"], app.staticTexts["home_v2_health_off"]]
         let bottom = pinned.filter(\.exists).map { $0.frame.minY }.min() ?? scroll.frame.maxY
         let viewport = CGRect(x: scroll.frame.minX, y: scroll.frame.minY, width: scroll.frame.width,
                               height: max(0, min(bottom, scroll.frame.maxY) - scroll.frame.minY))
@@ -605,12 +602,10 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     private func assertHealthLabelCanWrap(in app: XCUIApplication) {
-        let dock = app.buttons["home_v2_connect_health"]
-        XCTAssertEqual(dock.label, "Connect Apple Health")
-        XCTAssertGreaterThan(
-            dock.frame.height, 70,
-            "At the largest text size, the full Health label needs a taller button instead of an ellipsis"
-        )
+        XCTAssertEqual(app.buttons["home_v2_connect_health"].label, "Turn on Apple Health")
+        let line = app.staticTexts["home_v2_health_off"]
+        XCTAssertEqual(line.label, "Apple Health is off")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(line.frame), "The full Health line must fit without an ellipsis")
     }
 
     private func capture(_ app: XCUIApplication, named name: String) {

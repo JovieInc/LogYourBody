@@ -213,6 +213,7 @@ struct HomeV2SmallButton: View {
                     relativeTo: .subheadline
                 )
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(ink)
                 .padding(.horizontal, size == .regular ? HomeV2Tokens.Space.compact + 4 : HomeV2Tokens.Space.compact)
                 .frame(minHeight: size.height)

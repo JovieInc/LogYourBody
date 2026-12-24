@@ -861,8 +861,7 @@ enum UITestFixtureIsolation {
         let editorialArguments = arguments
         let usesWeightOnlyHero = editorialArguments.contains("-lybUITestHomeV2WeightOnlyHeroFixture")
         let usesSingleWeightHero = editorialArguments.contains("-lybUITestHomeV2SingleWeightHeroFixture")
-        let usesSingleReading = usesSingleWeightHero ||
-            editorialArguments.contains("-lybUITestHomeV2SingleReadingFixture")
+        let usesSingleReading = usesSingleWeightHero || editorialArguments.contains("-lybUITestHomeV2SingleReadingFixture")
         let usesVisualEstimateHero = editorialArguments.contains("-lybUITestHomeV2EstimateHeroFixture")
         for entry in entries {
             if usesSingleReading && entry.daysAgo != 0 { continue }
@@ -879,6 +878,9 @@ enum UITestFixtureIsolation {
             } else if editorialArguments.contains("-lybUITestHomeV2ShareMissingPhotoFixture"), entry.daysAgo != 0 {
                 fixturePhotoURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("lyb-ui-test-missing-share-photo.jpg").absoluteString
+            } else if editorialArguments.contains(HomeV2StageReservation.photoLoadFailedFixtureArgument), entry.daysAgo == 0 {
+                fixturePhotoURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("lyb-ui-test-failed-today-photo.jpg").absoluteString
             } else {
                 fixturePhotoURL = timelinePhotoURL
             }
@@ -913,8 +915,8 @@ enum UITestFixtureIsolation {
             )
         }
 
-        return entries.filter { !usesSingleReading || $0.daysAgo == 0 }
-            .map { "\(metricIdPrefix)_\($0.daysAgo)" }
+        let seeded = entries.filter { !usesSingleReading || $0.daysAgo == 0 }.map { "\(metricIdPrefix)_\($0.daysAgo)" }
+        return try await adjustTodayFixture(ids: seeded, userId: userId, now: now, arguments: arguments)
     }
 
     static func removeBodyMetrics(ids: [String]) async throws {

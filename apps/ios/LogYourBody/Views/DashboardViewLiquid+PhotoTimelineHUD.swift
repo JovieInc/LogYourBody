@@ -9,42 +9,40 @@ extension DashboardViewLiquid {
             timelineAccessibilityMarker(id: "world_class_screen_photoTimeline", label: "Today timeline")
 
             Group {
-                if let metric = currentMetric {
-                    if HomeV2Policy.isEnabled() {
-                        homeV2Surface(for: metric)
-                    } else {
-                        let bodyScore = bodyScoreText()
+                if HomeV2Policy.isEnabled() {
+                    homeV2Today
+                } else if let metric = currentMetric {
+                    let bodyScore = bodyScoreText()
 
-                        LaunchTimelineSurface(
-                            metric: metric,
-                            bodyMetrics: bodyMetrics,
-                            selectedIndex: $selectedIndex,
-                            dateText: formatHUDDate(metric.date),
-                            weightValue: isDatedTimelineEnabled ? (datedTimelineEntry?.weight ?? "—") : heroWeightValue(),
-                            weightCaption: isDatedTimelineEnabled
-                                ? (datedTimelineEntry?.weightSource ?? "No recorded weight") : heroWeightCaption(),
-                            bodyFatValue: isDatedTimelineEnabled ? (datedTimelineEntry?.bodyFat ?? "—") : heroBodyFatValue(),
-                            bodyFatCaption: isDatedTimelineEnabled
-                                ? (datedTimelineEntry?.bodyFatSource ?? "No recorded body fat") : heroBodyFatCaption(),
-                            ffmiValue: isDatedTimelineEnabled ? (datedTimelineEntry?.ffmi ?? "—") : heroFFMIValue(),
-                            ffmiCaption: isDatedTimelineEnabled ? "Derived metric" : heroFFMICaption(),
-                            onTapWeight: {
-                                selectedMetricType = .weight
-                                isMetricDetailActive = true
-                            },
-                            onTapBodyFat: {
-                                selectedMetricType = .bodyFat
-                                isMetricDetailActive = true
-                            },
-                            onTapFFMI: {
-                                selectedMetricType = .ffmi
-                                isMetricDetailActive = true
-                            },
-                            onShare: isDatedTimelineEnabled
-                                ? nil : makeBodyScoreShareAction(metric: metric, score: bodyScore.score),
-                            onAddPhoto: { presentProgressPhotoAttach(for: metric) }
-                        )
-                    }
+                    LaunchTimelineSurface(
+                        metric: metric,
+                        bodyMetrics: bodyMetrics,
+                        selectedIndex: $selectedIndex,
+                        dateText: formatHUDDate(metric.date),
+                        weightValue: isDatedTimelineEnabled ? (datedTimelineEntry?.weight ?? "—") : heroWeightValue(),
+                        weightCaption: isDatedTimelineEnabled
+                            ? (datedTimelineEntry?.weightSource ?? "No recorded weight") : heroWeightCaption(),
+                        bodyFatValue: isDatedTimelineEnabled ? (datedTimelineEntry?.bodyFat ?? "—") : heroBodyFatValue(),
+                        bodyFatCaption: isDatedTimelineEnabled
+                            ? (datedTimelineEntry?.bodyFatSource ?? "No recorded body fat") : heroBodyFatCaption(),
+                        ffmiValue: isDatedTimelineEnabled ? (datedTimelineEntry?.ffmi ?? "—") : heroFFMIValue(),
+                        ffmiCaption: isDatedTimelineEnabled ? "Derived metric" : heroFFMICaption(),
+                        onTapWeight: {
+                            selectedMetricType = .weight
+                            isMetricDetailActive = true
+                        },
+                        onTapBodyFat: {
+                            selectedMetricType = .bodyFat
+                            isMetricDetailActive = true
+                        },
+                        onTapFFMI: {
+                            selectedMetricType = .ffmi
+                            isMetricDetailActive = true
+                        },
+                        onShare: isDatedTimelineEnabled
+                            ? nil : makeBodyScoreShareAction(metric: metric, score: bodyScore.score),
+                        onAddPhoto: { presentProgressPhotoAttach(for: metric) }
+                    )
                 } else {
                     photoTimelineHUDEmptyState
                 }
@@ -66,13 +64,18 @@ extension DashboardViewLiquid {
             } else if isLaunchJourneyEnabled {
                 launchJourneyDirective
             }
-            photoTimelineRootNavigation
-                .padding(.horizontal, JovieTokens.screenInset)
-                .readerWidth()
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-                // Keep header buttons above native scroll and pager hit regions.
-                .zIndex(1)
+            Group {
+                if isHomeV2CheckIn {
+                    homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
+                } else {
+                    photoTimelineRootNavigation
+                        .padding(.horizontal, JovieTokens.screenInset)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                }
+            }
+            .readerWidth()
+            .zIndex(1) // Keep header buttons above native scroll and pager hit regions.
 
             photoTimelineHomeContent
                 .frame(maxWidth: .infinity, maxHeight: isHomeChatExpanded ? 0 : .infinity)
@@ -227,10 +230,8 @@ extension DashboardViewLiquid {
                         )
                         if isDatedTimelineEnabled && currentMetric == nil {
                             datedTimelineEmptyState
-                        } else if !isDatedTimelineEnabled, isHomeV2CheckIn, homeV2SystemState == .loading {
-                            HomeV2LoadingHome()
-                        } else if !isDatedTimelineEnabled, isHomeV2CheckIn, homeV2DisplayedTodayMetric() == nil {
-                            homeV2DayZero
+                        } else if !isDatedTimelineEnabled, HomeV2Policy.isEnabled() {
+                            photoTimelineHUD
                         } else if bodyMetrics.isEmpty {
                             photoTimelineHUDEmptyState
                         } else {
@@ -307,21 +308,7 @@ extension DashboardViewLiquid {
             // Keep navigation drags outside both header buttons' touch regions.
             .gesture(photoTimelineSwipe)
 
-            if isHomeV2CheckIn {
-                Button {
-                    openHomeV2Context()
-                } label: {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Today’s details")
-                .accessibilityHint("Opens the selected day")
-                .accessibilityIdentifier("home_v2_context_button")
-            } else if isHomeChatExpanded {
+            if isHomeChatExpanded {
                 Button {
                     isHomeChatExpanded = false
                 } label: {

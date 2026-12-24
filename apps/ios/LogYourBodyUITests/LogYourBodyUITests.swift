@@ -1728,29 +1728,8 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testLaunchQualityGateCapturesTimelineHomeSurface() throws {
         let app = XCUIApplication()
-        launch(app, with: [
-            "-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestPhaseInsightFixture",
-            "-lybUITestGlp1WeeklyCheckInFixture",
-            "-lybUITestChatFirstFixture"
-        ])
-
-        let timeline = app.descendants(matching: .any)["launch_timeline_surface"]
-        XCTAssertTrue(timeline.waitForExistence(timeout: 10))
-
-        let window = app.windows.firstMatch
-        let windowFrame = window.frame
-        XCTAssertGreaterThan(timeline.frame.width, windowFrame.width * 0.82)
-        XCTAssertGreaterThanOrEqual(timeline.frame.minX, windowFrame.minX - 1)
-        XCTAssertLessThanOrEqual(timeline.frame.maxX, windowFrame.maxX + 1)
-
-        XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_hud_stats_button"].exists)
-        let menuButton = app.buttons["Open Menu"]
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
-        XCTAssertLessThan(menuButton.frame.midY, windowFrame.height * 0.18)
-        XCTAssertFalse(app.buttons["Chat"].exists)
-        XCTAssertTrue(app.textFields["chat_composer"].waitForExistence(timeout: 5))
-        attachScreenshot(named: "launch-quality-home-timeline", from: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
+        assertAndCaptureTimelineHomeSurface(in: app)
     }
 
     func testStatsStartsWithMetricCardsWithoutDecorativeIntroduction() throws {
@@ -1781,32 +1760,25 @@ final class LogYourBodyUITests: XCTestCase {
         assertPhotoTimelineFooterLayout(in: app)
         assertAndCaptureHomeTorsoStage(in: app)
 
-        launch(app, with: [
-            "-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestChatFirstFixture"
-        ])
-        XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 12))
-        XCTAssertTrue(app.descendants(matching: .any)["launch_timeline_surface"].waitForExistence(timeout: 12))
-        let scrubber = app.descendants(matching: .any)["launch_timeline_scrubber"]
-        if !scrubber.waitForExistence(timeout: 3) {
-            app.swipeUp()
-        }
-        XCTAssertTrue(scrubber.waitForExistence(timeout: 5))
-        try waitForHomeChatComposer(in: app)
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestChatFirstFixture"])
+        let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 12))
+        let composer = app.textFields["home_v2_composer_field"]
+        XCTAssertTrue(composer.isHittable)
         attachScreenshot(named: "launch-quality-chat-composer", from: app)
-        let prompt = app.buttons["How am I doing?"]
-        XCTAssertTrue(prompt.waitForExistence(timeout: 5), "Critical chat prompt must be available")
-        XCTAssertTrue(prompt.isHittable, "Critical chat prompt must be tappable")
-        prompt.tap()
-        let openedChatRoot = app.descendants(matching: .any)["chat_tab_root"].waitForExistence(timeout: 8)
-        // Diagnostic only: the app's send/load trail if the tap did not open chat.
-        let sendProbe = openedChatRoot
-            ? ""
-            : String(describing: app.descendants(matching: .any)["home_chat_composer_dock"].value ?? "unavailable")
-        XCTAssertTrue(openedChatRoot, "Critical chat prompt must open the chat root (send probe: \(sendProbe))")
+        composer.tap()
+        composer.typeText("How am I doing?")
+        let send = app.buttons["home_v2_composer_send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isHittable, "The composer must let you send a question to Ask")
+        send.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat_tab_root"].waitForExistence(timeout: 8))
+        let draft = app.textFields["chat_composer"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "How am I doing?")
         attachScreenshot(named: "launch-quality-chat-tab", from: app)
         collapseHomeChat(in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["launch_timeline_surface"].waitForExistence(timeout: 12))
+        XCTAssertTrue(chart.waitForExistence(timeout: 12))
     }
 
     func testLaunchQualityGateCapturesTimelineSurfaces() throws {
@@ -1815,6 +1787,8 @@ final class LogYourBodyUITests: XCTestCase {
         // then terminate hung. 180s is the audit maximum.
         executionTimeAllowance = 180
         let app = XCUIApplication()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
+        assertAndCaptureTimelineHomeSurface(in: app)
         launch(
             app,
             with: [
@@ -1823,11 +1797,9 @@ final class LogYourBodyUITests: XCTestCase {
                 "-lybUITestGlp1WeeklyCheckInFixture"
             ]
         )
-        try assertAndCaptureTimelineHomeSurface(in: app)
         try assertAndCaptureBodyScoreShareSheet(in: app)
 
-        // Preserve the loaded history and selected snapshot across all three
-        // surfaces; a relaunch briefly exposes only the newest measurement.
+        // Keep the same loaded rollback snapshot for the legacy share and analytics evidence.
         try assertAndCaptureTimelineAnalytics(in: app)
         XCTAssertFalse(app.descendants(matching: .any)["dated_stats_target"].exists,
                        "The dated-outcome gate is off for this existing stats flow")
@@ -2383,25 +2355,26 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"])
 
         let stage = app.descendants(matching: .any)["home_v2_photo_stage"]
-        XCTAssertTrue(stage.waitForExistence(timeout: 30), "Photo-first Home must show the 4:5 photo stage")
-
-        let value = app.descendants(matching: .any)["home_v2_weight_value"]
+        XCTAssertTrue(stage.waitForExistence(timeout: 30), "Today shows the weekly photo")
+        let value = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         XCTContext.runActivity(named: "home-v2-hierarchy") { activity in
             activity.add(XCTAttachment(string: app.debugDescription))
         }
-        XCTAssertGreaterThanOrEqual(
-            value.frame.minY,
-            stage.frame.maxY - 1,
-            "Supporting weight sits below the composition-led photo. stage=\(stage.frame) value=\(value.frame)"
-        )
-        XCTAssertGreaterThanOrEqual(stage.frame.width, app.frame.width - 1, "The photo runs edge to edge")
+        XCTAssertGreaterThanOrEqual(value.frame.minY, stage.frame.maxY - 1, "The headline sits below the photo")
+        XCTAssertEqual(stage.frame.width / stage.frame.height, 1.25, accuracy: 0.02, "The inset photo uses a 5:4 aspect")
+        XCTAssertLessThan(stage.frame.width, app.frame.width)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_photo_caption"].waitForExistence(timeout: 5))
+
+        let weight = app.buttons["home_v2_weight_summary"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        XCTAssertTrue(weight.label.contains("181.0"), weight.label)
+        XCTAssertGreaterThanOrEqual(weight.frame.minY, value.frame.maxY - 1, "Supporting weight follows the headline")
 
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 5), "One check-in action")
-        XCTAssertGreaterThanOrEqual(logWeight.frame.minY, value.frame.maxY - 1, "The dock sits below the number")
-        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The dock sits at the bottom")
+        XCTAssertGreaterThanOrEqual(logWeight.frame.minY, value.frame.maxY - 1, "The composer sits below the number")
+        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The composer sits at the bottom")
         attachScreenshot(named: "home-v2-photo-first", from: app)
     }
 
@@ -2430,23 +2403,23 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testHomeV2DayZeroOffersOneCheckIn() throws {
         let app = XCUIApplication()
-        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
+        launch(app, with: [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture", "-lybUITestHomeV2HealthOffFixture"
+        ])
 
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_day_zero"].waitForExistence(timeout: 30),
-            "With nothing logged, Home is the first check-in"
-        )
+        let firstCheckIn = app.staticTexts["home_v2_day_zero"]
+        XCTAssertTrue(firstCheckIn.waitForExistence(timeout: 30))
+        XCTAssertEqual(firstCheckIn.label, "Start with one number")
         XCTAssertTrue(
             app.buttons["home_v2_connect_health"].waitForExistence(timeout: 5),
             "The alternative stays quiet but visible"
         )
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 5), "One check-in action")
-        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The dock sits at the bottom")
-        XCTAssertFalse(
-            app.descendants(matching: .any)["home_v2_trend_chart"].exists,
-            "No chart before there is anything to chart"
-        )
+        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The composer sits at the bottom")
+        XCTAssertEqual(logWeight.label, "Log check-in")
+        XCTAssertEqual(app.textFields["home_v2_composer_field"].placeholderValue, "Type your weight")
+        XCTAssertFalse(app.descendants(matching: .any)["home_v2_today_chart"].exists, "No chart before the first reading")
         attachScreenshot(named: "home-v2-day-zero", from: app)
     }
 
@@ -2748,10 +2721,7 @@ final class LogYourBodyUITests: XCTestCase {
         let home = app.scrollViews["home_v2_content_scroll"]
         XCTAssertTrue(home.waitForExistence(timeout: 8), "Closing returns Home")
         XCTAssertTrue(contextButton.isHittable, "The returned Home header can reopen the day's details")
-        XCTAssertTrue(
-            app.buttons["home_v2_done"].exists || app.buttons["home_v2_log_weight"].exists,
-            "Home shows the logged state for today's edit, or the check-in"
-        )
+        XCTAssertTrue(app.buttons["home_v2_log_weight"].isHittable, "The composer still offers a check-in after the edit")
     }
 
     func testHomeV2EditEntryDeleteCancelKeepsTheEntry() throws {
@@ -2817,7 +2787,7 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: [
             "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2StepsFixture"
         ])
-        let progress = app.buttons["home_v2_view_progress"]
+        let progress = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(progress.waitForExistence(timeout: 30))
         assertTodayProvenancePresentation(in: app)
         progress.tap()
@@ -2920,13 +2890,14 @@ final class LogYourBodyUITests: XCTestCase {
     func testDefaultPhotoHeroSwipeDoesNotNavigateTheRoot() throws {
         let app = XCUIApplication()
         launchDefaultHome(app, extra: ["-lybUITestPhotoTimelinePhotoFixture"])
-        let card = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 30))
-        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 30))
+        let start = photo.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: photo.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
         attachScreenshot(named: "default-home-photo-gesture-ownership", from: app)
         XCTAssertTrue(app.buttons["home_v2_log_weight"].isHittable)
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_photo_stage"].exists)
+        XCTAssertTrue(photo.exists)
+        XCTAssertFalse(app.buttons["home_v2_viewer_close"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["home_v2_progress_value"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["home_v2_context"].exists)
         XCTAssertFalse(app.buttons["home_v2_sidebar_ask"].exists)
@@ -2940,6 +2911,13 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func swipeHomeHeader(in app: XCUIApplication, rightward: Bool) {
+        let calendar = app.buttons["home_v2_context_button"]
+        if calendar.exists {
+            let start = calendar.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                .withOffset(CGVector(dx: rightward ? -240 : -45, dy: 0))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: rightward ? 210 : -210, dy: 0)))
+            return
+        }
         let header = app.descendants(matching: .any)["photo_timeline_root_nav"]
         XCTAssertTrue(header.waitForExistence(timeout: 5))
         let start = header.coordinate(withNormalizedOffset: .zero)
@@ -2958,17 +2936,18 @@ final class LogYourBodyUITests: XCTestCase {
             let typeArguments = largestText
                 ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
             launchDefaultHome(app, extra: dataArguments + typeArguments)
-            let card = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
-            XCTAssertTrue(card.waitForExistence(timeout: 30))
-            XCTAssertTrue(app.descendants(matching: .any)[identifier].waitForExistence(timeout: 5))
+            // Each state has its own content rather than sharing an editorial card.
+            let content = app.descendants(matching: .any)[identifier].firstMatch
+            XCTAssertTrue(content.waitForExistence(timeout: 30))
             let window = app.windows.firstMatch.frame
-            XCTAssertEqual(card.frame.minX, window.minX, accuracy: 1)
-            XCTAssertEqual(card.frame.width, window.width, accuracy: 1)
-            XCTAssertEqual(card.frame.height, card.frame.width / 0.8, accuracy: 1)
+            XCTAssertGreaterThan(content.frame.width, 0)
+            XCTAssertGreaterThanOrEqual(content.frame.minX, window.minX - 1)
+            XCTAssertLessThanOrEqual(content.frame.maxX, window.maxX + 1)
             let log = app.buttons["home_v2_log_weight"]
             XCTAssertTrue(log.isHittable)
             XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(log.frame))
             XCTAssertGreaterThanOrEqual(log.frame.height, 44)
+            XCTAssertTrue(app.textFields["home_v2_composer_field"].isHittable)
             XCTAssertFalse(app.descendants(matching: .any)["home_chat_composer_dock"].exists)
             attachScreenshot(named: "default-home-\(name)-\(largestText ? "ax5" : "compact")", from: app)
             log.tap()
@@ -2980,35 +2959,15 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func assertTodayProvenancePresentation(in app: XCUIApplication) {
-        let chip = app.buttons["home_v2_provenance_chip"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        chip.tap()
-        let detail = app.descendants(matching: .any)["home_v2_provenance_detail"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5), "Today has one working provenance presenter")
-        XCTAssertFalse(app.buttons["home_v2_view_progress"].isHittable)
-        app.buttons["home_v2_provenance_done"].tap()
-        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
-        let progress = app.buttons["home_v2_view_progress"]
+        // Today now speaks provenance on the number; Progress still has the detail sheet.
+        let progress = app.buttons["home_v2_body_fat_graphic"]
+        let spoken = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Entered by you", "Down 1.1 points in 30 day")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: spoken, evaluatedWith: progress)], timeout: 8), .completed)
         let scroll = app.scrollViews["home_v2_content_scroll"]
-        let ruler = app.descendants(matching: .any)["home_v2_timeline_scrubber"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 5))
-        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
-        // XCUI can report content behind the pinned ruler as hittable.
-        let viewport = CGRect(
-            x: scroll.frame.minX, y: scroll.frame.minY, width: scroll.frame.width,
-            height: max(0, min(ruler.frame.minY, scroll.frame.maxY) - scroll.frame.minY)
-        )
-        XCTAssertGreaterThan(viewport.height, 88)
-        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
-        for _ in 0..<6 {
-            if progress.isHittable && viewport.contains(progress.frame) { break }
-            let distance = min(viewport.height - 80, max(0, progress.frame.maxY - viewport.maxY) + 12)
-            let start = origin.withOffset(CGVector(dx: viewport.midX, dy: viewport.maxY - 40))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
-                        withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
+        XCTAssertGreaterThan(scroll.frame.height, 88)
         XCTAssertTrue(progress.isHittable)
-        XCTAssertTrue(viewport.contains(progress.frame), "View progress must clear the pinned ruler: \(progress.frame)")
+        XCTAssertTrue(scroll.frame.contains(progress.frame), "The headline action must sit above the pinned composer")
     }
 
     private func assertProgressProvenanceCoversShare(in app: XCUIApplication) {
@@ -3050,7 +3009,7 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
 
-        let viewProgress = app.buttons["home_v2_view_progress"]
+        let viewProgress = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(viewProgress.waitForExistence(timeout: 30))
         viewProgress.tap()
 
@@ -3092,7 +3051,7 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
 
-        let viewProgress = app.buttons["home_v2_view_progress"]
+        let viewProgress = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(viewProgress.waitForExistence(timeout: 30))
         viewProgress.tap()
 
@@ -3317,31 +3276,34 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
 
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2OfflineFixture"])
-        let banner = app.descendants(matching: .any)["home_v2_offline_banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 30), "Offline is a banner under the header, never hidden")
-        let value = app.descendants(matching: .any)["home_v2_weight_value"]
+        let offline = app.descendants(matching: .any)["home_v2_offline"]
+        XCTAssertTrue(offline.waitForExistence(timeout: 30), "Offline remains visible in the header")
+        XCTAssertEqual(offline.label, "Offline. Logging still works.")
+        let value = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(value.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(banner.frame.maxY, value.frame.minY + 1, "The banner sits above the number")
-        XCTAssertTrue(app.buttons["home_v2_log_weight"].exists, "Home otherwise unchanged")
+        XCTAssertLessThanOrEqual(offline.frame.maxY, value.frame.minY + 1, "The offline icon sits above the number")
+        XCTAssertEqual(app.textFields["home_v2_composer_field"].placeholderValue, "Type a number")
+        XCTAssertTrue(app.buttons["home_v2_log_weight"].isHittable, "Check-in is usable offline")
         attachScreenshot(named: "home-v2-offline", from: app)
 
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2HealthOffFixture"])
         XCTAssertTrue(
             app.descendants(matching: .any)["home_v2_health_off"].waitForExistence(timeout: 30),
-            "Apple Health off is a status row"
+            "The composer says Apple Health is off"
         )
         XCTAssertTrue(
             app.buttons["home_v2_connect_health"].waitForExistence(timeout: 5),
-            "The one action becomes Connect Apple Health"
+            "The health prompt offers a way to reconnect"
         )
-        XCTAssertEqual(app.buttons["home_v2_today_details"].label, "Log weight manually", "The details row offers manual logging")
+        XCTAssertEqual(app.buttons["home_v2_connect_health"].label, "Turn on Apple Health")
+        XCTAssertTrue(app.buttons["home_v2_log_weight"].isHittable, "Manual logging remains available")
         attachScreenshot(named: "home-v2-health-off", from: app)
 
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2LoadingFixture"])
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_loading"].waitForExistence(timeout: 30), "Loading says so")
-        let dock = app.buttons["home_v2_loading_dock"]
-        XCTAssertTrue(dock.waitForExistence(timeout: 5))
-        XCTAssertFalse(dock.isEnabled, "The dock is disabled while loading")
+        let checkIn = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(checkIn.waitForExistence(timeout: 5))
+        XCTAssertTrue(checkIn.isHittable && checkIn.isEnabled, "The composer remains available while history loads")
         attachScreenshot(named: "home-v2-loading", from: app)
     }
 
@@ -3807,9 +3769,8 @@ final class LogYourBodyUITests: XCTestCase {
             "-lybUITestDailyReminderPromptFixture", "-lybUITestBeforeFirstWeighIn"
         ])
 
-        // Home's dock appears once the fixture has seeded.
         XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_metric_first"].waitForExistence(timeout: 45),
+            app.buttons["home_v2_body_fat_graphic"].waitForExistence(timeout: 45),
             "A new subscriber lands on Today"
         )
         let logWeight = app.buttons["home_v2_log_weight"]
@@ -3838,7 +3799,7 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
 
-        let viewProgress = app.buttons["home_v2_view_progress"]
+        let viewProgress = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(viewProgress.waitForExistence(timeout: 30))
         viewProgress.tap()
         XCTAssertTrue(app.buttons["home_v2_progress_tab_weight"].waitForExistence(timeout: 8))
@@ -3876,29 +3837,27 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
 
-        let card = app.descendants(matching: .any)["home_v2_editorial_card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 30), "Without a photo, saved data fills the same editorial card")
-        let bodyFat = app.descendants(matching: .any)["home_v2_body_fat_graphic"]
-        XCTAssertTrue(bodyFat.exists)
+        let bodyFat = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(bodyFat.waitForExistence(timeout: 30), "Without a photo, body fat leads Today")
         XCTAssertTrue(bodyFat.label.contains("15.8 percent"))
-        let value = app.staticTexts["home_v2_weight_value"]
+        XCTAssertTrue(bodyFat.isHittable, "The headline opens Progress")
+        let value = app.buttons["home_v2_weight_summary"]
         XCTAssertTrue(value.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(value.frame.minY, card.frame.maxY - 1, "Supporting weight sits below the card")
+        XCTAssertTrue(value.label.contains("181.0"), value.label)
+        XCTAssertGreaterThanOrEqual(value.frame.minY, bodyFat.frame.maxY - 1, "Supporting weight sits below the headline")
         XCTAssertFalse(app.buttons["home_v2_range_3M"].exists, "Date ranges live in Progress")
-        let viewProgress = app.buttons["home_v2_view_progress"]
-        XCTAssertTrue(viewProgress.waitForExistence(timeout: 5), "Progress is one disclosure away")
-        XCTAssertGreaterThanOrEqual(viewProgress.frame.minY, value.frame.maxY - 1)
 
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 5), "One check-in action")
-        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The dock sits at the bottom")
+        XCTAssertGreaterThan(logWeight.frame.minY, app.frame.height * 0.72, "The composer sits at the bottom")
         attachScreenshot(named: "home-v2-metric-first", from: app)
         logWeight.tap()
 
         XCTAssertTrue(
             app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8),
-            "Log weight opens the sheet"
+            "Log check-in opens the sheet"
         )
+        XCTAssertTrue(app.checkInTab("body_fat").isSelected, "Today's + opens the check-in on body fat")
         app.selectCheckInTab("weight")
         app.stepCheckInWeightUp()
         XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists, "The day sits in the header, out of the way")
@@ -3911,10 +3870,12 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home_v2_undo"].exists, "Recovery stays visible")
         attachScreenshot(named: "home-v2-logged", from: app)
 
-        let done = app.buttons["home_v2_done"]
-        XCTAssertTrue(done.exists)
-        done.tap()
-        XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 5), "Done returns Home to the check-in")
+        // The new receipt stays in the composer until Undo or typing.
+        let composer = app.textFields["home_v2_composer_field"]
+        XCTAssertTrue(logWeight.isHittable)
+        composer.tap()
+        composer.typeText("1")
+        XCTAssertTrue(logged.waitForNonExistence(timeout: 5), "Typing dismisses the receipt without leaving Today")
     }
 
     func testHomeV2SwipeStaysOnTodayAndPhotoHistoryPagesInTheViewer() throws {
@@ -3925,18 +3886,20 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 30))
 
         let caption = app.descendants(matching: .any)["home_v2_photo_caption"]
-        let value = app.descendants(matching: .any)["home_v2_weight_value"]
-        let pager = app.descendants(matching: .any)["home_v2_timeline_pager"]
+        let value = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         let beforeCaption = caption.label
         let beforeValue = value.label
-        let today = expectation(for: NSPredicate(format: "value == %@", "Entry 1 of 1"), evaluatedWith: pager)
-        XCTAssertEqual(XCTWaiter.wait(for: [today], timeout: 8), .completed, "Today shows today's entry only")
+        XCTAssertEqual(beforeCaption, "Body fat", "The headline starts on today")
+        XCTAssertTrue(beforeValue.contains("15.8 percent"))
 
+        stage.press(forDuration: 0.7)
+        XCTAssertFalse(app.buttons["home_v2_viewer_close"].exists, "Holding the photo must not open it")
         stage.swipeLeft()
         XCTAssertEqual(caption.label, beforeCaption, "Swiping Today does not open an older day")
         XCTAssertEqual(value.label, beforeValue, "Today's metric stays with today's photo")
+        XCTAssertFalse(app.buttons["home_v2_viewer_close"].exists, "Dragging the photo must not open it")
         attachScreenshot(named: "home-v2-swipe-stays-today", from: app)
 
         stage.tap()
@@ -3958,17 +3921,25 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"])
 
-        let scrubber = app.descendants(matching: .any)["home_v2_timeline_scrubber"]
-        XCTAssertTrue(scrubber.waitForExistence(timeout: 30), "Today still has its ruler")
+        // The chart replaces the ruler and restores Today after the drag.
+        let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 30))
+        let scroll = app.scrollViews["home_v2_content_scroll"]
+        if !scroll.frame.contains(chart.frame) { scroll.swipeUp() }
+        XCTAssertTrue(chart.isHittable)
 
         let caption = app.descendants(matching: .any)["home_v2_photo_caption"]
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
-        let beforeCaption = caption.label
+        let beforeValue = try XCTUnwrap(chart.value as? String)
+        XCTAssertEqual(caption.label, "Body fat")
+        XCTAssertTrue(beforeValue.hasPrefix("15.8 percent, "))
 
-        let start = scrubber.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.7))
-        let end = scrubber.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7))
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2))
+        let end = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.2))
         start.press(forDuration: 0.05, thenDragTo: end)
-        XCTAssertEqual(caption.label, beforeCaption, "Today's ruler has no older day to select")
+        XCTAssertEqual(caption.label, "Body fat", "Releasing the drag restores today's headline")
+        XCTAssertEqual(chart.value as? String, beforeValue)
+        XCTAssertFalse(app.staticTexts["home_v2_context"].exists, "Dragging does not open a day")
         attachScreenshot(named: "home-v2-scrubbed-stays-today", from: app)
 
         app.buttons["photo_timeline_root_menu"].tap()
@@ -3980,22 +3951,29 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testHomeV2TimelineCoachMarkDismissesPermanently() throws {
         let app = XCUIApplication()
-        launch(app, with: [
-            "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestHomeV2PhotoFixture",
-            "-lybUITestResetHomeV2TimelineCoach"
-        ])
-
-        let coach = app.buttons["home_v2_timeline_coach"]
-        XCTAssertTrue(coach.waitForExistence(timeout: 30), "First use teaches swipe and scrub once")
-        coach.tap()
-        XCTAssertTrue(coach.waitForNonExistence(timeout: 5), "Dismissal is immediate")
-
-        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"])
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_photo_stage"].waitForExistence(timeout: 30)
-        )
-        XCTAssertFalse(coach.exists, "The coach mark never occupies product space again")
+        // The chart and calendar now make dates reachable without a first-use coach mark.
+        let arguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"]
+        launch(app, with: arguments)
+        let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+        let context = app.staticTexts["home_v2_context"]
+        let bodyFat = app.descendants(matching: .any)["home_v2_context_row_body_fat"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 30))
+        let readings: [(CGFloat, String)] = [(0.05, "16.9"), (0.63, "16.2"), (0.95, "15.8")]
+        for (position, value) in readings {
+            chart.coordinate(withNormalizedOffset: CGVector(dx: position, dy: 0.2)).tap()
+            XCTAssertTrue(context.waitForExistence(timeout: 8))
+            XCTAssertTrue(bodyFat.waitForExistence(timeout: 5))
+            XCTAssertTrue(bodyFat.label.contains(value), bodyFat.label)
+            app.buttons["home_v2_context_close"].tap()
+            XCTAssertTrue(context.waitForNonExistence(timeout: 5))
+        }
+        launch(app, with: arguments)
+        let calendar = app.buttons["home_v2_context_button"]
+        XCTAssertTrue(calendar.waitForExistence(timeout: 30))
+        calendar.tap()
+        XCTAssertTrue(context.waitForExistence(timeout: 8))
+        XCTAssertTrue(bodyFat.waitForExistence(timeout: 5))
+        XCTAssertTrue(bodyFat.label.contains("15.8"), "After relaunch the calendar still opens on today")
     }
 
     func testHomeV2ChangingLogDateDoesNotCreateATodayUndoReceipt() throws {
@@ -4103,7 +4081,7 @@ final class LogYourBodyUITests: XCTestCase {
             "-lybUITestHomeV2OfflineFixture"
         ])
 
-        let viewProgress = app.buttons["home_v2_view_progress"]
+        let viewProgress = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(viewProgress.waitForExistence(timeout: 30))
         viewProgress.tap()
         let weightTab = app.buttons["home_v2_progress_tab_weight"]
@@ -4129,9 +4107,9 @@ final class LogYourBodyUITests: XCTestCase {
         let savedValue = app.stepCheckInWeightUp()
         XCTAssertNotEqual(savedValue, originalValue)
         app.buttons["home_v2_log_sheet_save"].tap()
-        let done = app.buttons["home_v2_done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
-        done.tap()
+        let receipt = app.staticTexts["home_v2_logged_sentence"]
+        XCTAssertTrue(receipt.waitForExistence(timeout: 10))
+        XCTAssertTrue(receipt.label.contains(savedValue), receipt.label)
         XCTAssertTrue(viewProgress.waitForExistence(timeout: 8))
         viewProgress.tap()
         XCTAssertTrue(weightTab.waitForExistence(timeout: 5))
@@ -4208,19 +4186,25 @@ final class LogYourBodyUITests: XCTestCase {
         attachScreenshot(named: "launch-quality-onboarding-first-photo", from: app)
     }
 
-    private func assertAndCaptureTimelineHomeSurface(in app: XCUIApplication) throws {
-        let timeline = app.descendants(matching: .any)["launch_timeline_surface"]
-        XCTAssertTrue(timeline.waitForExistence(timeout: 10))
-
-        let window = app.windows.firstMatch
-        let windowFrame = window.frame
+    private func assertAndCaptureTimelineHomeSurface(in app: XCUIApplication) {
+        let timeline = app.scrollViews["home_v2_content_scroll"]
+        XCTAssertTrue(app.buttons["home_v2_body_fat_graphic"].waitForExistence(timeout: 30))
+        XCTAssertTrue(timeline.exists)
+        let windowFrame = app.windows.firstMatch.frame
         XCTAssertGreaterThan(timeline.frame.width, windowFrame.width * 0.82)
         XCTAssertGreaterThanOrEqual(timeline.frame.minX, windowFrame.minX - 1)
         XCTAssertLessThanOrEqual(timeline.frame.maxX, windowFrame.maxX + 1)
 
         XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_hud_stats_button"].exists)
-        _ = try homeFFMIValue(in: app)
+        let ffmi = app.buttons["home_v2_ffmi_summary"]
+        XCTAssertTrue(ffmi.waitForExistence(timeout: 5))
+        XCTAssertTrue(ffmi.label.contains("21.9"), ffmi.label)
+        let menu = app.buttons["photo_timeline_root_menu"]
+        XCTAssertEqual(menu.label, "Profile and settings")
+        XCTAssertLessThan(menu.frame.midY, windowFrame.height * 0.18)
         XCTAssertFalse(app.descendants(matching: .any)["photo_timeline_root_settings"].exists)
+        XCTAssertFalse(app.buttons["Chat"].exists)
+        XCTAssertTrue(app.textFields["home_v2_composer_field"].isHittable)
         attachScreenshot(named: "launch-quality-home-timeline", from: app)
     }
 

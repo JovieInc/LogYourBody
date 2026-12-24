@@ -13,6 +13,8 @@ struct HomeV2Composer<Prompt: View>: View {
     var focus: FocusState<Bool>.Binding
     var onPlus: (() -> Void)?
     var onMic: (() -> Void)?
+    var plusIdentifier = "home_v2_composer_plus"
+    var plusLabel = HomeV2PartsCopy.add
     let onSubmit: () -> Void
     @ViewBuilder let prompt: () -> Prompt
 
@@ -33,24 +35,33 @@ struct HomeV2Composer<Prompt: View>: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(HomeV2PartsCopy.add)
-                    .accessibilityIdentifier("home_v2_composer_plus")
+                    .accessibilityLabel(plusLabel)
+                    .accessibilityIdentifier(plusIdentifier)
                 }
-                TextField(
-                    "",
-                    text: $text,
-                    prompt: Text(placeholder).foregroundStyle(HomeV2Tokens.Colors.tertiary),
-                    axis: .vertical
-                )
-                .lineLimit(1...4)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .tint(HomeV2Tokens.Colors.ink)
-                .focused(focus)
-                .submitLabel(.send)
-                .onSubmit { if hasText { onSubmit() } }
-                .accessibilityLabel(placeholder)
-                .accessibilityIdentifier("home_v2_composer_field")
+                ZStack(alignment: .topLeading) {
+                    // The field's own prompt stays one line, so the drawn one wraps at large text sizes.
+                    if text.isEmpty {
+                        Text(placeholder)
+                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture { focus.wrappedValue = true }
+                            .accessibilityHidden(true)
+                    }
+                    TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(.clear), axis: .vertical)
+                        .lineLimit(1...4)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                        .foregroundStyle(HomeV2Tokens.Colors.ink)
+                        .tint(HomeV2Tokens.Colors.ink)
+                        .focused(focus)
+                        .submitLabel(.send)
+                        .onSubmit { if hasText { onSubmit() } }
+                        .accessibilityLabel(placeholder)
+                        .accessibilityIdentifier("home_v2_composer_field")
+                }
+                .padding(.vertical, HomeV2Tokens.Space.tight / 2)
                 trailingControl
             }
             .padding(.leading, onPlus == nil ? HomeV2Tokens.Space.compact : HomeV2Tokens.Space.tight)
@@ -115,22 +126,52 @@ struct HomeV2ComposerPrompt<Action: View>: View {
     let text: String
     var isQuiet = false
     let identifier: String
+    /// Identifies the words alone, for a test or a receipt read back.
+    var textIdentifier: String?
+    /// What VoiceOver reads when it differs from the words ("Logged 181.0 lb for today").
+    var spokenText: String?
+    /// The part of the words drawn in ink on a quiet line, such as the typed value.
+    var emphasis: String?
     @ViewBuilder let action: () -> Action
 
+    /// Words and button share a line when they fit; otherwise the button moves
+    /// under the words, leading-aligned, so neither is ever cut off.
     var body: some View {
-        HStack(spacing: HomeV2Tokens.Space.row) {
-            Text(text)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                .foregroundStyle(isQuiet ? HomeV2Tokens.Colors.secondary : HomeV2Tokens.Colors.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            action()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: HomeV2Tokens.Space.row) {
+                words
+                action()
+            }
+            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
+                words
+                action()
+            }
+            .padding(.vertical, HomeV2Tokens.Space.tight)
         }
         .padding(.leading, HomeV2Tokens.Space.inset)
         .padding(.trailing, HomeV2Tokens.Space.tight)
         .frame(minHeight: HomeV2Tokens.Composer.height)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+extension HomeV2ComposerPrompt {
+    private var words: some View {
+        label
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .foregroundStyle(isQuiet ? HomeV2Tokens.Colors.secondary : HomeV2Tokens.Colors.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(spokenText ?? text)
+            .accessibilityIdentifier(textIdentifier ?? identifier + "_text")
+    }
+
+    private var label: Text {
+        guard let emphasis, let range = text.range(of: emphasis) else { return Text(text) }
+        let before = String(text[..<range.lowerBound])
+        let after = String(text[range.upperBound...])
+        return Text("\(before)\(Text(emphasis).foregroundStyle(HomeV2Tokens.Colors.ink))\(after)")
     }
 }
 

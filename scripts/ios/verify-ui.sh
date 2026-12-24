@@ -24,6 +24,10 @@ echo "verify-ui destination: $DESTINATION"
 REQUIRED_IDS=(
   continueWithAppleButton
   home_v2_log_weight
+  home_v2_composer_field
+  home_v2_today_chart
+  home_v2_context_button
+  home_v2_clash
   home_v2_log_sheet_value
   home_v2_log_sheet_save
   home_v2_sidebar_settings
