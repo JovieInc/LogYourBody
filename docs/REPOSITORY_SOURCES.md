@@ -28,7 +28,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
 - `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `eb1be35a2dfb973519080c0ae75e616d122c0d00f004eaf833f16613f3582cce`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `efb4097e48acee3c6edca27742e33dfff851abb5f83ef6a7dc9252d01cbcf47a`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `3e6db14f0c458a790300b1ef15042655372099881244bd0bbd5809ea44ddcc9d`)
 
 ### `apps/web/package.json`: engines
 
@@ -78,25 +78,25 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@hookform/resolvers": "^7.0.24",
   "@jovie/ui": "workspace:*",
   "@jovieinc/product-registry": "workspace:*",
-  "@neondatabase/serverless": "1.0.2",
+  "@neondatabase/serverless": "1.2.2",
   "@radix-ui/react-accordion": "^1.3.6",
   "@radix-ui/react-alert-dialog": "^1.2.6",
   "@radix-ui/react-aspect-ratio": "^1.2.4",
   "@radix-ui/react-avatar": "^1.3.5",
-  "@radix-ui/react-checkbox": "^1.3.11",
+  "@radix-ui/react-checkbox": "^1.4.6",
   "@radix-ui/react-collapsible": "^1.2.6",
-  "@radix-ui/react-context-menu": "^2.3.8",
-  "@radix-ui/react-dialog": "^1.1.23",
-  "@radix-ui/react-dropdown-menu": "^2.1.24",
-  "@radix-ui/react-hover-card": "^1.1.24",
+  "@radix-ui/react-context-menu": "^2.5.1",
+  "@radix-ui/react-dialog": "^1.3.6",
+  "@radix-ui/react-dropdown-menu": "^2.3.1",
+  "@radix-ui/react-hover-card": "^1.3.1",
   "@radix-ui/react-label": "^2.1.21",
   "@radix-ui/react-menubar": "^1.2.4",
   "@radix-ui/react-navigation-menu": "^1.4.6",
-  "@radix-ui/react-popover": "^1.1.23",
+  "@radix-ui/react-popover": "^1.4.1",
   "@radix-ui/react-progress": "^1.2.5",
   "@radix-ui/react-radio-group": "^1.5.6",
   "@radix-ui/react-scroll-area": "^1.4.5",
-  "@radix-ui/react-select": "^2.3.8",
+  "@radix-ui/react-select": "^2.5.1",
   "@radix-ui/react-separator": "^1.2.4",
   "@radix-ui/react-slider": "^1.6.4",
   "@radix-ui/react-slot": "^1.5.4",
@@ -105,14 +105,14 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@radix-ui/react-toast": "^1.3.6",
   "@radix-ui/react-toggle": "^1.2.5",
   "@radix-ui/react-toggle-group": "^1.2.6",
-  "@radix-ui/react-tooltip": "^1.4.1",
+  "@radix-ui/react-tooltip": "^1.5.1",
   "@radix-ui/react-visually-hidden": "^1.2.17",
-  "@sentry/nextjs": "^11.9.0",
+  "@sentry/nextjs": "^11.28.0",
   "@statsig/js-client": "^3.33.9",
-  "@statsig/statsig-node-core": "0.24.2",
+  "@statsig/statsig-node-core": "0.26.0",
   "@tailwindcss/postcss": "^4.3.5",
   "@tailwindcss/typography": "^0.5.20",
-  "@tanstack/react-query": "^5.104.5",
+  "@tanstack/react-query": "^5.108.9",
   "@types/react-syntax-highlighter": "^15.5.13",
   "@vercel/analytics": "^2.0.1",
   "@vercel/speed-insights": "^2.0.0",
@@ -128,24 +128,24 @@ A changed fingerprint requires review of its related documentation; it does not 
   "idb": "^8.0.4",
   "input-otp": "^1.5.0",
   "jose": "^6.2.19",
-  "js-yaml": "5.4.3",
+  "js-yaml": "5.6.1",
   "lodash": "^4.18.1",
-  "lucide-react": "^1.84.0",
+  "lucide-react": "^1.94.0",
   "next": "15.5.31",
   "next-themes": "^0.4.6",
-  "openai": "^7.38.0",
+  "openai": "^7.80.0",
   "pdf-lib": "^1.17.1",
   "pdf-parse": "^1.1.4",
-  "pdfjs-dist": "^6.3.289",
+  "pdfjs-dist": "^6.5.438",
   "react": "^19.3.1",
   "react-day-picker": "^10.0.3",
   "react-dom": "^19.3.1",
-  "react-hook-form": "^7.88.0",
+  "react-hook-form": "^7.94.0",
   "react-markdown": "^10.1.0",
   "react-resizable-panels": "^3.0.6",
   "react-syntax-highlighter": "^16.1.2",
   "read-excel-file": "^9.3.30",
-  "recharts": "^3.10.1",
+  "recharts": "^3.11.3",
   "server-only": "^0.0.1",
   "sonner": "^2.0.8",
   "tailwind-merge": "^3.7.3",
@@ -175,7 +175,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@types/react": "^19.3.4",
   "@types/react-dom": "^19.3.0",
   "@types/ws": "8.18.2",
-  "autoprefixer": "^10.6.2",
+  "autoprefixer": "^10.7.1",
   "dotenv": "^17.4.2",
   "eslint": "^9.39.5",
   "eslint-config-next": "15.5.19",
@@ -190,7 +190,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `c266549a1398eddd976ce975ef6cab72914ff592d5dca88e7956024fa2fe586b`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `e3eb18b51f3ed4675c0eff974d3bd99b0f88381c87c047ba7440723d30c46cc9`)
 
 ### `package.json`: packageManager
 
@@ -280,7 +280,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-react": "^7.37.5",
   "eslint-plugin-react-hooks": "^5.2.0",
   "husky": "^9.1.7",
-  "lint-staged": "^17.6.2",
+  "lint-staged": "^17.7.1",
   "prettier": "^3.10.3",
   "prettier-plugin-tailwindcss": "^0.8.1",
   "rollup": "^4.71.1",
@@ -290,7 +290,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `packages/design-tokens/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `965a94e22b318151f22024f5972245fc614291fad99aab69fcfbc0db7fe2deb8`)
+- `packages/design-tokens/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `3cc063d8eaa3f5db17e51f15f61c1d0141d92929fe6a8308677a89df454b8ced`)
 
 ### `packages/design-tokens/package.json`: scripts
 
@@ -312,7 +312,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "style-dictionary": "^5.6.1"
+  "style-dictionary": "^5.8.1"
 }
 ```
 
@@ -321,7 +321,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "chroma-js": "^3.2.0",
+  "chroma-js": "^3.3.0",
   "nodemon": "^3.1.14"
 }
 ```
@@ -388,7 +388,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `608ef15b78f4a82a9a13eb7af100e1d4f4b358cd81973f6d0e0bf3ba816c1ae3`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `167fd145853d70cb1330e0207e07d411f739b5c9a0f2ad538e4908a73b3555d6`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `88d55f6d1d1fbd254bbe430991cb0678fb5f3f3d701b57e86c7aafb2fb141097`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `5ad7ab8ba8b5aa23ce83a4d94fc732c4cbb4cb4cadae2ebff8d99c7a633a7d5f`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
