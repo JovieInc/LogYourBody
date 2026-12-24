@@ -64,7 +64,8 @@ enum HomeV2TodayPolicy {
         guard normalized.range(of: #"^[0-9]{2,3}(\.[0-9])?$"#, options: .regularExpression) != nil,
               let value = Double(normalized) else { return nil }
         let kilograms = system == .imperial ? value / poundsPerKilogram : value
-        guard HomeV2WeightQuality.isWithinSupportedLoggingRange(kilograms) else { return nil }
+        guard HomeV2WeightStepPolicy.range(unit: system == .imperial ? "lbs" : "kg").contains(value),
+              HomeV2WeightQuality.isWithinSupportedLoggingRange(kilograms) else { return nil }
         return LogOffer(
             kilograms: kilograms,
             displayValue: String(format: "%.1f", value),
