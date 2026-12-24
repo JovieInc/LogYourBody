@@ -475,20 +475,6 @@ enum HomeV2WeightQuality {
     }
 }
 
-/// Today never falls back to the latest historical row. Earlier imports stay in
-/// Entries and the selected-day Context surface.
-enum HomeV2TodayPolicy {
-    static func metrics(
-        in metrics: [BodyMetrics],
-        now: Date = Date(),
-        calendar: Calendar = .current
-    ) -> [BodyMetrics] {
-        let today = BodyMetricLocalDate.key(for: now, calendar: calendar)
-        return metrics.filter { $0.localDate == today }
-            .sorted { $0.date == $1.date ? $0.id > $1.id : $0.date > $1.date }
-    }
-}
-
 /// Sparse recorded-weight charts label every unique sample for 0/1/2 points,
 /// then only their bounds. Repeated samples on one day use times, not duplicate
 /// day labels.

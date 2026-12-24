@@ -20,6 +20,18 @@ enum HomeV2TodayPolicy {
         return .none
     }
 
+    /// Today never falls back to the latest historical row. Earlier imports stay in
+    /// Entries and the selected-day Context surface.
+    static func metrics(
+        in metrics: [BodyMetrics],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [BodyMetrics] {
+        let today = BodyMetricLocalDate.key(for: now, calendar: calendar)
+        return metrics.filter { $0.localDate == today }
+            .sorted { $0.date == $1.date ? $0.id > $1.id : $0.date > $1.date }
+    }
+
     /// A weight goal puts weight first, because the goal is a weight.
     static func headline(hasBodyFat: Bool, hasWeight: Bool, hasWeightGoal: Bool) -> Headline {
         if hasWeightGoal, hasWeight { return .weight }
