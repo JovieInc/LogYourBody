@@ -610,11 +610,7 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     private func detailControl(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        if identifier.hasSuffix("_summary") {
-            // SwiftUI exposes the contained summary as an Other wrapping its real button.
-            return app.otherElements[identifier].buttons.firstMatch
-        }
-        return app.buttons[identifier]
+        app.buttons[identifier] // Today's rows carry their identifier on the row button itself.
     }
 
     private func assertReachableByScrolling(_ identifier: String, in app: XCUIApplication) {
