@@ -172,15 +172,17 @@ struct LoginView: View {
     }
 
     private func photo(height: CGFloat) -> some View {
-        Image("SignInPhoto")
-            .resizable()
-            .scaledToFill()
-            .frame(height: height, alignment: .top)
+        Color.black
             .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay(alignment: .top) {
+                Image("SignInPhoto")
+                    .resizable()
+                    .scaledToFill()
+            }
             .clipped()
             .blur(radius: SignInLayout.photoBlur, opaque: true)
             .opacity(SignInLayout.photoOpacity)
-            .background(Color.black)
             .accessibilityHidden(true)
     }
 
@@ -236,7 +238,9 @@ struct LoginView: View {
                 .statusText(color: HomeV2Tokens.Colors.red)
                 .accessibilityIdentifier("sign_in_error")
         } else {
-            Color.clear.accessibilityHidden(true)
+            Color.clear
+                .frame(height: 0)
+                .accessibilityHidden(true)
         }
     }
 
