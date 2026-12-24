@@ -297,6 +297,8 @@ struct CheckInActionBar: View {
             )
             .keyboardShortcut(.defaultAction)
             .accessibilityValue(model.isBusy ? CheckInCopy.saving : "")
+            // One line at every size: "Save for Dec 16" still fits at this cap.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .padding(.trailing, HomeV2Tokens.MainAction.trailing)
         .padding(.top, HomeV2Tokens.Space.tight)

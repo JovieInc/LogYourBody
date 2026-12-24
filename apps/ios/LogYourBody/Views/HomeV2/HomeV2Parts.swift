@@ -243,7 +243,9 @@ struct HomeV2SmallButton: View {
     }
 }
 
-/// Text tabs in equal cells; the chosen one sits on a quiet pill.
+/// Text tabs in equal cells; the chosen one sits on a quiet pill. When the
+/// widest label cannot fit its equal cell at the current text size, the tabs
+/// keep their full labels in a scrolling row that keeps the chosen tab in view.
 struct HomeV2Tabs<ID: Hashable>: View {
     struct Item: Identifiable {
         let id: ID
@@ -257,41 +259,106 @@ struct HomeV2Tabs<ID: Hashable>: View {
     @Namespace private var pill
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(items) { item in
-                let isSelected = item.id == selection
-                Button {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: JovieTokens.subtleDuration)) {
-                        selection = item.id
-                    }
-                } label: {
-                    Text(item.title)
-                        .scaledSystemFont(
-                            size: HomeV2Tokens.TypeSize.body,
-                            weight: isSelected ? .medium : .regular,
-                            relativeTo: .subheadline
-                        )
-                        .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.horizontal, HomeV2Tokens.Space.tight)
-                        .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(HomeV2Tokens.Colors.composer)
-                                    .matchedGeometryEffect(id: "pill", in: pill)
-                            }
-                        }
-                        .frame(minHeight: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HomeV2EqualCells {
+                ForEach(items) { item in
+                    tab(item)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-                .accessibilityIdentifier(item.identifier)
+            }
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            scrollingRow
+        }
+    }
+
+    private var scrollingRow: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(items) { item in
+                        tab(item)
+                            .fixedSize()
+                            .id(item.id)
+                    }
+                }
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+            }
+            .onAppear {
+                proxy.scrollTo(selection, anchor: .center)
+            }
+            .onChange(of: selection) { _, chosen in
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: JovieTokens.subtleDuration)) {
+                    proxy.scrollTo(chosen, anchor: .center)
+                }
             }
         }
-        .padding(.horizontal, HomeV2Tokens.Space.inset)
+    }
+
+    private func tab(_ item: Item) -> some View {
+        let isSelected = item.id == selection
+        return Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: JovieTokens.subtleDuration)) {
+                selection = item.id
+            }
+        } label: {
+            HomeV2TabLabel(title: item.title, isSelected: isSelected)
+                .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
+                .background {
+                    if isSelected {
+                        Capsule()
+                            .fill(HomeV2Tokens.Colors.composer)
+                            .matchedGeometryEffect(id: "pill", in: pill)
+                    }
+                }
+                .frame(minHeight: JovieTokens.minimumHitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier(item.identifier)
+    }
+}
+
+/// One tab's text at its full width; it never shrinks or truncates.
+struct HomeV2TabLabel: View {
+    let title: String
+    let isSelected: Bool
+
+    var body: some View {
+        Text(title)
+            .scaledSystemFont(
+                size: HomeV2Tokens.TypeSize.body,
+                weight: isSelected ? .medium : .regular,
+                relativeTo: .subheadline
+            )
+            .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, HomeV2Tokens.Space.tight)
+    }
+}
+
+/// Equal-width cells across the proposed width. Its ideal width is the widest
+/// cell times the count, so a `ViewThatFits` falls back as soon as any cell
+/// would be narrower than its content.
+struct HomeV2EqualCells: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        let widest = ideals.map(\.width).max() ?? 0
+        let height = ideals.map(\.height).max() ?? 0
+        let proposed = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: proposed ?? widest * CGFloat(subviews.count), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let cell = bounds.width / CGFloat(subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + cell * CGFloat(index), y: bounds.midY),
+                anchor: .leading,
+                proposal: ProposedViewSize(width: cell, height: bounds.height)
+            )
+        }
     }
 }
 

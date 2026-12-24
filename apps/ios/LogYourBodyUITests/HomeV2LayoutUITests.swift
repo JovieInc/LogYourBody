@@ -107,6 +107,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         XCTAssertTrue(field.isHittable)
         capture(app, named: "polished-log-weight-largest-text")
+        app.assertCheckInTabsShowFullLabels()
 
         let scroll = app.scrollViews["home_v2_log_sheet_content"]
         let details = app.buttons["checkin_key_delete"]
