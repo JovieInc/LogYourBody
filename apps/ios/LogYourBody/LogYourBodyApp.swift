@@ -878,6 +878,9 @@ enum UITestFixtureIsolation {
             } else if editorialArguments.contains("-lybUITestHomeV2ShareMissingPhotoFixture"), entry.daysAgo != 0 {
                 fixturePhotoURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("lyb-ui-test-missing-share-photo.jpg").absoluteString
+            } else if editorialArguments.contains(HomeV2StageReservation.photoLoadFailedFixtureArgument), entry.daysAgo == 0 {
+                fixturePhotoURL = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("lyb-ui-test-failed-today-photo.jpg").absoluteString
             } else {
                 fixturePhotoURL = timelinePhotoURL
             }
