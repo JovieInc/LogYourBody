@@ -94,6 +94,16 @@ final class MetricAccentContrastTests: XCTestCase {
         assertContrast(HomeV2Tokens.Metric.bodyFat, on: surfaces, minimum: 4.5, name: "Home V2 body fat")
     }
 
+    func testApprovedTodayTextAndDataColorsClearContrastOnPageAndComposer() {
+        let surfaces = [HomeV2Palette.canvas, HomeV2Palette.composer]
+        assertContrast(HomeV2Palette.ink, on: surfaces, minimum: 4.5, name: "Home V2 ink")
+        assertContrast(HomeV2Palette.secondary, on: surfaces, minimum: 4.5, name: "Home V2 secondary")
+        assertContrast(HomeV2Palette.tertiary, on: surfaces, minimum: 4.5, name: "Home V2 tertiary")
+        assertContrast(HomeV2Tokens.Metric.weight, on: surfaces, minimum: 3, name: "Home V2 weight line")
+        assertContrast(HomeV2Tokens.Metric.bodyFat, on: surfaces, minimum: 3, name: "Home V2 body fat line")
+        assertContrast(HomeV2Tokens.Metric.dose, on: surfaces, minimum: 3, name: "Home V2 dose bars")
+    }
+
     // MARK: - Text hierarchy (small text → 4.5:1)
 
     func testTextHierarchyClearsSmallTextContrastOnDarkSurfaces() {
