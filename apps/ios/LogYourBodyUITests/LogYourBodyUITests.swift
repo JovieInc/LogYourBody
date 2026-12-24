@@ -14,7 +14,7 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestSignedOutFixture"])
 
-        XCTAssertTrue(app.staticTexts["Your body, over time."].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Log in to LogYourBody"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_signIn"].exists)
         XCTAssertTrue(app.buttons["continueWithAppleButton"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["login_email_field"].exists)
@@ -3311,8 +3311,8 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
 
         launch(app, with: ["-lybUITestSignedOutFixture", "-lybUITestOnboardingV2Fixture"])
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_sign_in"].waitForExistence(timeout: 30), "Sign in is the promise")
-        XCTAssertTrue(app.buttons["home_v2_sign_in_apple"].exists, "One Apple action")
+        XCTAssertTrue(app.descendants(matching: .any)["sign_in_title"].waitForExistence(timeout: 30), "One sign-in screen")
+        XCTAssertTrue(app.buttons["continueWithAppleButton"].exists, "One Apple action")
         attachScreenshot(named: "onboarding-v2-sign-in", from: app)
 
         launch(app, with: ["-lybUITestBodyScoreOnboardingFixture", "-lybUITestOnboardingV2Fixture"])

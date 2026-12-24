@@ -145,4 +145,8 @@ enum HomeV2Palette {
     static let tertiary = Color(hex: "#7E828B")
     static let ctaFill = Color(hex: "#F8FAFD")
     static let ctaInk = Color(hex: "#030407")
+    /// Sign-in drawer, recovery link and legal line (JOV-17949 drawer, 4.5:1 floor for legal).
+    static let signInDrawer = Color(hex: "#0B0C0F")
+    static let signInTrouble = Color(hex: "#A1A1AA")
+    static let signInLegal = Color(hex: "#7A7A82")
 }
