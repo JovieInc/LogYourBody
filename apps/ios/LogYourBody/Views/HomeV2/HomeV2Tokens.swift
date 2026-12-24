@@ -5,7 +5,7 @@
 import SwiftUI
 
 /// Geometry and type for the v2 surfaces, mirrored from the LogYourBody iOS
-/// .pen tokens. Colours live in `HomeV2Palette` (Theme.swift, a token home).
+/// .pen tokens. Colours live in `HomeV2Palette` (Color+Theme.swift, a token home).
 enum HomeV2Tokens {
     typealias Colors = HomeV2Palette
 

@@ -173,6 +173,7 @@
 		7E01D015B886A36E2EB5F3E1 /* LaunchAndBodyCompositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D15E6A333FABD14CA6405A4 /* LaunchAndBodyCompositionTests.swift */; };
 		7EE44B7F0195FDD490B3D5F6 /* FullMetricChartView+Part01.swift in Sources */ = {isa = PBXBuildFile; fileRef = E83248F0638FB24D0201A0C1 /* FullMetricChartView+Part01.swift */; };
 		7F81E0D294C9EBD959FA20B8 /* HomeV2PrimaryButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACBA870282ED5F613A82213D /* HomeV2PrimaryButton.swift */; };
+		5C855EDEE4EA277D2BB54A26 /* HomeV2Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38774D322D876AC7A44A5FA3 /* HomeV2Composer.swift */; };
 		40FC2FCF0800564D77EDA21C /* HomeV2Parts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08EF7C09A5C06CEAEACE812C /* HomeV2Parts.swift */; };
 		805AA4E233D3AD665FD32AF0 /* HomeV2ProgressPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E8847D5053B4100785F556A /* HomeV2ProgressPolicyTests.swift */; };
 		A170ED170000000000000004 /* HomeV2MetricEditorialTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A170ED170000000000000003 /* HomeV2MetricEditorialTests.swift */; };
@@ -909,6 +910,7 @@
 		AB992727D1333B365F93F30E /* AccountDeletionCleanupServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountDeletionCleanupServiceTests.swift; sourceTree = "<group>"; };
 		AC2D65CF8B18CD2463021D99 /* PasswordStrengthIndicator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PasswordStrengthIndicator.swift; path = DesignSystem/Molecules/PasswordStrengthIndicator.swift; sourceTree = "<group>"; };
 		ACBA870282ED5F613A82213D /* HomeV2PrimaryButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2PrimaryButton.swift; sourceTree = "<group>"; };
+		38774D322D876AC7A44A5FA3 /* HomeV2Composer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2Composer.swift; sourceTree = "<group>"; };
 		08EF7C09A5C06CEAEACE812C /* HomeV2Parts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2Parts.swift; sourceTree = "<group>"; };
 		AD0054DC2E20C9DF0029E0FF /* LegalConsentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalConsentView.swift; sourceTree = "<group>"; };
 		AD0054DE2E20CDB00029E0FF /* ProgressPhotoCarouselView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoCarouselView.swift; sourceTree = "<group>"; };
@@ -1595,6 +1597,7 @@
 				BA9844F348C4675E22E4592F /* HomeV2TrendChart.swift */,
 				BBA905564B72EC561D4D45B5 /* HomeV2TrendLine.swift */,
 				ACBA870282ED5F613A82213D /* HomeV2PrimaryButton.swift */,
+				38774D322D876AC7A44A5FA3 /* HomeV2Composer.swift */,
 				08EF7C09A5C06CEAEACE812C /* HomeV2Parts.swift */,
 				55EE79E338D0E34DCB4E3FDF /* HomeV2LogWeightSheet.swift */,
 				BFED20261016000100000002 /* HomeV2EntryEditorLayout.swift */,
@@ -3317,6 +3320,7 @@
 				C7B9E48E55256B991FBCDEF0 /* HomeV2TrendChart.swift in Sources */,
 				708F4AD4C40CA158B30F688F /* HomeV2TrendLine.swift in Sources */,
 				7F81E0D294C9EBD959FA20B8 /* HomeV2PrimaryButton.swift in Sources */,
+				5C855EDEE4EA277D2BB54A26 /* HomeV2Composer.swift in Sources */,
 				40FC2FCF0800564D77EDA21C /* HomeV2Parts.swift in Sources */,
 				994AA8612F8DEA8D4BFFC133 /* HomeV2LogWeightSheet.swift in Sources */,
 				BFED20261016000100000001 /* HomeV2EntryEditorLayout.swift in Sources */,
