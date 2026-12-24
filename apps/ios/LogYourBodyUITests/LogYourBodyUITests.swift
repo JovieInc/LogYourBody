@@ -2961,8 +2961,8 @@ final class LogYourBodyUITests: XCTestCase {
     private func assertTodayProvenancePresentation(in app: XCUIApplication) {
         // Today now speaks provenance on the number; Progress still has the detail sheet.
         let progress = app.buttons["home_v2_body_fat_graphic"]
-        XCTAssertTrue(progress.label.contains("Entered by you"), progress.label)
-        XCTAssertTrue(progress.label.contains("Down 1.1 points in 30 days"), progress.label)
+        let spoken = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Entered by you", "Down 1.1 points in 30 day")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: spoken, evaluatedWith: progress)], timeout: 8), .completed)
         let scroll = app.scrollViews["home_v2_content_scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(scroll.frame.height, 88)

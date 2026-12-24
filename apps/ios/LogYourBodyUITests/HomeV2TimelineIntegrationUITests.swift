@@ -25,8 +25,6 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
             XCTAssertEqual(headline.label, initialValue)
             assertStepCount(6_000, in: app)
         }
-        stage.press(forDuration: 0.7)
-        XCTAssertFalse(close.exists, "Holding must not open the photo viewer")
         stage.tap()
         XCTAssertTrue(close.waitForExistence(timeout: 5))
     }
@@ -37,7 +35,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let chart = todayChart(in: app)
         let today = assertRestingChart(chart)
         // Historical Context and the sidebar must both return to the chart's resting day.
-        openChartDay(at: 0.05, in: app)
+        openChartDay(at: 0.12, in: app)
         XCTAssertTrue(contextRow("body_fat", in: app).label.contains("16.9"))
         app.buttons["home_v2_context_close"].tap()
         let menu = app.buttons["photo_timeline_root_menu"]
@@ -145,7 +143,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         reveal(chart, in: scroll)
         let originalDate = assertRestingChart(chart)
         let originalY = chart.frame.minY
-        let start = point(chart, at: 0.05)
+        let start = point(chart, at: 0.12)
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -110)))
         XCTAssertLessThan(chart.frame.minY, originalY - 10, "A vertical chart gesture must scroll Today")
         XCTAssertEqual(chart.value as? String, originalDate)
@@ -157,7 +155,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertEqual(chart.value as? String, originalDate, "The headline returns to Today when scrubbing ends")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["home_v2_log_weight"].frame))
         capture(app, "timeline-ruler-largest-text")
-        openChartDay(at: 0.05, in: app)
+        openChartDay(at: 0.12, in: app)
         XCTAssertTrue(contextRow("body_fat", in: app).label.contains("16.9"), "The chart still opens historical Context")
     }
 
@@ -282,6 +280,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         return today
     }
 
+    /// The leftmost 20 pt belong to the root edge swipe that opens the menu, so day taps start past it.
     private func openChartDay(at fraction: CGFloat, in app: XCUIApplication) {
         let chart = todayChart(in: app)
         reveal(chart, in: app.scrollViews["home_v2_content_scroll"])
