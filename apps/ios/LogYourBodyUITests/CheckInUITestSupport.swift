@@ -72,6 +72,17 @@ extension XCUIApplication {
         return next
     }
 
+    /// At the largest text the tabs hug their full labels instead of sharing
+    /// equal cells.
+    func assertCheckInTabsShowFullLabels(_ tabs: [String] = ["weight", "body_fat", "photos"]) {
+        let equalCell = (windows.firstMatch.frame.width - 40) / CGFloat(tabs.count)
+        for tab in tabs {
+            let button = checkInTab(tab)
+            XCTAssertTrue(button.waitForExistence(timeout: 5), tab)
+            XCTAssertGreaterThan(button.frame.width, equalCell, "\(tab) keeps its full label")
+        }
+    }
+
     /// The Home log button can open on Body fat, and weight starts on a prefilled reading.
     func selectEmptyWeightEntry() {
         selectCheckInTab("weight")

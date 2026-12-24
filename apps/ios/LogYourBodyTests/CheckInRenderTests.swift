@@ -255,6 +255,55 @@ final class CheckInRenderTests: XCTestCase {
         }
     }
 
+    func testEqualCellsAskForTheWidestCellTimesTheCount() throws {
+        let row = HomeV2EqualCells {
+            Color.clear.frame(width: 10, height: 20)
+            Color.clear.frame(width: 30, height: 20)
+            Color.clear.frame(width: 20, height: 20)
+        }
+        XCTAssertEqual(try idealWidth(row, dynamicType: .large), 90, accuracy: 0.5,
+                       "A label wider than its share makes ViewThatFits use the scrolling row")
+    }
+
+    func testCheckInTabLabelsNeverTruncate() throws {
+        let titles = CheckInTab.visible(includesGlp1: true).map(\.title)
+        let inner = size.width - HomeV2Tokens.Space.inset * 2
+        for dynamicType in [DynamicTypeSize.large, .accessibility5] {
+            let widths = try titles.map { title in
+                try self.idealWidth(HomeV2TabLabel(title: title, isSelected: true), dynamicType: dynamicType)
+            }
+            let widest = try XCTUnwrap(widths.max())
+            let tabs = HomeV2Tabs(
+                items: CheckInTab.visible(includesGlp1: true).map { .init(id: $0, title: $0.title, identifier: $0.identifier) },
+                selection: .constant(CheckInTab.weight)
+            )
+            if dynamicType == .large {
+                XCTAssertLessThanOrEqual(widest * CGFloat(titles.count), inner, "Every label fits its equal cell")
+            } else {
+                XCTAssertGreaterThan(widest * CGFloat(titles.count), inner, "Equal cells would cut labels, so the tabs scroll")
+                XCTAssertGreaterThanOrEqual(
+                    try idealWidth(tabs, dynamicType: dynamicType), widths.reduce(0, +),
+                    "The tabs ask for every full label"
+                )
+            }
+            let image = try renderFitting(tabs, dynamicType: dynamicType)
+            XCTAssertEqual(image.size.width, size.width, accuracy: 1)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "checkin-tabs-\(dynamicType)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    private func idealWidth<V: View>(_ view: V, dynamicType: DynamicTypeSize) throws -> CGFloat {
+        let renderer = ImageRenderer(content: view
+            .fixedSize()
+            .environment(\.dynamicTypeSize, dynamicType)
+            .transaction { $0.disablesAnimations = true })
+        renderer.scale = 1
+        return try XCTUnwrap(renderer.uiImage).size.width
+    }
+
     private func renderFitting<V: View>(_ view: V, dynamicType: DynamicTypeSize = .large) throws -> UIImage {
         let content = view
             .frame(width: size.width)
