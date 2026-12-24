@@ -66,6 +66,8 @@ struct CheckInActions {
 struct CheckInScreen<Extra: View>: View {
     let model: CheckInScreenModel
     let actions: CheckInActions
+    /// Render tests draw the whole page without the scroll view.
+    var scrolls = true
     @ViewBuilder let extra: () -> Extra
 
     var body: some View {
@@ -73,12 +75,16 @@ struct CheckInScreen<Extra: View>: View {
             CheckInHeader(model: model.header, onClose: actions.close, onDate: actions.toggleCalendar)
             HomeV2Tabs(items: tabItems, selection: tabSelection)
                 .disabled(!model.tabsEnabled)
-            ScrollView {
+            if scrolls {
+                ScrollView {
+                    content
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .accessibilityIdentifier(model.contentIdentifier)
+            } else {
                 content
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .accessibilityIdentifier(model.contentIdentifier)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             CheckInActionBar(model: model.action, action: actions.primary)
@@ -168,7 +174,7 @@ struct CheckInScreen<Extra: View>: View {
 }
 
 extension CheckInScreen where Extra == EmptyView {
-    init(model: CheckInScreenModel, actions: CheckInActions) {
-        self.init(model: model, actions: actions, extra: { EmptyView() })
+    init(model: CheckInScreenModel, actions: CheckInActions, scrolls: Bool = true) {
+        self.init(model: model, actions: actions, scrolls: scrolls, extra: { EmptyView() })
     }
 }
