@@ -223,10 +223,22 @@ func saveGlp1Dose(userId: String) {
                 updatedAt: now
             )
 
+            let draft = glp1DraftMedication
             Task {
                 defer { isSavingEntry = false }
 
-                CoreDataManager.shared.saveGlp1DoseLogs([log], userId: userId, markAsSynced: false)
+                do {
+                    try await CheckInGlp1Saver.save(
+                        log, draft: draft, userId: userId, now: now, store: CoreDataCheckInGlp1Store()
+                    )
+                } catch {
+                    guard isPresentationCurrent else { return }
+                    // Nothing was written; the dose and any new medicine stay for Try again.
+                    checkInSaveFailed = true
+                    return
+                }
+                glp1DraftMedication = nil
+                checkInSaveFailed = false
                 await loadGlp1DoseLogs(userId: userId)
                 RealtimeSyncManager.shared.updatePendingSyncCount()
                 RealtimeSyncManager.shared.syncIfNeeded()
@@ -463,6 +475,7 @@ func validateGlp1Dose(_ value: String) {
 
     var glp1SelectedMedication: Glp1Medication? {
         guard let id = selectedGlp1MedicationId else { return nil }
+        if let draft = glp1DraftMedication, draft.id == id { return draft }
         return glp1Medications.first(where: { $0.id == id })
     }
 

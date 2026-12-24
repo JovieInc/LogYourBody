@@ -228,6 +228,8 @@ struct AddEntrySheet: View {
     @State var glp1TypesDose = false
     @State var glp1ShowingMedicines = false
     @State var glp1PendingMedicine: String?
+    /// A medicine chosen in the sheet and not written yet; Save writes it with the dose.
+    @State var glp1DraftMedication: Glp1Medication?
     @State var glp1Derived = CheckInDoseDerived.empty
 
     // MARK: - Validation Functions

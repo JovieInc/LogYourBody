@@ -59,6 +59,7 @@ extension AddEntrySheet {
         .sheet(isPresented: $isPresentingGlp1AddMedication) {
             if let userId = glp1UserId {
                 Glp1AddMedicationView(userId: userId) { medication in
+                    glp1DraftMedication = nil
                     glp1Medications.append(medication)
                     selectGlp1Medication(medication)
                     glp1ShowingMedicines = false

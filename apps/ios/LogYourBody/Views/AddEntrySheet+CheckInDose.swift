@@ -83,8 +83,8 @@ extension AddEntrySheet {
         HapticManager.shared.selection()
     }
 
-    /// Next on "Which one do you take?". The chosen medicine is stored here;
-    /// a dose is still only written by Save.
+    /// Next on "Which one do you take?". The chosen medicine stays in the
+    /// sheet; Save writes it together with the dose.
     func confirmGlp1Medicine() {
         guard let pending = glp1PendingMedicine else {
             glp1ShowingMedicines = false
@@ -99,18 +99,18 @@ extension AddEntrySheet {
             glp1ShowingMedicines = false
             return
         }
-        guard let userId = glp1UserId ?? authManager.currentUser?.id else { return }
-        let now = Date()
-        let medication = choice.medication(userId: userId, now: now)
-        glp1Medications.append(medication)
-        selectGlp1Medication(medication)
-        glp1ShowingMedicines = false
-        Task {
-            CoreDataManager.shared.endActiveGlp1Medications(for: userId, endedAt: now)
-            CoreDataManager.shared.saveGlp1Medications([medication], userId: userId, markAsSynced: false)
-            RealtimeSyncManager.shared.updatePendingSyncCount()
-            RealtimeSyncManager.shared.syncIfNeeded()
+        if let saved = glp1Medications.last(where: { $0.endedAt == nil && choice.matches($0) }) {
+            glp1DraftMedication = nil
+            selectGlp1Medication(saved)
+        } else if let draft = glp1DraftMedication, choice.matches(draft) {
+            selectGlp1Medication(draft)
+        } else {
+            guard let userId = glp1UserId ?? authManager.currentUser?.id else { return }
+            let draft = choice.medication(userId: userId, now: Date())
+            glp1DraftMedication = draft
+            selectGlp1Medication(draft)
         }
+        glp1ShowingMedicines = false
     }
 
     func editCheckInDose(_ log: Glp1DoseLog) {
