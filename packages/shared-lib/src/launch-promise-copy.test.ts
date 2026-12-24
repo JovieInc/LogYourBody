@@ -68,19 +68,19 @@ describe('LYB-286 approved date-driven launch promise', () => {
     expect(Object.fromEntries(entries.map((entry) => [entry[1], entry[2]]))).toEqual(approved);
   });
 
-  it('uses the table on both sign-in paths, the first data screen, coach welcome and date editor', () => {
-    for (const path of [
-      'Views/LoginView.swift',
-      'Features/Onboarding/Views/BodyScoreHookView.swift',
-    ]) {
-      expect(source(path)).toMatch(/title:\s*LaunchPromiseCopy\.nativeHeadline\s*,/);
-      expect(source(path)).toMatch(/subtitle:\s*LaunchPromiseCopy\.explanation\s*[,\n]/);
-    }
-    const signIn = source('Views/HomeV2/HomeV2OnboardingViews.swift');
-    expect(signIn).toMatch(/static let signInTitle = LaunchPromiseCopy\.headline\s/);
-    expect(signIn).toMatch(/static let signInBody = LaunchPromiseCopy\.explanation\s/);
-    expect(signIn).toContain('Text(LaunchPromiseCopy.nativeHeadline)');
-    expect(signIn).toContain('Text(HomeV2OnboardingCopy.signInBody)');
+  // LYB-432 changes LYB-286 on the sign-in screen only: it names the app and leaves the promise to later screens.
+  it('titles sign-in with the app name and never restates the promise there', () => {
+    const signIn = source('Views/LoginView.swift');
+    expect(signIn).toContain('static let title = "Log in to \\(ProductRegistry.appName)"');
+    expect(signIn).toContain('Text(SignInCopy.title)');
+    expect(signIn).not.toContain('LaunchPromiseCopy');
+    expect(source('Views/HomeV2/HomeV2OnboardingViews.swift')).not.toContain('LaunchPromiseCopy');
+  });
+
+  it('uses the table on the first data screen, coach welcome and date editor', () => {
+    const firstData = source('Features/Onboarding/Views/BodyScoreHookView.swift');
+    expect(firstData).toMatch(/title:\s*LaunchPromiseCopy\.nativeHeadline\s*,/);
+    expect(firstData).toMatch(/subtitle:\s*LaunchPromiseCopy\.explanation\s*[,\n]/);
     expect(source('Features/Onboarding/Views/BodyScoreHookView.swift')).toMatch(
       /title:\s*showsSavedOutcome\s*\?\s*"Your outcome and date"\s*:\s*LaunchPromiseCopy\.datedOutcomePromise/,
     );

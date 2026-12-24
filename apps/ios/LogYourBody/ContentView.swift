@@ -387,12 +387,7 @@ struct ContentView: View {
 
     private var loginContent: some View {
         NavigationStack {
-            if HomeV2Policy.isOnboardingV2Enabled() {
-                HomeV2SignInView()
-                    .environmentObject(authManager)
-            } else {
-                LoginView()
-            }
+            LoginView()
         }
     }
 
