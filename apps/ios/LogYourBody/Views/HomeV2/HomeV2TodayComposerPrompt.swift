@@ -94,44 +94,56 @@ struct HomeV2TodayClashCard: View {
         .padding(.leading, HomeV2Tokens.Space.inset)
         .padding(.trailing, HomeV2Tokens.Space.tight)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_v2_clash")
     }
 
+    /// One line per reading when it fits; at large text sizes the value, its
+    /// source and Keep stack so nothing is cut off or drawn over.
     private func optionRow(_ option: HomeV2TodayContent.ClashOption) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: HomeV2Tokens.Space.row) {
-                reading(option)
+                HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.row) {
+                    value(option)
+                    source(option)
+                }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: HomeV2Tokens.Space.tight)
                 keepButton(option)
             }
+            .frame(minHeight: HomeV2Tokens.rowHeight)
             VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
-                reading(option)
+                VStack(alignment: .leading, spacing: 2) {
+                    value(option)
+                    source(option)
+                }
+                .accessibilityElement(children: .combine)
                 keepButton(option)
             }
             .padding(.vertical, HomeV2Tokens.Space.tight)
         }
-        .frame(minHeight: HomeV2Tokens.rowHeight)
     }
 
-    private func reading(_ option: HomeV2TodayContent.ClashOption) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.row) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(option.value)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .body)
-                    .monospacedDigit()
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                Text(option.unit)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-            }
-            .lineLimit(1)
-            Text(option.source)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+    private func value(_ option: HomeV2TodayContent.ClashOption) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(option.value)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .body)
+                .monospacedDigit()
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+            Text(option.unit)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
                 .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func source(_ option: HomeV2TodayContent.ClashOption) -> some View {
+        Text(option.source)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func keepButton(_ option: HomeV2TodayContent.ClashOption) -> some View {

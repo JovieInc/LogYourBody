@@ -91,6 +91,12 @@ final class HomeV2TodayComposerTests: XCTestCase {
         XCTAssertEqual(Policy.placeholder(isOffline: false, isBrandNew: false, isAccessibilitySize: true), "Ask, or type")
         XCTAssertEqual(Policy.placeholder(isOffline: false, isBrandNew: false, isAccessibilitySize: false),
                        "Ask, or type a number")
+        for offline in [false, true] {
+            for brandNew in [false, true] {
+                let short = Policy.placeholder(isOffline: offline, isBrandNew: brandNew, isAccessibilitySize: true)
+                XCTAssertTrue(["Ask, or type", "Type a number", "Type your weight"].contains(short), short)
+            }
+        }
     }
 
     func testASecondSendWhileSavingIsIgnored() async {

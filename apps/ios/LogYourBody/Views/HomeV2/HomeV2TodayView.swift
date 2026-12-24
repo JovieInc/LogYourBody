@@ -173,6 +173,7 @@ struct HomeV2TodayView: View {
         }
         .padding(.top, HomeV2Tokens.Space.tight)
         .padding(.bottom, isComposerFocused ? HomeV2Tokens.Composer.keyboardGap : 0)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var prompt: HomeV2TodayPrompt {

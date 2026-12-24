@@ -150,6 +150,58 @@ final class HomeV2TodayRenderTests: XCTestCase {
         }
     }
 
+    /// A small button never gives up its words: squeezed, it keeps its full width.
+    func testSmallButtonsKeepTheirWholeLabelAtLargestText() {
+        for title in [HomeV2TodayCopy.logWeight, HomeV2TodayCopy.turnOn, HomeV2TodayCopy.tryAgain,
+                      HomeV2TodayCopy.undo, HomeV2TodayCopy.keep] {
+            let button = HomeV2SmallButton(title: title, size: .inComposer, identifier: "b", action: {})
+            let free = fit(AnyView(button), width: 2_000, textSize: .accessibility5)
+            XCTAssertEqual(fit(AnyView(button), width: 60, textSize: .accessibility5).width, free.width, accuracy: 0.5, title)
+            XCTAssertLessThan(free.width, size.width - HomeV2Tokens.Space.inset * 2, "\(title) fits on its own line")
+        }
+    }
+
+    /// At the largest size the prompt stacks: its height holds the wrapped words and the button.
+    func testComposerPromptsStackTheirButtonWhenTheRowDoesNotFit() throws {
+        let cases: [(HomeV2TodayPrompt, String, String)] = [
+            (.nothingToday, HomeV2TodayCopy.nothingToday, HomeV2TodayCopy.logWeight),
+            (.healthOff, HomeV2TodayCopy.healthOff, HomeV2TodayCopy.turnOn),
+            (.failed, HomeV2TodayCopy.notSaved, HomeV2TodayCopy.tryAgain)
+        ]
+        let clash = try XCTUnwrap(content(history + [sample("typed", 0, kilograms: 83.28, source: "Typed by you")]).clash)
+        let wordsWidth = size.width - HomeV2Tokens.Composer.sideInset * 2 - HomeV2Tokens.Space.inset - HomeV2Tokens.Space.tight
+        for (prompt, words, title) in cases {
+            let row = fit(AnyView(HomeV2TodayComposerPrompt(prompt: prompt, clash: clash)), width: size.width -
+                HomeV2Tokens.Composer.sideInset * 2, textSize: .accessibility5)
+            let text = fit(AnyView(Text(words).scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)),
+                           width: wordsWidth, textSize: .accessibility5)
+            let button = fit(AnyView(HomeV2SmallButton(title: title, size: .inComposer, identifier: "b", action: {})),
+                             width: 2_000, textSize: .accessibility5)
+            XCTAssertGreaterThanOrEqual(row.height + 1, text.height + button.height, words)
+        }
+    }
+
+    /// Each clash reading stacks its value, source and Keep at the largest size.
+    func testClashReadingsStackWithoutOverlapAtLargestText() throws {
+        let clash = try XCTUnwrap(content(history + [sample("typed", 0, kilograms: 83.28, source: "Typed by you")]).clash)
+        let card = fit(AnyView(HomeV2TodayClashCard(clash: clash, onKeep: { _ in })),
+                       width: size.width, textSize: .accessibility5)
+        let value = fit(AnyView(Text("183.6 lb").scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)),
+                        width: 2_000, textSize: .accessibility5)
+        let button = fit(AnyView(HomeV2SmallButton(title: HomeV2TodayCopy.keep, size: .inComposer, identifier: "b", action: {})),
+                         width: 2_000, textSize: .accessibility5)
+        let title = fit(AnyView(Text(clash.title).scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)),
+                        width: size.width - HomeV2Tokens.Space.inset - HomeV2Tokens.Space.tight, textSize: .accessibility5)
+        XCTAssertEqual(clash.options.count, 2)
+        XCTAssertGreaterThanOrEqual(card.height + 1, title.height + CGFloat(clash.options.count) * (value.height + button.height))
+        XCTAssertLessThanOrEqual(card.width, size.width + 0.5)
+    }
+
+    private func fit(_ view: AnyView, width: CGFloat, textSize: DynamicTypeSize) -> CGSize {
+        let host = UIHostingController(rootView: AnyView(view.environment(\.dynamicTypeSize, textSize)))
+        return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+    }
+
     private func attach(_ image: UIImage, _ name: String) {
         let attachment = XCTAttachment(image: image)
         attachment.name = name
