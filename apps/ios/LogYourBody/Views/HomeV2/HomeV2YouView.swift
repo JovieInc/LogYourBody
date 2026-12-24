@@ -420,11 +420,7 @@ private extension HomeV2YouView {
         guard let asset else { return }
         isUploadingPhoto = true
         defer { isUploadingPhoto = false }
-        guard let image = asset.image else {
-            notes.set(.message("Couldn’t read that photo. Choose another."), for: .photo)
-            return
-        }
-        let newURL = try? await AuthManager.shared.uploadProfilePicture(image)
+        let newURL = try? await AuthManager.shared.uploadProfilePicture(asset.image)
         notes.set(newURL == nil ? .couldNotUpload : nil, for: .photo)
         store.refresh()
     }
