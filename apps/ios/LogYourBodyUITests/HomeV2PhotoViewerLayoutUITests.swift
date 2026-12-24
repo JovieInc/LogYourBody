@@ -176,9 +176,9 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         app.launch()
         let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
         XCTAssertTrue(photo.waitForExistence(timeout: 30))
-        let pager = app.descendants(matching: .any)["home_v2_timeline_pager"]
-        let today = expectation(for: NSPredicate(format: "value == %@", "Entry 1 of 1"), evaluatedWith: pager)
-        XCTAssertEqual(XCTWaiter.wait(for: [today], timeout: 8), .completed, "Today shows today's photo only")
+        let today = Date().formatted(.dateTime.month(.abbreviated).day())
+        XCTAssertEqual(photo.label, "This week’s photo, \(today)", "Today shows the latest weekly photo")
+        XCTAssertEqual(app.buttons.matching(identifier: "home_v2_photo_stage").count, 1)
         // History still has to finish loading before the viewer can scrub it.
         app.buttons["photo_timeline_root_menu"].tap()
         let entries = app.buttons["home_v2_sidebar_entries"]
@@ -260,22 +260,25 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchArguments = [
-            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture",
             "-lybUITestHomeV2OfflineFixture", "-lybUITestSuppressWhatsNew"
         ]
         app.launch()
 
         let window = app.windows.firstMatch
-        let stage = app.descendants(matching: .any)["home_v2_editorial_card"].firstMatch
-        let dock = app.buttons["home_v2_log_weight"]
-        XCTAssertTrue(stage.waitForExistence(timeout: 30))
+        let photo = app.buttons["home_v2_photo_stage"]
+        let scroll = app.scrollViews["home_v2_content_scroll"]
+        let checkIn = app.buttons["home_v2_log_weight"]
+        let composer = app.textFields["home_v2_composer_field"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 30))
 
-        assertReaderColumn(stage: stage, dock: dock, in: window)
-        let banner = app.descendants(matching: .any)["home_v2_offline_banner"].firstMatch
-        XCTAssertTrue(banner.label.contains("Offline. Showing what’s saved on this device."))
-        let source = app.buttons["home_v2_provenance_chip"]
-        XCTAssertTrue(source.isHittable)
-        try assertRenderedText("Typed", at: source, in: app)
+        assertReaderColumn(photo: photo, scroll: scroll, checkIn: checkIn, composer: composer, in: window)
+        let offline = app.descendants(matching: .any)["home_v2_offline"]
+        XCTAssertEqual(offline.label, "Offline. Logging still works.")
+        let headline = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(headline.isHittable && headline.label.contains("Entered by you"))
+        let change = app.staticTexts["home_v2_change_sentence"]
+        try assertRenderedText("Down 1.1 points in 30 days", at: change, in: app)
         capture(app, named: "iPad Home portrait")
 
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -284,35 +287,47 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         }, object: window)
         XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
 
-        assertReaderColumn(stage: stage, dock: dock, in: window)
+        assertReaderColumn(photo: photo, scroll: scroll, checkIn: checkIn, composer: composer, in: window)
         capture(app, named: "iPad Home landscape")
     }
 
     @MainActor
-    private func assertReaderColumn(stage: XCUIElement, dock: XCUIElement, in window: XCUIElement) {
+    private func assertReaderColumn(
+        photo: XCUIElement, scroll: XCUIElement, checkIn: XCUIElement, composer: XCUIElement, in window: XCUIElement
+    ) {
         XCTAssertGreaterThan(window.frame.width, 648)
-        XCTAssertEqual(stage.frame.width, 600, accuracy: 1)
-        XCTAssertEqual(stage.frame.midX, window.frame.midX, accuracy: 1)
-        XCTAssertTrue(dock.isHittable)
-        XCTAssertLessThanOrEqual(dock.frame.width, stage.frame.width)
-        XCTAssertEqual(dock.frame.midX, window.frame.midX, accuracy: 1)
-        XCTAssertLessThanOrEqual(dock.frame.maxY, window.frame.maxY)
+        XCTAssertEqual(scroll.frame.width, 600, accuracy: 1)
+        XCTAssertEqual(scroll.frame.midX, window.frame.midX, accuracy: 1)
+        XCTAssertEqual(photo.frame.midX, scroll.frame.midX, accuracy: 1)
+        XCTAssertEqual(photo.frame.width / photo.frame.height, 1.25, accuracy: 0.02)
+        XCTAssertLessThan(photo.frame.width, scroll.frame.width)
+        let controls = checkIn.frame.union(composer.frame)
+        XCTAssertTrue(checkIn.isHittable && composer.isHittable)
+        XCTAssertGreaterThan(controls.minX, scroll.frame.minX)
+        XCTAssertLessThan(controls.maxX, scroll.frame.maxX)
+        XCTAssertGreaterThanOrEqual(controls.minY, scroll.frame.maxY)
+        XCTAssertTrue(window.frame.contains(controls))
     }
 }
 
 extension LogYourBodyUITests {
     func assertAndCaptureHomeTorsoStage(in app: XCUIApplication) {
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_weight_value"].waitForExistence(timeout: 5))
+        // Today no longer draws a torso when there's no photo. The number and trend own this space.
+        let headline = app.buttons["home_v2_body_fat_graphic"]
+        let chart = app.descendants(matching: .any)["home_v2_today_chart"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
+        XCTAssertTrue(chart.exists)
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["home_chat_composer_dock"].exists)
-        let card = app.descendants(matching: .any)["home_v2_editorial_card"]
-        let caption = app.staticTexts["home_v2_body_stage"]
-        XCTAssertTrue(caption.waitForExistence(timeout: 5))
-        XCTAssertEqual(caption.label, "Illustrative torso")
-        XCTAssertTrue(card.frame.contains(caption.frame))
+        let content = app.scrollViews["home_v2_content_scroll"]
+        XCTAssertTrue(content.frame.contains(headline.frame))
+        XCTAssertTrue(content.frame.contains(chart.frame))
         XCTAssertFalse(app.descendants(matching: .any)["home_wireframe_avatar"].exists)
         XCTAssertFalse(app.buttons["home_v2_photo_stage"].exists)
-        XCTAssertTrue(app.buttons["launch_timeline_add_photo"].isHittable)
+        app.buttons["home_v2_context_button"].tap()
+        XCTAssertTrue(app.buttons["home_v2_context_add_photo"].waitForExistence(timeout: 5))
+        app.buttons["home_v2_context_close"].tap()
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
         attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
     }
 }
