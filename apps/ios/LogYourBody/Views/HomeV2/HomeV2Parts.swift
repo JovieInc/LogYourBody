@@ -170,15 +170,10 @@ enum HomeV2DateTileText {
 
     static func parts(for date: Date, calendar: Calendar = .current, locale: Locale = .current) -> Parts {
         let day = calendar.component(.day, from: date)
-        let month = DateFormatter()
-        month.calendar = calendar
-        month.locale = locale
-        month.setLocalizedDateFormatFromTemplate("MMM")
-        let spoken = DateFormatter()
-        spoken.calendar = calendar
-        spoken.locale = locale
-        spoken.setLocalizedDateFormatFromTemplate("MMMMd")
-        return Parts(day: String(day), month: month.string(from: date), spoken: spoken.string(from: date))
+        let base = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let month = date.formatted(base.month(.abbreviated))
+        let spoken = date.formatted(base.month(.wide).day())
+        return Parts(day: String(day), month: month, spoken: spoken)
     }
 }
 
@@ -212,7 +207,11 @@ struct HomeV2SmallButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline)
+                .scaledSystemFont(
+                    size: HomeV2Tokens.TypeSize.body,
+                    weight: JovieTokens.actionLabelWeight,
+                    relativeTo: .subheadline
+                )
                 .lineLimit(1)
                 .foregroundStyle(ink)
                 .padding(.horizontal, size == .regular ? HomeV2Tokens.Space.compact + 4 : HomeV2Tokens.Space.compact)
@@ -266,7 +265,11 @@ struct HomeV2Tabs<ID: Hashable>: View {
                     }
                 } label: {
                     Text(item.title)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, weight: isSelected ? .medium : .regular, relativeTo: .subheadline)
+                        .scaledSystemFont(
+                            size: HomeV2Tokens.TypeSize.body,
+                            weight: isSelected ? .medium : .regular,
+                            relativeTo: .subheadline
+                        )
                         .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -443,7 +446,10 @@ struct HomeV2Composer<Prompt: View>: View {
             .padding(.trailing, HomeV2Tokens.Space.tight)
             .frame(minHeight: HomeV2Tokens.Composer.height)
         }
-        .background(HomeV2Tokens.Colors.composer, in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous))
+        .background(
+            HomeV2Tokens.Colors.composer,
+            in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous)
+        )
         .padding(.horizontal, HomeV2Tokens.Composer.sideInset)
     }
 

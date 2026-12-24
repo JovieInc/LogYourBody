@@ -64,8 +64,8 @@ final class HomeV2TrendLineTests: XCTestCase {
         let model = prepare(readings)
         var start = model.start!
         for segment in model.segments {
-            let low = min(start.y, segment.end.y) - 0.000_1
-            let high = max(start.y, segment.end.y) + 0.000_1
+            let low = min(start.y, segment.end.y) - 0.0001
+            let high = max(start.y, segment.end.y) + 0.0001
             for step in 0...20 {
                 let t = CGFloat(step) / 20
                 let y = cubic(start.y, segment.control1.y, segment.control2.y, segment.end.y, t)
@@ -80,8 +80,8 @@ final class HomeV2TrendLineTests: XCTestCase {
         let segments = HomeV2TrendLineModel.monotoneSegments([
             CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 1), CGPoint(x: 1, y: 0)
         ])
-        XCTAssertEqual(segments[0].control2.y, 1, accuracy: 0.000_1)
-        XCTAssertEqual(segments[1].control1.y, 1, accuracy: 0.000_1)
+        XCTAssertEqual(segments[0].control2.y, 1, accuracy: 0.0001)
+        XCTAssertEqual(segments[1].control1.y, 1, accuracy: 0.0001)
     }
 
     func testAGoalExtendsTheAxisAndAddsAProjection() {
@@ -93,7 +93,7 @@ final class HomeV2TrendLineTests: XCTestCase {
         let projection = try? XCTUnwrap(model.projection)
         XCTAssertEqual(projection?.x, 1)
         XCTAssertLessThan(model.end!.x, 1)
-        XCTAssertEqual(projection?.y ?? 0, HomeV2TrendLineModel.verticalPadding, accuracy: 0.000_1)
+        XCTAssertEqual(projection?.y ?? 0, HomeV2TrendLineModel.verticalPadding, accuracy: 0.0001)
     }
 
     func testAxisLabelsEndOnTodayAndStartOnTheFirstReading() {

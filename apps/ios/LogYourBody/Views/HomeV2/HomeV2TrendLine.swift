@@ -76,7 +76,7 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
 
         let points = ordered.map { CGPoint(x: x($0.date), y: y($0.value)) }
         let labels = axisLabels(
-            from: first.date, to: endDate, count: axisLabelCount,
+            spanning: first.date...endDate, count: axisLabelCount,
             todayLabel: todayLabel, now: now, calendar: calendar, locale: locale
         )
         return HomeV2TrendLineModel(
@@ -139,24 +139,24 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
     }
 
     static func axisLabels(
-        from start: Date,
-        to end: Date,
+        spanning dates: ClosedRange<Date>,
         count: Int,
         todayLabel: String,
         now: Date,
         calendar: Calendar,
         locale: Locale
     ) -> [AxisLabel] {
+        let start = dates.lowerBound
+        let end = dates.upperBound
         guard count > 1, end > start else { return [] }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = locale
-        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated)
+            .day()
         let span = end.timeIntervalSince(start)
         return (0..<count).map { index in
             let position = CGFloat(index) / CGFloat(count - 1)
             let date = start.addingTimeInterval(span * Double(position))
-            let text = calendar.isDate(date, inSameDayAs: now) ? todayLabel : formatter.string(from: date)
+            let text = calendar.isDate(date, inSameDayAs: now) ? todayLabel : date.formatted(style)
             return AxisLabel(position: position, text: text)
         }
     }

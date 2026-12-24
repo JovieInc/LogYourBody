@@ -101,9 +101,9 @@ final class HomeV2PartsRenderTests: XCTestCase {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            HomeV2MetricRow(title: "Weight", identifier: "weight", action: {}) {
+            HomeV2MetricRow(title: "Weight", identifier: "weight", action: {}, trailing: {
                 HomeV2RowValue(value: "181.0", unit: "lb", sparkline: trend)
-            }
+            })
             HomeV2MetricRow(title: "Goal", identifier: "goal") {
                 HStack(spacing: HomeV2Tokens.Space.row) {
                     HomeV2RowValue(value: "175", unit: "lb")
@@ -154,22 +154,21 @@ private struct ComposerHarness: View {
     @State private var empty = ""
     @State private var typed = "181.0"
     @FocusState private var focus: Bool
+    private let placeholder = "Ask, or type a number"
 
     var body: some View {
         VStack(spacing: HomeV2Tokens.Space.compact) {
-            HomeV2Composer(text: $empty, placeholder: "Ask, or type a number", focus: $focus, onPlus: {}, onMic: {}) {}
-            HomeV2Composer(text: $typed, placeholder: "Ask, or type a number", focus: $focus, onPlus: {}, onMic: {}) {
-            } prompt: {
+            HomeV2Composer(text: $empty, placeholder: placeholder, focus: $focus, onPlus: {}, onMic: {}, onSubmit: {})
+            HomeV2Composer(text: $typed, placeholder: placeholder, focus: $focus, onPlus: {}, onMic: {}, onSubmit: {}, prompt: {
                 HomeV2ComposerPrompt(text: "Logs 181.0 lb for today", isQuiet: true, identifier: "prompt") {
                     EmptyView()
                 }
-            }
-            HomeV2Composer(text: $empty, placeholder: "Ask, or type a number", focus: $focus, onPlus: {}, onMic: {}) {
-            } prompt: {
+            })
+            HomeV2Composer(text: $empty, placeholder: placeholder, focus: $focus, onPlus: {}, onMic: {}, onSubmit: {}, prompt: {
                 HomeV2ComposerPrompt(text: "Nothing from today yet", identifier: "ask") {
                     HomeV2SmallButton(title: "Log weight", size: .inComposer, identifier: "log") {}
                 }
-            }
+            })
         }
     }
 }
