@@ -176,8 +176,6 @@ struct AddEntrySheet: View {
     @State var bodyFat: String = ""
     @State var bodyFatMethod: String?
     @State var bodyFatError: String?
-    @State var isBodyFatFieldEditing = false
-    @State var accessibleBodyFatDateExpanded = false
 
     // Photo entry
     @State var selectedPhotos: [AppPhotoAsset] = []
@@ -217,35 +215,20 @@ struct AddEntrySheet: View {
     @AppStorage(Constants.deletePhotosAfterImportKey) var deletePhotosAfterImport = false
     @AppStorage(Constants.hasPromptedDeletePhotosKey) var hasPromptedDeletePhotos = false
 
-    @ViewBuilder
-    var entrySaveButton: some View {
-        let configuration = ButtonConfiguration(
-            style: .custom(background: .jovieAction, foreground: .jovieActionText),
-            size: .large,
-            isLoading: isProcessingPhotos || isSavingEntry,
-            isEnabled: NativeSheetPresentationPolicy.canSubmitAddEntry(
-                canSave: canSave, isSaving: isSavingEntry, isProcessing: isProcessingPhotos
-            ),
-            fullWidth: true,
-            cornerRadius: 9_999
-        )
-        if usesAccessibleBodyFatLayout {
-            BaseButton(configuration: configuration, action: saveEntry) {
-                Text(saveButtonText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else if isHomeV2WeightEntry {
-            BaseButton(configuration: configuration, action: saveEntry) {
-                Text(saveButtonText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .keyboardShortcut(.defaultAction)
-            .accessibilityValue(isSavingEntry ? "Saving weight" : "")
-        } else {
-            BaseButton(saveButtonText, configuration: configuration, action: saveEntry)
-        }
-    }
+    // Check-in (LYB-433)
+    @State var checkInPanel = CheckInPanel.keypad
+    @State var checkInSaveFailed = false
+    @State var checkInHistory = CheckInHistoryStore()
+    @State var checkInMonth: CheckInCalendarMonth?
+    @State var weightIsPristine = true
+    @State var bodyFatIsPristine = true
+    @State var bodyFatMethodIsFromLastTime = false
+    @State var bodyFatMethodTouched = false
+    @State var glp1DoseIsPristine = true
+    @State var glp1TypesDose = false
+    @State var glp1ShowingMedicines = false
+    @State var glp1PendingMedicine: String?
+    @State var glp1Derived = CheckInDoseDerived.empty
 
     // MARK: - Validation Functions
 

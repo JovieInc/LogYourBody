@@ -352,16 +352,19 @@ enum Glp1MedicationCatalog {
         presets.first { $0.brand.caseInsensitiveCompare(brand) == .orderedSame }
     }
 
-    static func doseConfig(for medication: Glp1Medication) -> Glp1MedicationDoseConfig {
-        if let brand = medication.brand,
-           let preset = preset(forBrand: brand) {
-            return Glp1MedicationDoseConfig(unit: preset.doseUnit, doses: preset.doses)
-        }
+    /// The catalog entry for a medicine: its brand, else its generic name on the
+    /// same route (a semaglutide tablet is Rybelsus, not a weekly injection).
+    static func matchedPreset(for medication: Glp1Medication) -> Glp1MedicationPreset? {
+        if let brand = medication.brand, let preset = preset(forBrand: brand) { return preset }
+        guard let generic = medication.genericName?.lowercased() else { return nil }
+        let matches = presets.filter { $0.genericName.lowercased() == generic }
+        let route = medication.route?.lowercased()
+        return matches.first { $0.route.lowercased() == route } ?? matches.first
+    }
 
-        if let generic = medication.genericName?.lowercased() {
-            if let preset = presets.first(where: { $0.genericName.lowercased() == generic }) {
-                return Glp1MedicationDoseConfig(unit: preset.doseUnit, doses: preset.doses)
-            }
+    static func doseConfig(for medication: Glp1Medication) -> Glp1MedicationDoseConfig {
+        if let preset = matchedPreset(for: medication) {
+            return Glp1MedicationDoseConfig(unit: preset.doseUnit, doses: preset.doses)
         }
 
         // Fallback: weekly mg ladder

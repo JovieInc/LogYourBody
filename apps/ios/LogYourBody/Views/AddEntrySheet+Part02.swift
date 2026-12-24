@@ -26,7 +26,7 @@ func updateWeightUnit(from previous: String, to current: String) {
         case 0:
             return (try? ValidationService.shared.validateWeight(weight, unit: resolvedWeightUnit)) != nil
         case 1:
-            return !bodyFat.isEmpty && Double(bodyFat) != nil && bodyFatError == nil
+            return (try? ValidationService.shared.validateBodyFat(bodyFat)) != nil
         case 2:
             return !selectedPhotos.isEmpty
         case 3:
@@ -40,19 +40,9 @@ func updateWeightUnit(from previous: String, to current: String) {
         }
     }
 
+/// Photos keep their upload wording; the other tabs use `CheckInCopy.saveTitle`.
 var saveButtonText: String {
-        switch selectedTab {
-        case 0:
-            return isHomeV2LogEntry ? "Save" : "Save Weight"
-        case 1:
-            return "Save Body Fat"
-        case 2:
-            return selectedPhotos.count > 1 ? "Upload \(selectedPhotos.count) Photos" : "Upload Photo"
-        case 3:
-            return editingGlp1DoseLogId == nil ? "Save GLP-1" : "Save Changes"
-        default:
-            return "Save"
-        }
+        selectedPhotos.count > 1 ? "Upload \(selectedPhotos.count) Photos" : "Upload Photo"
     }
 
 // MARK: - Actions
@@ -132,12 +122,12 @@ func saveWeight(userId: String) {
                     HapticManager.shared.successAction()
                     NotificationManager.shared.recordWeighInLogged()
                     onWeightSaved?(savedResult)
-
+                    checkInSaveFailed = false
                     dismiss()
                 } catch {
                     guard isPresentationCurrent else { return }
-                    errorMessage = "Your weight could not be saved. Try again."
-                    showError = true
+                    // The number stays; the button becomes "Try again".
+                    checkInSaveFailed = true
                 }
             }
         } catch let error as ValidationError {
@@ -172,13 +162,11 @@ func saveBodyFat(userId: String) {
                     trackEntrySaved(type: "body_fat")
                     HapticManager.shared.successAction()
                     onBodyFatSaved?(savedMetric)
+                    checkInSaveFailed = false
                     dismiss()
                 } catch {
                     guard isPresentationCurrent else { return }
-                    handleValidationError(
-                        .invalidBodyFat("Your body fat could not be saved. Try again."),
-                        for: .bodyFat
-                    )
+                    checkInSaveFailed = true
                 }
             }
         } catch let error as ValidationError {
@@ -495,10 +483,6 @@ var glp1SelectedDoseAccessibilityValue: String {
         return "\(Glp1DoseHistoryFormatter.numberText(amount)) \(glp1DoseUnit)"
     }
 
-var recentGlp1DoseLogs: [Glp1DoseLog] {
-        Array(glp1DoseLogs.sorted(by: { $0.takenAt > $1.takenAt }).prefix(5))
-    }
-
 var normalizedGlp1DoseNotes: String? {
         let trimmed = glp1DoseNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
@@ -577,11 +561,13 @@ var glp1DeleteConfirmationBinding: Binding<Bool> {
         }
 
         glp1IsLoadingMedications = false
+        refreshGlp1Derived()
     }
 
 @MainActor
     func loadGlp1DoseLogs(userId: String) async {
         glp1DoseLogs = await CoreDataManager.shared.fetchGlp1DoseLogs(for: userId)
+        refreshGlp1Derived()
     }
 
 func loadGlp1MedicationsIfNeeded() {
@@ -589,6 +575,7 @@ func loadGlp1MedicationsIfNeeded() {
         guard let userId = authManager.currentUser?.id else { return }
 
         glp1UserId = userId
+        glp1IsLoadingMedications = true
 
         Task {
             await loadGlp1Medications(userId: userId)
@@ -617,6 +604,9 @@ func applyGlp1DoseDraft(_ draft: Glp1DoseDraft) {
 func selectGlp1Medication(_ medication: Glp1Medication) {
         selectedGlp1MedicationId = medication.id
         applyResolvedGlp1DoseDraft(for: medication)
+        refreshGlp1Derived()
+        glp1TypesDose = false
+        glp1DoseIsPristine = true
     }
 
 func editGlp1Dose(_ log: Glp1DoseLog) {
