@@ -210,8 +210,13 @@ extension AddEntrySheet {
         .accessibilityIdentifier("glp1DoseHistorySection")
     }
 
+    /// At accessibility sizes the actions move under the dose, so the words
+    /// keep the full row width.
     private func glp1DoseRow(_ log: Glp1DoseLog) -> some View {
-        HStack(spacing: HomeV2Tokens.Space.row) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: HomeV2Tokens.Space.tight))
+            : AnyLayout(HStackLayout(spacing: HomeV2Tokens.Space.row))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.brand ?? CheckInTab.glp1.title)
                     .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
@@ -223,30 +228,35 @@ extension AddEntrySheet {
                     Text(notes)
                         .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
                         .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                        .lineLimit(2)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            HomeV2SmallButton(title: CheckInCopy.edit, style: .quiet, identifier: "glp1DoseHistoryEditButton") {
-                editCheckInDose(log)
+            HStack(spacing: HomeV2Tokens.Space.row) {
+                HomeV2SmallButton(title: CheckInCopy.edit, style: .quiet, identifier: "glp1DoseHistoryEditButton") {
+                    editCheckInDose(log)
+                }
+                glp1DeleteButton(log)
             }
-            Button {
-                pendingDeleteGlp1DoseLog = log
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: HomeV2Tokens.TypeSize.title, weight: .regular))
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(CheckInCopy.deleteDose)
-            .accessibilityIdentifier("glp1DoseHistoryDeleteButton")
         }
         .frame(minHeight: HomeV2Tokens.rowHeight)
         .padding(.leading, HomeV2Tokens.Space.inset)
         .padding(.trailing, HomeV2Tokens.Space.inset - HomeV2Tokens.Header.iconInset)
+    }
+
+    private func glp1DeleteButton(_ log: Glp1DoseLog) -> some View {
+        Button {
+            pendingDeleteGlp1DoseLog = log
+        } label: {
+            Image(systemName: "trash")
+                .font(.system(size: HomeV2Tokens.TypeSize.title, weight: .regular))
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(CheckInCopy.deleteDose)
+        .accessibilityIdentifier("glp1DoseHistoryDeleteButton")
     }
 
     private func glp1DoseRowDetail(_ log: Glp1DoseLog) -> String {
