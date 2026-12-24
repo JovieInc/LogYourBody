@@ -20,6 +20,12 @@ enum HomeV2TodayPolicy {
         return .none
     }
 
+    /// A weight goal puts weight first, because the goal is a weight.
+    static func headline(hasBodyFat: Bool, hasWeight: Bool, hasWeightGoal: Bool) -> Headline {
+        if hasWeightGoal, hasWeight { return .weight }
+        return headline(hasBodyFat: hasBodyFat, hasWeight: hasWeight)
+    }
+
     /// Today asks for a check-in only when nothing at all has arrived for the
     /// day. Any reading, steps included, removes the ask.
     static func asksForCheckIn(readingsToday: Int, stepsToday: Int?) -> Bool {
@@ -28,7 +34,7 @@ enum HomeV2TodayPolicy {
         return stepsToday <= 0
     }
 
-    struct LogOffer: Equatable {
+    struct LogOffer: Equatable, Sendable {
         let kilograms: Double
         let displayValue: String
         let unit: String
@@ -54,7 +60,7 @@ enum HomeV2TodayPolicy {
         )
     }
 
-    struct Reading: Equatable, Identifiable {
+    struct Reading: Equatable, Identifiable, Sendable {
         let id: String
         let date: Date
         let kilograms: Double
@@ -91,10 +97,49 @@ enum HomeV2TodayCopy {
     static let keep = "Keep"
     static let healthOff = "Apple Health is off"
     static let turnOn = "Turn on"
+    static let turnOnHealth = "Turn on Apple Health"
     static let add = "Add"
     static let offline = "Offline. Logging still works."
     static let photos = "Photos"
     static let entries = "Entries"
+    static let typedByYou = "Typed by you"
+    static let yesterday = "yesterday"
+    static let bodyFat = "Body fat"
+    static let weight = "Weight"
+    static let ffmi = "FFMI"
+    static let steps = "Steps"
+    static let goal = "Goal"
+    static let points = "points"
+    static let onPaceFor = "on pace for"
+    static let atGoal = "At your goal"
+    static let shortPlaceholder = "Ask, or type"
+    static let notSaved = "Not saved yet. Your number is still here."
+    static let tryAgain = "Try again"
+    static let logCheckIn = "Log check-in"
+    static let calendar = "Calendar"
+    static let calendarHint = "Opens your days and entries"
+    static let openDay = "Open this day"
+    static let photoLabel = "This week’s photo"
+    static let openPhoto = "Opens the photo"
+    static let profileHint = "Opens the menu"
+    static let chartHint = "Swipe up or down to hear each day. Drag along the chart to see each day."
+    static let percent = "percent"
+    static let opensProgress = "Opens progress"
+    static let loading = "Loading your history…"
+
+    static func toGo(amount: Double, unit: String) -> String {
+        guard amount >= 0.05 else { return atGoal }
+        let rounded = abs(amount.rounded() - amount) < 0.05
+        return "\(String(format: rounded ? "%.0f" : "%.1f", amount)) \(unit) to go"
+    }
+
+    static func keep(value: String, unit: String, source: String) -> String {
+        "Keep \(value) \(unit), \(source)"
+    }
+
+    static func chartLabel(_ title: String) -> String {
+        "\(title), last 30 days"
+    }
 
     static func clashTitle(time: String) -> String {
         "Two weights at \(time)"

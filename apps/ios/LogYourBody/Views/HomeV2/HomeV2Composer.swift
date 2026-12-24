@@ -13,6 +13,8 @@ struct HomeV2Composer<Prompt: View>: View {
     var focus: FocusState<Bool>.Binding
     var onPlus: (() -> Void)?
     var onMic: (() -> Void)?
+    var plusIdentifier = "home_v2_composer_plus"
+    var plusLabel = HomeV2PartsCopy.add
     let onSubmit: () -> Void
     @ViewBuilder let prompt: () -> Prompt
 
@@ -33,8 +35,8 @@ struct HomeV2Composer<Prompt: View>: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(HomeV2PartsCopy.add)
-                    .accessibilityIdentifier("home_v2_composer_plus")
+                    .accessibilityLabel(plusLabel)
+                    .accessibilityIdentifier(plusIdentifier)
                 }
                 TextField(
                     "",
@@ -115,15 +117,23 @@ struct HomeV2ComposerPrompt<Action: View>: View {
     let text: String
     var isQuiet = false
     let identifier: String
+    /// Identifies the words alone, for a test or a receipt read back.
+    var textIdentifier: String?
+    /// What VoiceOver reads when it differs from the words ("Logged 181.0 lb for today").
+    var spokenText: String?
+    /// The part of the words drawn in ink on a quiet line, such as the typed value.
+    var emphasis: String?
     @ViewBuilder let action: () -> Action
 
     var body: some View {
         HStack(spacing: HomeV2Tokens.Space.row) {
-            Text(text)
+            label
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
                 .foregroundStyle(isQuiet ? HomeV2Tokens.Colors.secondary : HomeV2Tokens.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(spokenText ?? text)
+                .accessibilityIdentifier(textIdentifier ?? identifier + "_text")
             action()
         }
         .padding(.leading, HomeV2Tokens.Space.inset)
@@ -131,6 +141,15 @@ struct HomeV2ComposerPrompt<Action: View>: View {
         .frame(minHeight: HomeV2Tokens.Composer.height)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+extension HomeV2ComposerPrompt {
+    private var label: Text {
+        guard let emphasis, let range = text.range(of: emphasis) else { return Text(text) }
+        let before = String(text[..<range.lowerBound])
+        let after = String(text[range.upperBound...])
+        return Text("\(before)\(Text(emphasis).foregroundStyle(HomeV2Tokens.Colors.ink))\(after)")
     }
 }
 
