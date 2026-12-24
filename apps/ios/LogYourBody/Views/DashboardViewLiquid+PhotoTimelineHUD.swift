@@ -68,7 +68,10 @@ extension DashboardViewLiquid {
                 if isHomeV2CheckIn {
                     homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
                 } else {
-                    photoTimelineRootNavigation.padding(.horizontal, JovieTokens.screenInset).padding(.top, 8).padding(.bottom, 4)
+                    photoTimelineRootNavigation
+                        .padding(.horizontal, JovieTokens.screenInset)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
                 }
             }
             .readerWidth()

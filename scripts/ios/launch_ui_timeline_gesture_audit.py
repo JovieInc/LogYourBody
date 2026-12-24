@@ -17,7 +17,7 @@ def check_timeline_gestures(root: Path, hud_path: Path, hud: str, violations: li
     header = hud.split("private var photoTimelineRootNavigation: some View {", 1)[-1].split(
         "private var photoTimelineSwipe:", 1
     )[0]
-    title = header.split("VStack(spacing: 2) {", 1)[-1].split("if isHomeV2CheckIn {", 1)[0]
+    title = header.split("VStack(spacing: 2) {", 1)[-1].split("if isHomeChatExpanded {", 1)[0]
     gesture = re.compile(r"\.(?:gesture|simultaneousGesture|highPriorityGesture)\s*\(")
     if (gesture.search(header_call) or gesture.search(header.replace(title, ""))
             or ".gesture(photoTimelineSwipe)" not in title
