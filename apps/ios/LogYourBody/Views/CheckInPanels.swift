@@ -171,11 +171,20 @@ struct CheckInDoseBars: View {
                 }
             }
             .frame(height: CheckInLayout.doseBarsHeight, alignment: .bottom)
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                ForEach(axis.indices, id: \.self) { index in
-                    Text(axis[index])
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: axisAlignment(index))
+            // Every date when each fits its equal share, else the first and last.
+            ViewThatFits(in: .horizontal) {
+                HomeV2EqualCells {
+                    ForEach(axis.indices, id: \.self) { index in
+                        axisLabel(axis[index], alignment: axisAlignment(index))
+                    }
+                }
+                HStack(spacing: HomeV2Tokens.Space.tight) {
+                    if let first = axis.first {
+                        axisLabel(first, alignment: .leading)
+                    }
+                    if axis.count > 1, let last = axis.last {
+                        axisLabel(last, alignment: .trailing)
+                    }
                 }
             }
             .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
@@ -185,6 +194,12 @@ struct CheckInDoseBars: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(CheckInCopy.doseHistory)
         .accessibilityValue(summary)
+    }
+
+    private func axisLabel(_ text: String, alignment: Alignment) -> some View {
+        Text(text)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: alignment)
     }
 
     private func axisAlignment(_ index: Int) -> Alignment {
@@ -204,50 +219,57 @@ struct CheckInDoseChip: Equatable, Identifiable {
     var identifier: String { "checkin_dose_\(title)" }
 }
 
-/// The person's doses as text chips in equal cells; the chosen one sits on a pill.
+/// The person's doses as text chips in equal cells; the chosen one sits on a
+/// pill. When a chip cannot fit its equal cell the chips scroll at full width.
 struct CheckInDoseChips: View {
     let chips: [CheckInDoseChip]
     let onSelect: (Double) -> Void
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row.padding(.horizontal, HomeV2Tokens.Space.inset)
+            HomeV2EqualCells {
+                ForEach(chips) { chip in
+                    chipButton(chip)
+                }
+            }
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
             ScrollView(.horizontal, showsIndicators: false) {
-                row.fixedSize().padding(.horizontal, HomeV2Tokens.Space.inset)
+                HStack(spacing: 0) {
+                    ForEach(chips) { chip in
+                        chipButton(chip).fixedSize()
+                    }
+                }
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
             }
         }
     }
 
-    private var row: some View {
-        HStack(spacing: 0) {
-            ForEach(chips) { chip in
-                Button {
-                    onSelect(chip.dose)
-                } label: {
-                    Text(chip.title)
-                        .scaledSystemFont(
-                            size: HomeV2Tokens.TypeSize.body,
-                            weight: chip.isSelected ? .medium : .regular,
-                            relativeTo: .subheadline
-                        )
-                        .monospacedDigit()
-                        .foregroundStyle(chip.isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
-                        .lineLimit(1)
-                        .padding(.horizontal, HomeV2Tokens.Space.compact)
-                        .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
-                        .background {
-                            if chip.isSelected {
-                                Capsule().fill(HomeV2Tokens.Colors.composer)
-                            }
-                        }
-                        .frame(minHeight: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
+    private func chipButton(_ chip: CheckInDoseChip) -> some View {
+        Button {
+            onSelect(chip.dose)
+        } label: {
+            Text(chip.title)
+                .scaledSystemFont(
+                    size: HomeV2Tokens.TypeSize.body,
+                    weight: chip.isSelected ? .medium : .regular,
+                    relativeTo: .subheadline
+                )
+                .monospacedDigit()
+                .foregroundStyle(chip.isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, HomeV2Tokens.Space.compact)
+                .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
+                .background {
+                    if chip.isSelected {
+                        Capsule().fill(HomeV2Tokens.Colors.composer)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(chip.isSelected ? [.isSelected] : [])
-                .accessibilityIdentifier(chip.identifier)
-            }
+                .frame(minHeight: JovieTokens.minimumHitTarget)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chip.isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier(chip.identifier)
     }
 }
 
@@ -256,6 +278,7 @@ struct CheckInMedicineList: View {
     let choices: [CheckInMedicineChoice]
     let selected: String?
     let onSelect: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -275,12 +298,20 @@ struct CheckInMedicineList: View {
             onSelect(id)
         } label: {
             HStack(spacing: HomeV2Tokens.Space.row) {
-                Text(title)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let detail {
-                    Text(detail).foregroundStyle(HomeV2Tokens.Colors.secondary)
+                // At accessibility sizes the schedule moves under the name.
+                let text = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: HomeV2Tokens.Space.row))
+                text {
+                    Text(title)
+                        .foregroundStyle(HomeV2Tokens.Colors.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let detail {
+                        Text(detail)
+                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Image(systemName: "checkmark")
                     .font(.system(size: HomeV2Tokens.TypeSize.title, weight: .medium))
