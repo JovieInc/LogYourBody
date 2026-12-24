@@ -46,6 +46,8 @@ const redirectPages: Record<string, string> = {
   'changelog/page.tsx': '/',
   'download/android/page.tsx': '/download/ios',
 };
+// Noindex auth pages render a document but stay out of the marketing inventory (LYB-432).
+const noindexPages = ['signin/page.tsx'];
 
 function publicPages(directory = appRoot): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -57,6 +59,7 @@ function publicPages(directory = appRoot): string[] {
     }
     if (!/^page\.[jt]sx?$/.test(entry.name)) return [];
     if (redirectPages[relative] && /\bredirect\(/.test(readFileSync(file, 'utf8'))) return [];
+    if (noindexPages.includes(relative)) return [];
     return [relative];
   });
 }
@@ -145,6 +148,12 @@ describe('public route metadata contract (LYB-223)', () => {
       expect(getURLFromRedirectError(result)).toBe(destination);
     },
   );
+
+  it.each(noindexPages)('%s is titled and kept out of search indexes', (file) => {
+    const { metadata } = require(path.join(appRoot, file)) as { metadata: Metadata };
+    expect(metadata.title).toBeTruthy();
+    expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
 
   it('keeps hidden blog routes out of the public inventory', () => {
     expect(publicPages().filter((file) => file.includes('['))).toEqual([]);
