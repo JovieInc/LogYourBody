@@ -569,6 +569,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         add(geometry)
         XCTAssertLessThanOrEqual(nameRow.frame.maxY, birthdayRow.frame.minY, "The scaled name must not overlap Birthday.")
         assertNoLayoutAnomalies(in: app, context: "profile")
+        assertXXXLSettingsRowStacksItsValue(in: app, viewport: visibleViewport)
 
         app.closeYouPage()
         assertTimelineRootAppears(in: app, timeout: 8)
@@ -933,6 +934,33 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
         return candidates.contains { $0.exists }
+    }
+
+    /// The older settings rows behind your page stack their value under an unclipped title at XXXL.
+    private func assertXXXLSettingsRowStacksItsValue(in app: XCUIApplication, viewport: CGRect) {
+        let connections = app.buttons["settings_integrations_link"]
+        let window = app.windows.firstMatch
+        for _ in 0..<10 where !(connections.exists && viewport.contains(connections.frame) && connections.isHittable) {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+            start.press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(connections.isHittable, "Other connections is reachable at XXXL")
+        connections.tap()
+        let bar = app.navigationBars["Integrations"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 8))
+        let title = app.staticTexts["Export Data"]
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        for _ in 0..<8 where !(title.exists && title.isHittable) { list.swipeUp() }
+        let icon = app.images["doc.text"]
+        let value = app.staticTexts["CSV"]
+        XCTAssertTrue(title.exists && icon.exists && value.exists, "The Export row shows its icon, title and value")
+        XCTAssertLessThanOrEqual(icon.frame.maxX, title.frame.minX, "The scaled Export icon must not overlap its title.")
+        XCTAssertGreaterThanOrEqual(value.frame.minY, title.frame.maxY, "At XXXL the value sits under the title")
+        assertNoLayoutAnomalies(in: app, context: "connections")
+        bar.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8), "Back on your page")
     }
 
     private func navigateBack(in app: XCUIApplication) {
