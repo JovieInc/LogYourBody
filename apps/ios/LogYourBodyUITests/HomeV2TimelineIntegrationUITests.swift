@@ -151,10 +151,9 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let weight = app.staticTexts["home_v2_weight_value"].label
         app.buttons["home_v2_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.segmentedControls.firstMatch.buttons["Body Fat"].isSelected)
-        let field = app.textFields["Body fat percentage value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String, "15.8", "The sheet must use today's check-in")
+        XCTAssertTrue(app.checkInTab("body_fat").isSelected)
+        XCTAssertTrue(app.checkInValue("add_entry_body_fat_value").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.checkInText("add_entry_body_fat_value"), "15.8", "The sheet must use today's check-in")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(stage.waitForExistence(timeout: 5))
         XCTAssertEqual(caption.label, today)

@@ -69,6 +69,7 @@
 		D7B509EA4FE543A7A3E32A1F /* BodySpecAtomicImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435C11A63FEC409A966732E7 /* BodySpecAtomicImportTests.swift */; };
 		9A041FE1B8AF416FB7931540 /* DailyStepValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577B839EE95E4F09A47A27E0 /* DailyStepValidationTests.swift */; };
 		DB6F742008744039AA49CA01 /* HomeV2ShareRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6F742008744039AA49CA02 /* HomeV2ShareRecoveryUITests.swift */; };
+		E010E0247D409D9D3F108F89 /* CheckInUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A07CFCCC717E85A6356CEC /* CheckInUITestSupport.swift */; };
 		A62E114302EC00A5A0070201 /* HealthKitImportOwnershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62E114302EC00A5A0070202 /* HealthKitImportOwnershipTests.swift */; };
 		C23900000000000000000001 /* HealthImportIdempotencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23900000000000000000002 /* HealthImportIdempotencyTests.swift */; };
 		C2A400000000000000000015 /* HealthKitImportBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A400000000000000000016 /* HealthKitImportBatchTests.swift */; };
@@ -755,6 +756,7 @@
 		435C11A63FEC409A966732E7 /* BodySpecAtomicImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodySpecAtomicImportTests.swift; sourceTree = "<group>"; };
 		577B839EE95E4F09A47A27E0 /* DailyStepValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyStepValidationTests.swift; sourceTree = "<group>"; };
 		DB6F742008744039AA49CA02 /* HomeV2ShareRecoveryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeV2ShareRecoveryUITests.swift; sourceTree = "<group>"; };
+		76A07CFCCC717E85A6356CEC /* CheckInUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInUITestSupport.swift; sourceTree = "<group>"; };
 		A62E114302EC00A5A0070202 /* HealthKitImportOwnershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportOwnershipTests.swift; sourceTree = "<group>"; };
 		C23900000000000000000002 /* HealthImportIdempotencyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthImportIdempotencyTests.swift; sourceTree = "<group>"; };
 		C2A400000000000000000016 /* HealthKitImportBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitImportBatchTests.swift; sourceTree = "<group>"; };
@@ -2304,6 +2306,7 @@
 				E4BD849D58744A00A126F802 /* HomeV2LayoutUITests.swift */,
 				F1179AAA0000000000000002 /* HomeV2TimelineIntegrationUITests.swift */,
 				DB6F742008744039AA49CA02 /* HomeV2ShareRecoveryUITests.swift */,
+				76A07CFCCC717E85A6356CEC /* CheckInUITestSupport.swift */,
 			);
 			path = LogYourBodyUITests;
 			sourceTree = "<group>";
@@ -2965,6 +2968,7 @@
 				E4BD849D58744A00A126F801 /* HomeV2LayoutUITests.swift in Sources */,
 				F1179AAA0000000000000001 /* HomeV2TimelineIntegrationUITests.swift in Sources */,
 				DB6F742008744039AA49CA01 /* HomeV2ShareRecoveryUITests.swift in Sources */,
+				E010E0247D409D9D3F108F89 /* CheckInUITestSupport.swift in Sources */,
 				AD7D30B12E1490810072AA5B /* LogYourBodyUITests.swift in Sources */,
 				BEEBD28BAE7D75F643B57401 /* LogYourBodyUITests+DatedTimeline.swift in Sources */,
 				153A00000000000000000006 /* TrainingNumericScrubUITests.swift in Sources */,

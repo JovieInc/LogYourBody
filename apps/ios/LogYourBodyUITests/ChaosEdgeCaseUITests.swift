@@ -124,35 +124,27 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         try openAddEntrySheetFromHome(in: app)
         app.selectEmptyWeightEntry()
 
-        // The fixture pins imperial units, so the 70-660 lb range applies.
-        let invalidValues = ["0", "-1", "999999", "66.6666666", "not-a-number"]
-        let field = app.textFields["home_v2_log_sheet_value"]
-
-        for value in invalidValues {
-            XCTAssertTrue(field.waitForExistence(timeout: 5))
-            field.tap()
-            XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
-            clearText(in: field)
-            field.typeText(value)
-
-            let saveBar = app.buttons["home_v2_log_sheet_save"]
-            if saveBar.waitForExistence(timeout: 3), saveBar.isEnabled {
-                saveBar.tap()
+        // The fixture pins imperial units, so the 70-660 lb range applies. The
+        // keypad has no minus sign or letters and caps the digits it takes.
+        XCTAssertFalse(app.buttons["checkin_key_-"].exists, "A negative weight cannot be typed")
+        let cases: [(typed: String, shown: String, explains: Bool)] = [
+            ("0", "0", false), ("999999", "999", true), ("66.6666666", "66.6", true)
+        ]
+        let saveBar = app.buttons["home_v2_log_sheet_save"]
+        for item in cases {
+            app.clearCheckInValue()
+            app.pressCheckInKeys(item.typed)
+            XCTAssertEqual(app.checkInText(), item.shown, "The keypad keeps three whole digits and one decimal")
+            XCTAssertTrue(saveBar.waitForExistence(timeout: 3))
+            XCTAssertFalse(saveBar.isEnabled, "Value '\(item.shown)' is outside the valid range and must not save.")
+            if item.explains {
+                XCTAssertTrue(
+                    app.staticTexts["Weights go from 70 to 660 lb"].waitForExistence(timeout: 5),
+                    "Value '\(item.shown)' must show the range in place of the line under the number."
+                )
             }
-
-            XCTAssertFalse(
-                app.descendants(matching: .any)["home_v2_logged_sentence"].waitForExistence(timeout: 2),
-                "Value '\(value)' must not save; it is outside the valid range or non-numeric."
-            )
-            XCTAssertTrue(
-                app.staticTexts.matching(
-                    NSPredicate(format: "label BEGINSWITH %@", "Weight validation error")
-                ).firstMatch.waitForExistence(timeout: 5),
-                "Value '\(value)' must show a plain-language validation message."
-            )
-            field.tap()
-            clearText(in: field)
         }
+        XCTAssertFalse(app.descendants(matching: .any)["home_v2_logged_sentence"].exists)
 
         XCTAssertEqual(app.state, .runningForeground)
     }
@@ -166,27 +158,12 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
 
-        let detailsButton = app.buttons["home_v2_log_sheet_details"]
-        guard detailsButton.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Body fat and more tab is not reachable from this fixture.")
-        }
-        detailsButton.tap()
-        app.segmentedControls.firstMatch.buttons["Body Fat"].tap()
-
-        let bodyFatField = app.textFields.matching(
-            NSPredicate(format: "placeholderValue == '0.0'")
-        ).firstMatch
-        guard bodyFatField.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Body fat field is not reachable from this fixture.")
-        }
+        app.selectCheckInTab("body_fat")
+        let identifier = "add_entry_body_fat_value"
+        XCTAssertTrue(app.checkInValue(identifier).waitForExistence(timeout: 5))
 
         for value in ["0", "100", "101"] {
-            bodyFatField.tap()
-            XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
-            clearText(in: bodyFatField)
-            bodyFatField.typeText(value)
-            dismissKeyboardIfNeeded(in: app)
-
+            app.replaceCheckInValue(with: value, identifier: identifier)
             let saveButton = app.buttons["home_v2_log_sheet_save"]
             XCTAssertFalse(
                 saveButton.exists && saveButton.isEnabled,
@@ -205,11 +182,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         try openAddEntrySheetFromHome(in: app)
         app.selectEmptyWeightEntry()
 
-        let field = app.textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
-        field.typeText("201.5")
+        app.pressCheckInKeys("201.5")
+        XCTAssertEqual(app.checkInText(), "201.5")
 
         let saveBar = app.buttons["home_v2_log_sheet_save"]
         XCTAssertTrue(saveBar.waitForExistence(timeout: 3))
@@ -237,11 +211,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         try openAddEntrySheetFromHome(in: app)
         app.selectEmptyWeightEntry()
 
-        let field = app.textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the field.")
-        field.typeText("175.0")
+        app.pressCheckInKeys("175.0")
+        XCTAssertEqual(app.checkInText(), "175.0")
 
         let saveBar = app.buttons["home_v2_log_sheet_save"]
         XCTAssertTrue(saveBar.waitForExistence(timeout: 3))
@@ -502,7 +473,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 8))
         XCTAssertTrue(prompt.isHittable)
         prompt.tap()
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.checkInTab("glp1").waitForExistence(timeout: 10))
 
         let notesField = app.textFields["GLP-1 dose notes"]
         guard notesField.waitForExistence(timeout: 5) else {
@@ -649,14 +620,9 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         try openAddEntrySheetFromHome(in: app)
         app.selectEmptyWeightEntry()
 
-        let field = app.textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 8))
-        field.tap()
-        XCTAssertTrue(waitForKeyboard(in: app), "Keyboard did not appear after tapping the weight field.")
-
         let window = app.windows.firstMatch.frame
-        let keyboardTop = app.keyboards.firstMatch.frame.minY
-        for identifier in ["home_v2_log_sheet_minus", "home_v2_log_sheet_plus", "home_v2_log_sheet_save"] {
+        let keys = ["checkin_key_1", "checkin_key_decimal", "checkin_key_0", "checkin_key_delete"]
+        for identifier in keys + ["home_v2_log_sheet_unit", "home_v2_log_sheet_save"] {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.waitForExistence(timeout: 5), identifier)
             let frame = control.frame
@@ -664,10 +630,10 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(frame.width, 44, "\(identifier) \(frame)")
             XCTAssertGreaterThanOrEqual(frame.height, 44, "\(identifier) \(frame)")
         }
-        XCTAssertLessThanOrEqual(
-            app.buttons["home_v2_log_sheet_save"].frame.maxY, keyboardTop,
-            "The keyboard must not cover Save"
-        )
+        let save = app.buttons["home_v2_log_sheet_save"].frame
+        for identifier in keys {
+            XCTAssertFalse(save.intersects(app.buttons[identifier].frame), "Save must not cover \(identifier)")
+        }
     }
 
     // MARK: - 14. Arabic locale renders the root with a hittable composer
@@ -816,11 +782,13 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         swipeUntilHittable(prompt, in: app)
         prompt.tap()
 
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 10))
-        let addMedication = app.buttons["Add medication"]
+        let question = app.staticTexts["Which one do you take?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        let addMedication = app.buttons["checkin_medicine_something_else"]
         XCTAssertTrue(addMedication.waitForExistence(timeout: 5))
         swipeUntilHittable(addMedication, in: app)
         addMedication.tap()
+        app.buttons["add_entry_save_button"].tap()
 
         let sheetBar = app.navigationBars["Select GLP-1"]
         XCTAssertTrue(sheetBar.waitForExistence(timeout: 8))
@@ -838,7 +806,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(saveFrame.width, 44, "Cancel \(cancelFrame) save \(saveFrame)")
         XCTAssertGreaterThanOrEqual(saveFrame.height, 44, "Cancel \(cancelFrame) save \(saveFrame)")
         cancel.tap()
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 5))
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
         XCTAssertFalse(sheetBar.exists)
     }
 

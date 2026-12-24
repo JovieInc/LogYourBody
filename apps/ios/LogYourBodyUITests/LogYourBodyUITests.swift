@@ -478,14 +478,12 @@ final class LogYourBodyUITests: XCTestCase {
         logWeight.tap()
         app.selectEmptyWeightEntry()
 
-        let weightField = app.textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
-        weightField.tap()
-        weightField.typeText("182.4")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.pressCheckInKeys("182.4")
+        XCTAssertEqual(app.checkInText(), "182.4")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The check-in keypad replaces the system keyboard")
 
         let saveButton = app.buttons["home_v2_log_sheet_save"]
-        XCTAssertTrue(saveButton.isHittable, "Save must stay above the keyboard")
+        XCTAssertTrue(saveButton.isHittable, "Save must stay visible with the keypad up")
         XCTAssertTrue(saveButton.isEnabled)
         saveButton.tap()
 
@@ -504,12 +502,9 @@ final class LogYourBodyUITests: XCTestCase {
         logWeight.tap()
         app.selectEmptyWeightEntry()
 
-        let weightField = app.textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 8))
-        weightField.tap()
-        weightField.typeText("999")
+        app.pressCheckInKeys("999")
 
-        let validationMessage = app.staticTexts["Weight validation error: Enter a weight between 70 and 660 lbs"]
+        let validationMessage = app.staticTexts["Weights go from 70 to 660 lb"]
         XCTAssertTrue(validationMessage.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["home_v2_log_sheet_save"].isEnabled)
     }
@@ -2070,20 +2065,22 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(prompt.isHittable)
         prompt.tap()
 
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Zepbound"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.checkInTab("glp1").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.checkInTab("glp1").isSelected)
+        let medicine = app.buttons["glp1_dose_caption"]
+        XCTAssertTrue(medicine.waitForExistence(timeout: 10))
+        XCTAssertTrue(medicine.label.hasPrefix("Zepbound"), medicine.label)
         let selectedDose = app.descendants(matching: .any)["glp1_dose_picker"]
         XCTAssertTrue(selectedDose.waitForExistence(timeout: 10))
         XCTAssertTrue((selectedDose.value as? String)?.contains("5 mg/week") == true)
-        let lastLoggedDose = app.descendants(matching: .any)["glp1_last_logged_dose_status"]
-        XCTAssertTrue(lastLoggedDose.waitForExistence(timeout: 10))
-        XCTAssertTrue(lastLoggedDose.label.contains("5 mg/week"))
+        XCTAssertTrue(medicine.label.contains("same as last week"), "The tab starts on the last logged dose")
+        XCTAssertTrue(app.buttons["checkin_dose_5"].isSelected)
         XCTAssertTrue(app.descendants(matching: .any)["glp1DoseHistorySection"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.switches["Rest day"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["GLP-1 dose notes"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Delete dose"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Save GLP-1"].exists)
+        XCTAssertEqual(app.buttons["add_entry_save_button"].label, "Save")
     }
 
     func testGlp1DoseDeleteCancelLeavesTheSeededDose() throws {
@@ -2099,7 +2096,7 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilExists(prompt, in: app)
         scrollUntilHittable(prompt, in: app)
         prompt.tap()
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.checkInTab("glp1").waitForExistence(timeout: 10))
 
         let delete = app.buttons["Delete dose"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 8))
@@ -2143,13 +2140,16 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(prompt.isHittable)
         prompt.tap()
 
-        XCTAssertTrue(app.staticTexts["Log GLP-1 dose"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Which one do you take?"].waitForExistence(timeout: 10))
 
-        let addMedication = app.buttons["Add medication"]
+        let addMedication = app.buttons["checkin_medicine_something_else"]
         XCTAssertTrue(addMedication.waitForExistence(timeout: 5))
         scrollUntilHittable(addMedication, in: app)
         XCTAssertTrue(addMedication.isHittable)
         addMedication.tap()
+        let next = app.buttons["add_entry_save_button"]
+        XCTAssertEqual(next.label, "Next")
+        next.tap()
 
         XCTAssertTrue(app.staticTexts["Select GLP-1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Save medication"].waitForExistence(timeout: 5))
@@ -3615,11 +3615,9 @@ final class LogYourBodyUITests: XCTestCase {
 
         plus.tap()
         app.buttons["composer_log_body_fat"].tap()
-        XCTAssertTrue(app.navigationBars["Body fat"].waitForExistence(timeout: 5))
-        let bodyFatField = app.textFields.matching(
-            NSPredicate(format: "label == %@", "Body fat percentage value")
-        ).firstMatch
-        XCTAssertTrue(bodyFatField.exists)
+        XCTAssertTrue(app.checkInTab("body_fat").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.checkInTab("body_fat").isSelected)
+        XCTAssertTrue(app.checkInValue("add_entry_body_fat_value").exists)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertEqual(composer.value as? String, draft)
@@ -3820,9 +3818,8 @@ final class LogYourBodyUITests: XCTestCase {
 
         logWeight.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8))
-        let plus = app.buttons["home_v2_log_sheet_plus"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 5))
-        plus.tap()
+        app.selectCheckInTab("weight")
+        app.stepCheckInWeightUp()
         app.buttons["home_v2_log_sheet_save"].tap()
 
         XCTAssertTrue(
@@ -3902,11 +3899,9 @@ final class LogYourBodyUITests: XCTestCase {
             app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8),
             "Log weight opens the sheet"
         )
-        let plus = app.buttons["home_v2_log_sheet_plus"]
-        app.segmentedControls.firstMatch.buttons["Weight"].tap()
-        XCTAssertTrue(plus.waitForExistence(timeout: 5))
-        plus.tap()
-        XCTAssertTrue(app.buttons["home_v2_log_sheet_details"].exists, "Optional detail sits behind one disclosure")
+        app.selectCheckInTab("weight")
+        app.stepCheckInWeightUp()
+        XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists, "The day sits in the header, out of the way")
         attachScreenshot(named: "home-v2-log-sheet", from: app)
         app.buttons["home_v2_log_sheet_save"].tap()
 
@@ -4009,19 +4004,20 @@ final class LogYourBodyUITests: XCTestCase {
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
         logWeight.tap()
-        let datePicker = app.datePickers.firstMatch
-        XCTAssertTrue(datePicker.waitForExistence(timeout: 8))
-        datePicker.tap()
+        let dateTile = app.buttons["home_v2_log_sheet_date"]
+        XCTAssertTrue(dateTile.waitForExistence(timeout: 8))
+        dateTile.tap()
 
         let calendar = Calendar.current
         let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: Date()))
         if calendar.component(.day, from: Date()) == 1 {
-            app.buttons["Previous Month"].tap()
+            app.buttons["checkin_calendar_previous"].tap()
         }
-        let day = app.staticTexts[String(calendar.component(.day, from: yesterday))].firstMatch
+        let day = app.buttons["checkin_day_\(calendar.component(.day, from: yesterday))"]
         XCTAssertTrue(day.waitForExistence(timeout: 5))
         day.tap()
-        app.buttons["home_v2_log_sheet_plus"].tap()
+        app.selectCheckInTab("weight")
+        app.stepCheckInWeightUp()
         app.buttons["home_v2_log_sheet_save"].tap()
 
         XCTAssertTrue(logWeight.waitForExistence(timeout: 10), "Saving another day returns without a today receipt")
@@ -4129,13 +4125,8 @@ final class LogYourBodyUITests: XCTestCase {
         let logWeight = app.buttons["home_v2_log_weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 8))
         logWeight.tap()
-        let weightEntry = app.segmentedControls["Entry type selector"].buttons["Weight"]
-        XCTAssertTrue(weightEntry.waitForExistence(timeout: 5))
-        weightEntry.tap()
-        let plus = app.buttons["home_v2_log_sheet_plus"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 5))
-        plus.tap()
-        let savedValue = try XCTUnwrap(app.textFields["Weight value"].value as? String)
+        app.selectCheckInTab("weight")
+        let savedValue = app.stepCheckInWeightUp()
         XCTAssertNotEqual(savedValue, originalValue)
         app.buttons["home_v2_log_sheet_save"].tap()
         let done = app.buttons["home_v2_done"]
