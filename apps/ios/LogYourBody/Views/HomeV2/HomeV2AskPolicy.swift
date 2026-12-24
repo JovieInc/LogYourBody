@@ -8,6 +8,11 @@ enum HomeV2AskCopy {
     static let title = "Ask"
     static let deleteChat = "Delete chat"
     static let composerPlaceholder = "Ask, or type a number"
+
+    /// The field's placeholder keeps to one line, so the largest text sizes use Today's short words.
+    static func placeholder(isAccessibilitySize: Bool) -> String {
+        isAccessibilitySize ? HomeV2TodayCopy.shortPlaceholder : composerPlaceholder
+    }
     static let proofMarker = "Proof"
     static let close = "Close"
     static let back = "Back"

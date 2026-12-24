@@ -64,6 +64,9 @@ final class HomeV2AskPolicyTests: XCTestCase {
 
     func testAskOffersToLogATypedNumber() {
         XCTAssertEqual(HomeV2AskCopy.composerPlaceholder, "Ask, or type a number")
+        XCTAssertEqual(HomeV2AskCopy.placeholder(isAccessibilitySize: false), "Ask, or type a number")
+        XCTAssertEqual(HomeV2AskCopy.placeholder(isAccessibilitySize: true), "Ask, or type",
+                       "The one-line placeholder is never cut off at the largest text sizes")
         XCTAssertNotNil(HomeV2TodayPolicy.logOffer(for: "181.4", system: .imperial, locale: Locale(identifier: "en_US")))
         XCTAssertNil(HomeV2TodayPolicy.logOffer(for: "how is my week?", system: .imperial))
     }

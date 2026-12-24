@@ -1144,7 +1144,9 @@ struct ChatTabView: View {
             }
 
             TextField(
-                usesHomeV2Style ? HomeV2AskCopy.composerPlaceholder : "Message LogYourBody",
+                usesHomeV2Style
+                    ? HomeV2AskCopy.placeholder(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                    : "Message LogYourBody",
                 text: $chatSession.draft,
                 axis: .vertical
             )
