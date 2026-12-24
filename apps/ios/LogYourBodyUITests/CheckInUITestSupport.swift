@@ -43,7 +43,16 @@ extension XCUIApplication {
         for _ in 0..<checkInText(identifier).count {
             delete.tap()
         }
-        XCTAssertEqual(checkInText(identifier), "")
+        XCTAssertTrue(waitForCheckInText("", identifier: identifier), "The prefilled reading must be removed before typing")
+    }
+
+    /// Waits for the number to read `text`; a snapshot right after a key can lag.
+    func waitForCheckInText(_ text: String, identifier: String = checkInValueIdentifier) -> Bool {
+        let expected = text.isEmpty ? "Empty" : text
+        let entered = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expected), object: checkInValue(identifier)
+        )
+        return XCTWaiter.wait(for: [entered], timeout: 5) == .completed
     }
 
     /// Types a new number over the current one.
@@ -51,7 +60,7 @@ extension XCUIApplication {
         XCTAssertTrue(checkInValue(identifier).waitForExistence(timeout: 8))
         clearCheckInValue(identifier)
         pressCheckInKeys(text)
-        XCTAssertEqual(checkInText(identifier), text)
+        XCTAssertTrue(waitForCheckInText(text, identifier: identifier), "The keypad entered \(text)")
     }
 
     /// One 0.1 step above the prefilled weight, typed on the keypad.

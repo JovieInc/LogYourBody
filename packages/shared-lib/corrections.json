@@ -8758,7 +8758,7 @@
     },
     "guard": {
       "path": "apps/ios/LogYourBodyUITests/CheckInUITestSupport.swift",
-      "anchor": "XCTAssertEqual(checkInText(identifier), \"\")"
+      "anchor": "XCTAssertTrue(waitForCheckInText(\"\", identifier: identifier)"
     },
     "level": "codebase",
     "ruleId": "code-prevention"

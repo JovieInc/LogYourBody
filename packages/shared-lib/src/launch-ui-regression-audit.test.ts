@@ -159,34 +159,44 @@ it('waits for exact metric text and Save readiness before testing Home check-in 
   expect(readiness).toContain('NSPredicate(format: "enabled == true AND hittable == true")');
   expect(readiness).toContain('evaluatedWith: save');
   expect(readiness).toContain('XCTWaiter.wait(for: [ready], timeout: 5), .completed');
-  const replacement = method('replacePrefilledText');
-  expect(replacement).toContain('XCTAssertTrue(isFieldCleared(field),');
-  expect(replacement.indexOf('XCTAssertTrue(isFieldCleared(field),')).toBeLessThan(
-    replacement.indexOf('field.typeText(replacement)'),
+  // LYB-433 replaced the text fields with the check-in keypad. The shared
+  // helper must still prove the prefilled reading is gone before typing, then
+  // wait for the exact typed value rather than an immediate snapshot.
+  const support = readFileSync(
+    new URL('../../../apps/ios/LogYourBodyUITests/CheckInUITestSupport.swift', import.meta.url),
+    'utf8',
   );
-  expect(replacement).toContain('NSPredicate(format: "value == %@", replacement)');
-  expect(replacement).toContain('XCTWaiter.wait(for: [entered], timeout: 5), .completed');
-  // Run 43636675575: the trailing inset never focused the padded body-fat field,
-  // so delete keys failed before either body-fat case could save.
-  const trailingTap = replacement.indexOf('trailing.tap()');
-  const focusProbe = replacement.indexOf('hasKeyboardFocus == true');
-  const centerTap = replacement.indexOf('field.tap()');
-  const deleteCall = replacement.indexOf('deletePrefilledText(existing, in: field)');
-  expect(trailingTap).toBeGreaterThan(-1);
-  expect(focusProbe).toBeGreaterThan(trailingTap);
-  expect(centerTap).toBeGreaterThan(focusProbe);
-  expect(deleteCall).toBeGreaterThan(centerTap);
-  expect(method('deletePrefilledText')).toContain('count: max(existing.count, 8)');
+  const helper = (name: string) =>
+    support
+      .split(`func ${name}(`)[1]
+      ?.split(/\n {4}(?:@discardableResult\n {4})?(?:private )?func /)[0] ?? '';
+  const waitForText = helper('waitForCheckInText');
+  expect(waitForText).toContain('NSPredicate(format: "value == %@", expected)');
+  expect(waitForText).toContain('XCTWaiter.wait(for: [entered], timeout: 5) == .completed');
+  // Run 43636675575: keys sent before the field was ready were lost, so the
+  // clear must be proven before any key of the new reading is pressed.
+  const clear = helper('clearCheckInValue');
+  expect(clear).toContain('delete.tap()');
+  expect(clear).toContain('XCTAssertTrue(waitForCheckInText("", identifier: identifier)');
+  const replacement = helper('replaceCheckInValue');
+  const clearCall = replacement.indexOf('clearCheckInValue(identifier)');
+  const typeCall = replacement.indexOf('pressCheckInKeys(text)');
+  const enteredCheck = replacement.indexOf(
+    'XCTAssertTrue(waitForCheckInText(text, identifier: identifier)',
+  );
+  expect(clearCall).toBeGreaterThan(-1);
+  expect(typeCall).toBeGreaterThan(clearCall);
+  expect(enteredCheck).toBeGreaterThan(typeCall);
   for (const name of [
     'testLogSheetEditsUnitsWithKeyboardAndCancelsWithoutChangingHome',
     'testBodyFatCheckInRefreshesDataHeroWithoutSavingWeight',
     'testBodyFatEditorAtLargestTextPreservesMethodUntilExplicitSelection',
   ]) {
     const body = method(name);
-    expect(body).toContain('replacePrefilledText(');
+    expect(body).toContain('replaceCheckInValue(');
     expect(body).toContain('assertSaveReady(save)');
-    expect(body).not.toContain('field.typeText(');
-    expect(body.indexOf('replacePrefilledText(')).toBeLessThan(
+    expect(body).not.toContain('typeText(');
+    expect(body.indexOf('replaceCheckInValue(')).toBeLessThan(
       body.indexOf('assertSaveReady(save)'),
     );
     if (body.includes('save.tap()')) {
