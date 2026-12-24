@@ -86,10 +86,9 @@ extension LogYourBodyUITests {
         XCTAssertTrue(saved.waitForExistence(timeout: 8))
         XCTAssertTrue(saved.label.contains("2099-12-28"))
         next.tap()
-        let weight = app.textFields["Weight value"]
+        let weight = app.checkInValue("add_entry_weight_value")
         XCTAssertTrue(weight.waitForExistence(timeout: 8))
-        weight.tap()
-        weight.typeText("172")
+        app.pressCheckInKeys("172")
         app.buttons["add_entry_save_button"].tap()
         XCTAssertTrue(app.buttons["dated_timeline_outcome"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["dated_timeline_outcome"].label.contains("2099-12-28"))
@@ -173,7 +172,7 @@ extension LogYourBodyUITests {
             app.buttons["launch_outcome_cancel"].tap()
             XCTAssertTrue(surface.exists || surface.waitForExistence(timeout: 8), state)
         case "denial", "no-data", "stale", "conflicting":
-            let weight = app.textFields["Weight value"]
+            let weight = app.checkInValue("add_entry_weight_value")
             XCTAssertTrue(weight.exists || weight.waitForExistence(timeout: 8), state)
             app.buttons["Cancel"].tap()
             XCTAssertTrue(surface.exists || surface.waitForExistence(timeout: 8), state)
@@ -208,7 +207,7 @@ extension LogYourBodyUITests {
         action.tap()
         switch state {
         case "denial", "no-data", "stale", "conflicting":
-            let weight = app.textFields["Weight value"]
+            let weight = app.checkInValue("add_entry_weight_value")
             XCTAssertTrue(weight.exists || weight.waitForExistence(timeout: 5), state)
             app.buttons["Cancel"].tap()
         case "offline":
@@ -243,10 +242,9 @@ extension LogYourBodyUITests {
         XCTAssertTrue(offline.waitForExistence(timeout: 8))
         XCTAssertFalse(app.descendants(matching: .any)["dated_stats_drift"].exists)
         app.buttons["launch_next_action"].tap()
-        let weight = app.textFields["Weight value"]
+        let weight = app.checkInValue("add_entry_weight_value")
         XCTAssertTrue(weight.waitForExistence(timeout: 8))
-        weight.tap()
-        weight.typeText("172")
+        app.pressCheckInKeys("172")
         app.buttons["add_entry_save_button"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["dated_stats_offline"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any)["dated_stats_measurement"].label.contains("kg"))
@@ -295,10 +293,9 @@ extension LogYourBodyUITests {
         app.buttons["progress_photo_attach_cancel_button"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 8), "Cancelling an optional import keeps the outcome")
         next.tap()
-        let weight = app.textFields["Weight value"]
+        let weight = app.checkInValue("add_entry_weight_value")
         XCTAssertTrue(weight.waitForExistence(timeout: 8), "Offline and optional access cannot block manual entry")
-        weight.tap()
-        weight.typeText("172")
+        app.pressCheckInKeys("172")
         app.buttons["add_entry_save_button"].tap()
         XCTAssertTrue(saved.waitForExistence(timeout: 8))
         XCTAssertTrue(app.descendants(matching: .any)["dated_timeline_provenance"].waitForExistence(timeout: 8))

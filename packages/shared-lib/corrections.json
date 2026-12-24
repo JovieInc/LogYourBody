@@ -8749,7 +8749,7 @@
     "fingerprint": "body-fat-field-recovers-keyboard-focus",
     "source": "https://github.com/JovieInc/LogYourBody/actions/runs/43636675575",
     "correction": "LYB-214: Scheduled diagnostic run 43636675575 on main fails testBodyFatCheckInRefreshesDataHeroWithoutSavingWeight and testBodyFatEditorAtLargestTextPreservesMethodUntilExplicitSelection at HomeV2LayoutUITests.swift:493. The trailing inset tap never gives the padded, center-aligned body-fat field keyboard focus, so delete keys fail before Save. The other five selected cases pass.",
-    "mechanization": "Keep the trailing tap for trailing-aligned readings, then require keyboard focus and tap the field center when that inset misses. Delete at least eight characters, matching the previously passing center-tap clear, before the existing select-and-delete fallback. Extend the required launch UI regression source guard to reject a helper that deletes before focus is proven. The guard fails on the previous helper and passes after the repair. Preserve every selected identity, save outcome, provenance and unchanged-weight assertion, per-test allowance, command cap, one-attempt policy and nonqualifying receipt contract. Machine: built apps/ios/LogYourBodyUITests/HomeV2LayoutUITests.swift. Native execution of the seven-case diagnostic remains for macOS CI; the harness owns pushing and PR updates.",
+    "mechanization": "Keep the trailing tap for trailing-aligned readings, then require keyboard focus and tap the field center when that inset misses. Delete at least eight characters, matching the previously passing center-tap clear, before the existing select-and-delete fallback. Extend the required launch UI regression source guard to reject a helper that deletes before focus is proven. The guard fails on the previous helper and passes after the repair. Preserve every selected identity, save outcome, provenance and unchanged-weight assertion, per-test allowance, command cap, one-attempt policy and nonqualifying receipt contract. Machine: built apps/ios/LogYourBodyUITests/HomeV2LayoutUITests.swift. Native execution of the seven-case diagnostic remains for macOS CI; the harness owns pushing and PR updates. LYB-433 replaced the body-fat text field with the check-in keypad, so the guard moved to the keypad clear helper, which proves the reading is empty before any key is typed.",
     "classification": {
       "codebase": {
         "feasible": true,
@@ -8757,8 +8757,8 @@
       }
     },
     "guard": {
-      "path": "apps/ios/LogYourBodyUITests/HomeV2LayoutUITests.swift",
-      "anchor": "hasKeyboardFocus == true"
+      "path": "apps/ios/LogYourBodyUITests/CheckInUITestSupport.swift",
+      "anchor": "XCTAssertTrue(waitForCheckInText(\"\", identifier: identifier)"
     },
     "level": "codebase",
     "ruleId": "code-prevention"

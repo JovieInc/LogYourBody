@@ -56,9 +56,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
         selectWeightEntry(in: app)
         capture(app, named: "single-log-weight-heading")
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "Log weight")).count, 1)
-        XCTAssertTrue(app.segmentedControls.firstMatch.exists)
-        XCTAssertTrue(app.buttons["home_v2_log_sheet_plus"].exists)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "home_v2_log_sheet").count, 1)
+        XCTAssertTrue(app.checkInTab("body_fat").exists)
+        XCTAssertTrue(app.buttons["checkin_key_1"].exists)
         XCTAssertTrue(app.buttons["home_v2_log_sheet_save"].exists)
     }
 
@@ -67,9 +67,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         let originalWeight = app.staticTexts["home_v2_weight_value"].label
         app.buttons["home_v2_log_weight"].tap()
         selectWeightEntry(in: app)
-        let field = app.textFields["home_v2_log_sheet_value"]
+        let field = app.checkInValue()
         XCTAssertTrue(field.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.datePickers["home_v2_log_sheet_date"].exists)
+        XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists)
         capture(app, named: "polished-log-weight-compact")
 
         let unit = app.buttons["home_v2_log_sheet_unit"]
@@ -79,17 +79,16 @@ final class HomeV2LayoutUITests: XCTestCase {
             "The value and unit must sit side by side without drawing over each other"
         )
         XCTAssertEqual(app.buttons["home_v2_log_sheet_save"].label, "Save")
-        selectMenuOption("kg", from: unit, in: app)
+        unit.tap()
         XCTAssertEqual(unit.value as? String, "kg")
-        selectMenuOption("lbs", from: unit, in: app)
-        XCTAssertEqual(unit.value as? String, "lbs")
+        unit.tap()
+        XCTAssertEqual(unit.value as? String, "lb")
 
-        replacePrefilledText("182.4", in: field)
-        XCTAssertEqual(field.value as? String, "182.4")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.replaceCheckInValue(with: "182.4")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The check-in keypad replaces the system keyboard")
         let save = app.buttons["home_v2_log_sheet_save"]
         assertSaveReady(save)
-        XCTAssertLessThanOrEqual(save.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        XCTAssertFalse(save.frame.intersects(app.buttons["checkin_key_delete"].frame), "Save never covers the keypad")
         capture(app, named: "polished-log-weight-keyboard")
 
         app.buttons["Cancel"].tap()
@@ -102,13 +101,13 @@ final class HomeV2LayoutUITests: XCTestCase {
         let app = launch(photo: false, state: "Offline", largestText: true)
         app.buttons["home_v2_log_weight"].tap()
         selectWeightEntry(in: app)
-        let field = app.textFields["home_v2_log_sheet_value"]
+        let field = app.checkInValue()
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         XCTAssertTrue(field.isHittable)
         capture(app, named: "polished-log-weight-largest-text")
 
         let scroll = app.scrollViews["home_v2_log_sheet_content"]
-        let details = app.buttons["home_v2_log_sheet_details"]
+        let details = app.buttons["checkin_key_delete"]
         for _ in 0..<6 where !details.isHittable || !scroll.frame.contains(details.frame) {
             scroll.swipeUp()
         }
@@ -118,8 +117,8 @@ final class HomeV2LayoutUITests: XCTestCase {
         XCTAssertTrue(save.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame))
         capture(app, named: "polished-log-weight-largest-text-scrolled")
-        details.tap()
-        XCTAssertTrue(app.staticTexts["Enter body fat percentage"].waitForExistence(timeout: 5))
+        app.selectCheckInTab("body_fat")
+        XCTAssertTrue(app.checkInValue("add_entry_body_fat_value").waitForExistence(timeout: 5))
     }
 
     func testEditorialCardKeepsFullBleedGeometryWithPhotoDataAndNoMeasurements() {
@@ -277,8 +276,7 @@ final class HomeV2LayoutUITests: XCTestCase {
         let weight = app.staticTexts["home_v2_weight_value"].label
         app.buttons["home_v2_log_weight"].tap()
         assertBodyFatEntry(in: app, expected: "15.8")
-        let field = app.textFields["Body fat percentage value"]
-        replacePrefilledText("17.0", in: field)
+        app.replaceCheckInValue(with: "17.0", identifier: "add_entry_body_fat_value")
         let save = app.buttons["home_v2_log_sheet_save"]
         assertSaveReady(save)
         save.tap()
@@ -334,20 +332,19 @@ final class HomeV2LayoutUITests: XCTestCase {
             assertSheetControlReachable(method, in: app, screenshot: "body-fat-ax5-method-before-\(value)")
             XCTAssertEqual(method.value as? String, "Entered by you")
             if changesMethod {
-                selectMenuOption("DEXA", from: method, in: app)
+                method.tap()
+                selectSheetChoice(app.buttons["checkin_source_dexa"], in: app)
                 XCTAssertEqual(method.value as? String, "DEXA")
             }
-            let field = app.textFields["Body fat percentage value"]
+            let field = app.checkInValue("add_entry_body_fat_value")
             assertSheetControlReachable(field, in: app, screenshot: "body-fat-ax5-value-\(value)")
-            replacePrefilledText(value, in: field)
-            capture(app, named: "body-fat-ax5-keyboard-\(value)")
+            app.replaceCheckInValue(with: value, identifier: "add_entry_body_fat_value")
+            assertSheetControlReachable(field, in: app, screenshot: "body-fat-ax5-keypad-\(value)")
             let save = app.buttons["home_v2_log_sheet_save"]
-            XCTAssertEqual(save.label, "Save Body Fat")
+            XCTAssertEqual(save.label, "Save")
             assertSaveReady(save)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame))
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-            XCTAssertLessThanOrEqual(save.frame.maxY, app.keyboards.firstMatch.frame.minY)
-            XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY)
+            XCTAssertFalse(app.keyboards.firstMatch.exists, "The check-in keypad replaces the system keyboard")
             XCTAssertLessThanOrEqual(field.frame.maxY, save.frame.minY, "Save must not cover the edited reading")
             let viewport = app.scrollViews["add_entry_content"].frame
             XCTAssertTrue(viewport.contains(field.frame), "The full styled field must be inside the scroll viewport: \(field.frame), \(viewport)")
@@ -365,19 +362,20 @@ final class HomeV2LayoutUITests: XCTestCase {
     }
 
     private func assertBodyFatDateCanOpenWithoutChangingValue(in app: XCUIApplication) {
-        // The opened calendar must dismiss when the sheet title is tapped.
-        // The date picker's own frame must then fit above Save. The modal
-        // calendar container is not the Save button, and it must not remain
-        // the date picker's frame.
-        let picker = app.datePickers.firstMatch
-        assertSheetControlReachable(picker, in: app, screenshot: "body-fat-ax5-date-before")
-        let originalValue = picker.value as? String
+        // The date tile opens the calendar in place of the keypad; tapping it
+        // again closes it without changing the day or the reading.
+        let tile = app.buttons["home_v2_log_sheet_date"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 5) && tile.isHittable)
+        let originalValue = tile.value as? String
+        let reading = app.checkInText("add_entry_body_fat_value")
         XCTAssertNotNil(originalValue)
-        picker.tap()
+        tile.tap()
+        XCTAssertTrue(app.buttons["checkin_calendar_previous"].waitForExistence(timeout: 5))
         capture(app, named: "body-fat-ax5-date-open")
-        app.staticTexts["home_v2_log_sheet"].tap()
-        XCTAssertEqual(picker.value as? String, originalValue, "Opening the calendar must preserve the selected day")
-        assertSheetControlReachable(picker, in: app, screenshot: "body-fat-ax5-date-dismissed")
+        tile.tap()
+        XCTAssertEqual(tile.value as? String, originalValue, "Opening the calendar must preserve the selected day")
+        XCTAssertEqual(app.checkInText("add_entry_body_fat_value"), reading)
+        XCTAssertTrue(app.buttons["checkin_calendar_previous"].waitForNonExistence(timeout: 5))
     }
 
     private func assertSheetControlReachable(_ target: XCUIElement, in app: XCUIApplication, screenshot: String) {
@@ -400,49 +398,19 @@ final class HomeV2LayoutUITests: XCTestCase {
 
     private func assertBodyFatEntry(in app: XCUIApplication, expected: String) {
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.segmentedControls.firstMatch.buttons["Body Fat"].isSelected)
-        let field = app.textFields["Body fat percentage value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String, expected)
+        XCTAssertTrue(app.checkInTab("body_fat").isSelected)
+        XCTAssertTrue(app.checkInValue("add_entry_body_fat_value").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.checkInText("add_entry_body_fat_value"), expected)
         let method = app.descendants(matching: .any).matching(identifier: "home_v2_body_fat_method").firstMatch
         XCTAssertTrue(method.waitForExistence(timeout: 5))
         XCTAssertEqual(method.value as? String, "Entered by you")
     }
 
     private func selectWeightEntry(in app: XCUIApplication) {
-        let segment = app.segmentedControls.firstMatch.buttons["Weight"]
+        let segment = app.checkInTab("weight")
         XCTAssertTrue(segment.waitForExistence(timeout: 8))
         segment.tap()
         XCTAssertTrue(segment.isSelected)
-    }
-
-    private func selectMenuOption(_ label: String, from control: XCUIElement, in app: XCUIApplication) {
-        XCTAssertTrue(control.isHittable)
-        // Accessibility text lists every method in the sheet. A popover menu
-        // at that size only showed the current value, then a scroll dismissed it.
-        let sheetChoice = app.scrollViews["add_entry_content"].buttons[label]
-        if sheetChoice.exists {
-            selectSheetChoice(sheetChoice, in: app)
-            return
-        }
-        control.tap()
-        let menu = app.collectionViews.containing(.button, identifier: label).firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        let option = menu.buttons[label]
-        XCTAssertTrue(option.waitForExistence(timeout: 5))
-        // Native menus can extend below the window at large text sizes. Scroll
-        // inside their visible bounds before acting on the complete option.
-        let viewport = menu.frame.intersection(app.windows.firstMatch.frame).insetBy(dx: 0, dy: 8)
-        XCTAssertGreaterThan(viewport.height, 88)
-        let attempts = scrollToContain(option, in: viewport, app: app)
-        XCTAssertTrue(option.isEnabled)
-        XCTAssertGreaterThan(option.frame.width, 0)
-        XCTAssertGreaterThan(option.frame.height, 0)
-        XCTAssertTrue(viewport.contains(option.frame), attempts.joined(separator: "\n"))
-        // iOS 26 can vend an invalid activation point for a visible menu item.
-        // Use its verified native frame; the caller still checks the selection.
-        option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
     }
 
     private func selectSheetChoice(_ option: XCUIElement, in app: XCUIApplication) {
@@ -465,39 +433,9 @@ final class HomeV2LayoutUITests: XCTestCase {
         option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    private func replacePrefilledText(_ replacement: String, in field: XCUIElement) {
-        let existing = field.value as? String ?? ""
-        let trailing = field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
-        trailing.tap()
-        let focused = XCUIApplication().descendants(matching: field.elementType)
-            .matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
-        if !focused.waitForExistence(timeout: 1) { field.tap() }
-        XCTAssertTrue(focused.waitForExistence(timeout: 5))
-        deletePrefilledText(existing, in: field)
-        if !isFieldCleared(field), !existing.isEmpty {
-            let leading = field.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
-            trailing.press(forDuration: 0.4, thenDragTo: leading)
-            deletePrefilledText(existing, in: field)
-        }
-        XCTAssertTrue(isFieldCleared(field), "The prefilled reading must be removed before typing: \(field.value ?? "")")
-        field.typeText(replacement)
-        let entered = expectation(for: NSPredicate(format: "value == %@", replacement), evaluatedWith: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed)
-    }
-
     private func assertSaveReady(_ save: XCUIElement) {
         let ready = expectation(for: NSPredicate(format: "enabled == true AND hittable == true"), evaluatedWith: save)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-    }
-
-    private func deletePrefilledText(_ existing: String, in field: XCUIElement) {
-        guard !existing.isEmpty, existing != field.placeholderValue else { return }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(existing.count, 8)))
-    }
-
-    private func isFieldCleared(_ field: XCUIElement) -> Bool {
-        let cleared = field.value as? String ?? ""
-        return cleared.isEmpty || cleared == field.placeholderValue
     }
 
     func testEditorialUnsupportedWeightKeepsRawValueAndReviewVisible() {
