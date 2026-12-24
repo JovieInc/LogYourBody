@@ -1746,7 +1746,12 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         draft.tap()
         draft.typeText("How am I doing?")
-        XCTAssertEqual(draft.value as? String, "How am I doing?")
+        // The field's accessibility value can trail the last synthesized keys by a beat.
+        let whole = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "How am I doing?"), object: draft)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [whole], timeout: 5), .completed,
+            "Ask keeps the whole question: \(String(describing: draft.value))"
+        )
         let send = app.buttons["chat_send_button"]
         XCTAssertTrue(send.isHittable, "The composer must let you send a question to Ask")
         attachScreenshot(named: "launch-quality-chat-tab", from: app)
