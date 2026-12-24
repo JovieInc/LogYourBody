@@ -38,22 +38,26 @@ enum JoviePalette {
 /// Jovie design-system palette for the v2 surfaces (mirrors the LogYourBody
 /// iOS .pen tokens). `JoviePalette` keeps serving the gate-off screens.
 enum HomeV2Palette {
-    static let canvas = Color(hex: "#030406")
+    static let canvas = Color(hex: "#060708")
     static let shell = Color(hex: "#07080A")
     static let card = Color(hex: "#131417")
     static let elevated = Color(hex: "#1A1B1E")
     static let floating = Color(hex: "#232427")
-    static let ink = Color(hex: "#F5F7FB")
-    static let secondary = Color(hex: "#A0A5AF")
+    static let ink = Color(hex: "#F4F5F7")
+    static let secondary = Color(hex: "#A2A6AE")
     static let muted = Color(hex: "#8F95A0")
     static let quiet = Color(hex: "#858D9B")
     static let border = Color(hex: "#A8B0C3").opacity(0.10)
     static let borderStrong = Color(hex: "#A8B0C3").opacity(0.20)
-    static let ion = Color(hex: "#11AFFF")
+    static let ion = Color(hex: "#2EA8FF")
     static let ultra = Color(hex: "#A67BFF")
     static let mint = Color(hex: "#3FFA8B")
     static let orange = Color(hex: "#FF7800")
     static let red = Color(hex: "#F72A36")
+    static let dose = Color(hex: "#F06AB4")
+    static let composer = Color(hex: "#17181C")
+    /// Third gray for units, placeholders and axis dates on `canvas` and `composer`.
+    static let tertiary = Color(hex: "#7E828B")
     static let ctaFill = Color(hex: "#F8FAFD")
     static let ctaInk = Color(hex: "#030407")
 }

@@ -10,8 +10,10 @@ enum HomeV2Tokens {
     typealias Colors = HomeV2Palette
 
     enum Editor {
+        static let familyName = "InterTight-Regular"
+
         static func display(size: CGFloat, weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
-            .custom("InterTight-Regular", size: size, relativeTo: style).weight(weight)
+            .custom(familyName, size: size, relativeTo: style).weight(weight)
         }
     }
 
@@ -20,6 +22,7 @@ enum HomeV2Tokens {
         static let bodyFat = Colors.ultra
         static let ffmi = Colors.mint
         static let steps = Colors.orange
+        static let dose = Colors.dose
     }
 
     enum TypeSize {
@@ -34,6 +37,39 @@ enum HomeV2Tokens {
         static let secondary: CGFloat = 14
         static let caption: CGFloat = 13
         static let small: CGFloat = 12
+        static let pageTitle: CGFloat = 32
+        static let pageTitleLine: CGFloat = 38
+        static let bigNumberBodyFat: CGFloat = 112
+        static let bigNumberWeight: CGFloat = 104
+        static let bigNumberUnitRatio: CGFloat = 0.4
+    }
+
+    enum Header {
+        static let height: CGFloat = 52
+        static let avatar: CGFloat = 30
+        static let glyph: CGFloat = 20
+        /// The touch area is 44; this keeps the 30 point photo on the page margin.
+        static let iconInset: CGFloat = (JovieTokens.minimumHitTarget - avatar) / 2
+    }
+
+    enum DateTile {
+        static let side: CGFloat = 34
+        static let radius: CGFloat = 9
+    }
+
+    enum Composer {
+        static let height: CGFloat = 52
+        static let radius: CGFloat = 26
+        static let sideInset: CGFloat = 16
+        static let bottomInset: CGFloat = 34
+        static let keyboardGap: CGFloat = 12
+        static let buttonHeight: CGFloat = 28
+    }
+
+    /// The main action button sits bottom right.
+    enum MainAction {
+        static let trailing: CGFloat = 20
+        static let bottom: CGFloat = 44
     }
 
     enum Space {
