@@ -56,7 +56,7 @@ final class HomeV2PartsRenderTests: XCTestCase {
 
     func testRowsKeepTheApprovedHeightAtNormalText() throws {
         let image = try render(AnyView(HomeV2MetricRow(title: "Weight", identifier: "row") {
-            HomeV2RowValue(value: "181.0", unit: "lb", sparkline: trend)
+            HomeV2RowValue(value: "181.0", unit: "lb", sparkline: self.trend)
         }), size: .large)
         XCTAssertEqual(image.size.height, HomeV2Tokens.rowHeight, accuracy: 1)
     }
@@ -79,7 +79,7 @@ final class HomeV2PartsRenderTests: XCTestCase {
         HomeV2ScreenHeader(title: "Today") {
             HomeV2HeaderIconButton(systemImage: "xmark", label: "Close", identifier: "close") {}
         } trailing: {
-            HomeV2DateTile(date: now, style: .highlighted, calendar: calendar)
+            HomeV2DateTile(date: self.now, style: .highlighted, calendar: self.calendar)
         }
     }
 
@@ -102,12 +102,12 @@ final class HomeV2PartsRenderTests: XCTestCase {
     private var rows: some View {
         VStack(spacing: 0) {
             HomeV2MetricRow(title: "Weight", identifier: "weight", action: {}, trailing: {
-                HomeV2RowValue(value: "181.0", unit: "lb", sparkline: trend)
+                HomeV2RowValue(value: "181.0", unit: "lb", sparkline: self.trend)
             })
             HomeV2MetricRow(title: "Goal", identifier: "goal") {
                 HStack(spacing: HomeV2Tokens.Space.row) {
                     HomeV2RowValue(value: "175", unit: "lb")
-                    HomeV2DateTile(date: now, calendar: calendar)
+                    HomeV2DateTile(date: self.now, calendar: self.calendar)
                 }
             }
             HomeV2MetricRow(title: "Body fat", identifier: "add") {
