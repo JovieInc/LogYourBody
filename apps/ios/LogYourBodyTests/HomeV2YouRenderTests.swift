@@ -62,13 +62,23 @@ final class HomeV2YouRenderTests: XCTestCase {
         }
     }
 
+    /// At normal text the note fits inside the 48 point row; at the largest
+    /// size the row grows by the note's line. Either way it never covers the title.
     func testTheNoteUnderARowAddsALineInsteadOfCoveringIt() {
-        let plain = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in") { HomeV2YouValue(text: "7:00 AM") }),
-                        width: size.width, textSize: .large)
-        let noted = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in", note: .couldNotSave) {
-            HomeV2YouValue(text: "7:00 AM")
-        }), width: size.width, textSize: .large)
-        XCTAssertGreaterThan(noted.height, plain.height)
+        for textSize: DynamicTypeSize in [.large, .accessibility5] {
+            let plain = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in") { HomeV2YouValue(text: "7:00 AM") }),
+                            width: size.width, textSize: textSize)
+            let noted = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in", note: .couldNotSave) {
+                HomeV2YouValue(text: "7:00 AM")
+            }), width: size.width, textSize: textSize)
+            let title = fit(AnyView(titleText("Daily weigh-in")), width: size.width, textSize: textSize)
+            let note = fit(AnyView(HomeV2YouNoteLine(note: .couldNotSave)), width: size.width, textSize: textSize)
+            XCTAssertGreaterThanOrEqual(noted.height + 0.5, title.height + note.height + 2, "\(textSize): no overlap")
+            XCTAssertGreaterThanOrEqual(noted.height, HomeV2YouLayout.rowHeight)
+            if textSize.isAccessibilitySize {
+                XCTAssertGreaterThan(noted.height, plain.height, "The largest text adds a line for the note")
+            }
+        }
     }
 
     private func titleText(_ title: String) -> some View {
