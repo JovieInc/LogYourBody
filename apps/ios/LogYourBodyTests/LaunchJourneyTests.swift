@@ -241,6 +241,16 @@ final class LaunchJourneyTests: XCTestCase {
         }
     }
 
+    func testSignInDrawerDropsOneRowPerMissingMethod() {
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 3), 540)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1), 628)
+        XCTAssertEqual(
+            SignInLayout.referenceDrawerTop(rowCount: SignInMethod.available.count) + SignInLayout.titleInset,
+            SignInMethod.available.count == 1 ? 656 : 568 + SignInLayout.rowPitch * CGFloat(3 - SignInMethod.available.count)
+        )
+        XCTAssertEqual(SignInLayout.drawerTop(screenHeight: 844, rowCount: 1), 628)
+    }
+
     func testOfflineStaleAndConflictRecover() {
         let offline = LaunchJourney.decide(LaunchJourney.Input(now: now, outcome: outcome(date: "2026-12-27"), offline: true))
         XCTAssertEqual(offline.state, .offline)

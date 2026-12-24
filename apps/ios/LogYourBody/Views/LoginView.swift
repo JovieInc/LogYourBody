@@ -75,7 +75,10 @@ struct AppleSignInActionButton<Label: View>: View {
 /// Geometry of the 390 x 844 sign-in drawing (LYB-432, JOV-17949 Dec 23 measurements).
 enum SignInLayout {
     static let referenceHeight: CGFloat = 844
-    static let referenceDrawerTop: CGFloat = 540
+    /// Drawer top in the drawing with all three methods (Google, Apple, email).
+    static let fullDrawerTop: CGFloat = 540
+    static let fullRowCount = 3
+    static let rowPitch: CGFloat = 44
     static let drawerRadius: CGFloat = 28
     static let titleInset: CGFloat = 28
     static let titleSize: CGFloat = 26
@@ -97,8 +100,13 @@ enum SignInLayout {
     static let appleFill = Color.white
     static let appleInk = Color.black
 
-    static func drawerTop(screenHeight: CGFloat) -> CGFloat {
-        (screenHeight * referenceDrawerTop / referenceHeight).rounded()
+    /// Each missing method lowers the drawer by one row, so one row sits at 628 and three at 540.
+    static func referenceDrawerTop(rowCount: Int) -> CGFloat {
+        fullDrawerTop + rowPitch * CGFloat(max(0, fullRowCount - rowCount))
+    }
+
+    static func drawerTop(screenHeight: CGFloat, rowCount: Int) -> CGFloat {
+        (screenHeight * referenceDrawerTop(rowCount: rowCount) / referenceHeight).rounded()
     }
 }
 
@@ -110,6 +118,13 @@ enum SignInCopy {
     static let retry = "Try again"
     static let legal = "By continuing you agree to the [Terms](lyb-legal://terms) and [Privacy Policy](lyb-legal://privacy)."
     static let supportURL = URL(string: "\(ProductRegistry.Hosts.marketing)/support")
+}
+
+/// Sign-in methods this app offers, in order. Google and email join when Jovie identity accepts them here.
+enum SignInMethod: CaseIterable {
+    case apple
+
+    static let available: [SignInMethod] = [.apple]
 }
 
 /// The one sign-in screen: photo on top, the form in a drawer.
@@ -125,7 +140,7 @@ struct LoginView: View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             let screenHeight = proxy.size.height + insets.top + insets.bottom
-            let drawerTop = SignInLayout.drawerTop(screenHeight: screenHeight)
+            let drawerTop = SignInLayout.drawerTop(screenHeight: screenHeight, rowCount: SignInMethod.available.count)
             let drawerHeight = max(0, screenHeight - drawerTop - insets.bottom)
 
             ZStack(alignment: .bottom) {
