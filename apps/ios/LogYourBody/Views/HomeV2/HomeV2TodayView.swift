@@ -63,6 +63,8 @@ struct HomeV2TodayView: View {
     var systemState: HomeV2SystemState?
     var loggedConfirmation: String?
     var actions = HomeV2TodayActions()
+    /// Ask is open over Today, so its composer stands in for Today's.
+    var isBehindAsk = false
     /// Render tests pass finished content instead of building it.
     var preparedContent: HomeV2TodayContent?
 
@@ -86,7 +88,9 @@ struct HomeV2TodayView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            composerArea
+            if !isBehindAsk {
+                composerArea
+            }
         }
         .background(HomeV2Tokens.Colors.canvas)
         .task(id: inputs) { await rebuild() }

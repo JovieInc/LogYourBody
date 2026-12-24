@@ -85,6 +85,10 @@ final class HomeV2YouPolicyTests: XCTestCase {
             HomeV2YouPolicy.planDetail(isSubscribed: false, isTrial: false, willRenew: false, expiration: nil),
             "See plans"
         )
+        XCTAssertNil(
+            HomeV2YouPolicy.planDetail(isSubscribed: true, isTrial: false, willRenew: true, expiration: nil),
+            "Pro without a known date shows no empty value beside it"
+        )
     }
 
     func testGoalsValueShowsTheDatedOutcomeWithItsDay() throws {

@@ -47,11 +47,12 @@ extension XCUIApplication {
 }
 
 extension XCUIApplication {
-    /// A day opened from Entries closes to Entries, which goes back to Today.
+    /// A day's close says Back to Today and goes there, even when Entries opened it.
     func closeDayToToday(file: StaticString = #filePath, line: UInt = #line) {
-        buttons["home_v2_context_close"].tap()
-        let back = buttons["home_v2_entries_back"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Entries", file: file, line: line)
-        back.tap()
+        let close = buttons["home_v2_context_close"]
+        XCTAssertEqual(close.label, "Back to Today", file: file, line: line)
+        close.tap()
+        XCTAssertTrue(buttons["home_v2_composer_field"].waitForExistence(timeout: 8), "Back on Today", file: file, line: line)
+        XCTAssertFalse(descendants(matching: .any)["home_v2_entries"].exists, "Not left on Entries", file: file, line: line)
     }
 }

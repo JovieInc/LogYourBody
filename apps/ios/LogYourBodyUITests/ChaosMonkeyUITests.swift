@@ -532,7 +532,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        openDefaultHomeAsk(in: app)
+        openDefaultHomeAsk(in: app, withKeyboard: false)
         let prompt = app.buttons["Summarize my trend"]
         XCTAssertTrue(prompt.waitForExistence(timeout: 30))
         let window = app.windows.firstMatch.frame
@@ -579,11 +579,15 @@ final class ChaosMonkeyUITests: XCTestCase {
         ))
     }
 
-    private func openDefaultHomeAsk(in app: XCUIApplication) {
+    /// The starter prompts show only while the keyboard is down, so Dictate opens Ask without it.
+    private func openDefaultHomeAsk(in app: XCUIApplication, withKeyboard: Bool = true) {
         XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
         XCTAssertTrue(app.buttons["home_v2_composer_field"].isHittable)
-        app.openAskFromToday()
+        guard !withKeyboard else { return app.openAskFromToday() }
+        app.buttons["home_v2_composer_mic"].tap()
+        XCTAssertTrue(app.textFields["chat_composer"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Dictate opens Ask with the keyboard down")
     }
 
     private static let edgeStrings: [String] = [

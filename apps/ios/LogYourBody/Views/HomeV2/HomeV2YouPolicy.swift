@@ -245,9 +245,9 @@ enum HomeV2YouPolicy {
         expiration: Date?,
         calendar: Calendar = .current,
         locale: Locale = .current
-    ) -> String {
+    ) -> String? {
         guard isSubscribed else { return "See plans" }
-        guard let expiration else { return "" }
+        guard let expiration else { return nil }
         let style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar,
                                      timeZone: calendar.timeZone)
         let date = expiration.formatted(style)

@@ -110,8 +110,9 @@ final class HomeV2NoMenuTourUITests: XCTestCase {
         let sheet = app.navigationBars["Report a problem"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 8), "Help and feedback opens")
         capture(app, named: "tour-help")
-        sheet.swipeDown(velocity: .fast)
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+        // The half-height sheet closes with a tap on the dimmed page above it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8), "Help and feedback closes back to your page")
         app.closeYouPage()
         assertOnToday(app)
     }

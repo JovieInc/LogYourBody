@@ -305,19 +305,24 @@ struct HomeV2YouView: View {
         return Group {
             if snapshot.isSubscribed {
                 NavigationLink(value: HomeV2YouRoute.plan) {
-                    HomeV2YouRowContent(title: title, showsChevron: true) { HomeV2YouValue(text: detail) }
+                    HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
                 }
             } else {
                 Button {
                     showingPaywall = true
                 } label: {
-                    HomeV2YouRowContent(title: title, showsChevron: true) { HomeV2YouValue(text: detail) }
+                    HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
                 }
             }
         }
         .buttonStyle(.plain)
         .homeV2YouRowAccessibility(title: "\(HomeV2YouRow.plan.title), \(title)", value: detail, note: nil)
         .accessibilityIdentifier(HomeV2YouRow.plan.identifier)
+    }
+
+    @ViewBuilder
+    private func planValue(_ detail: String?) -> some View {
+        if let detail { HomeV2YouValue(text: detail) }
     }
 
     private var restoreRow: some View {

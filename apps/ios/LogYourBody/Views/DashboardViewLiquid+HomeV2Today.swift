@@ -27,7 +27,8 @@ extension DashboardViewLiquid {
             stepPoints: steps,
             systemState: homeV2SystemState,
             loggedConfirmation: homeV2Logged.flatMap { Calendar.current.isDateInToday($0.date) ? $0.confirmationText : nil },
-            actions: homeV2TodayActions
+            actions: homeV2TodayActions,
+            isBehindAsk: isHomeChatExpanded
         )
         .task(id: homeV2StepsRequest(on: today)) {
             guard let ownership = authManager.captureAccountSession() else { return }
