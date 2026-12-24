@@ -3,8 +3,13 @@
   "config": {
     "repo": "JovieInc/LogYourBody",
     "adr": "JovieInc/Jovie docs/architecture/swift-architecture-adr-2026-10-29.md",
-    "roots": ["apps/ios/LogYourBody", "apps/ios/LogYourBodyWidget"],
-    "projects": ["apps/ios/LogYourBody.xcodeproj/project.pbxproj"],
+    "roots": [
+      "apps/ios/LogYourBody",
+      "apps/ios/LogYourBodyWidget"
+    ],
+    "projects": [
+      "apps/ios/LogYourBody.xcodeproj/project.pbxproj"
+    ],
     "extraMainActorCalls": []
   },
   "counts": {
@@ -97,7 +102,6 @@
       "apps/ios/LogYourBody/Services/ErrorTrackingService.swift": 1,
       "apps/ios/LogYourBody/Services/HealthKitManager+Part02.swift": 1,
       "apps/ios/LogYourBody/SettingsComponents.swift": 1,
-      "apps/ios/LogYourBody/Views/AddEntrySheet+Part01.swift": 1,
       "apps/ios/LogYourBody/Views/MainTabView.swift": 1
     },
     "main-actor-core-data": {

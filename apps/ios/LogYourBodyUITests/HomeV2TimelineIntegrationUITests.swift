@@ -450,9 +450,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let checkIn = empty.buttons["home_v2_log_weight"]
         assertSameFrame(checkIn, as: checkInFrame)
         checkIn.tap()
-        let photos = empty.segmentedControls.firstMatch.buttons["Photos"]
-        XCTAssertTrue(photos.waitForExistence(timeout: 8))
-        photos.tap()
+        empty.selectCheckInTab("photos")
         XCTAssertTrue(empty.buttons["Choose Photos"].waitForExistence(timeout: 8))
 
         let loading = launchHome(["-lybUITestHomeV2LoadingFixture"])

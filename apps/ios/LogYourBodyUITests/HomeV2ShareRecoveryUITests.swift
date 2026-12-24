@@ -19,21 +19,19 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
         logWeight.tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
-        app.segmentedControls.firstMatch.buttons["Weight"].tap()
-        app.buttons["home_v2_log_sheet_plus"].tap()
-        let field = app.textFields["home_v2_log_sheet_value"]
-        let draft = try XCTUnwrap(field.value as? String)
+        app.selectCheckInTab("weight")
+        let draft = app.stepCheckInWeightUp()
         let save = app.buttons["home_v2_log_sheet_save"]
         save.tap()
 
         let receipt = app.descendants(matching: .any)["home_v2_logged_sentence"]
-        let failure = app.alerts["Something went wrong"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 5))
-        XCTAssertTrue(failure.staticTexts["Your weight could not be saved. Try again."].exists)
+        let failure = app.staticTexts["Not saved yet. Your number is still here."]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5), "A failed save says so in place of the line")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "A failed save never interrupts with an alert")
         XCTAssertFalse(receipt.exists)
         capture(app, named: "weight-save-failed")
-        failure.buttons["OK"].tap()
-        XCTAssertEqual(field.value as? String, draft)
+        XCTAssertEqual(app.checkInText(), draft, "The number is still here")
+        XCTAssertEqual(save.label, "Try again")
         XCTAssertTrue(save.isEnabled, "The same valid draft can be saved again")
         save.tap()
 
@@ -302,20 +300,5 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-}
-
-extension XCUIApplication {
-    /// The Home log button opens on Body Fat, and the weight field starts with a prefilled reading.
-    func selectEmptyWeightEntry() {
-        let segment = segmentedControls.firstMatch.buttons["Weight"]
-        XCTAssertTrue(segment.waitForExistence(timeout: 8))
-        segment.tap()
-        let field = textFields["home_v2_log_sheet_value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 8))
-        let prefilled = field.value as? String ?? ""
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
-        XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 5))
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prefilled.count))
     }
 }

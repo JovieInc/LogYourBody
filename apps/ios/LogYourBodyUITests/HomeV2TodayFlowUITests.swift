@@ -15,6 +15,7 @@ final class HomeV2TodayFlowUITests: XCTestCase {
         capture(app, named: "today-ask")
         app.buttons["home_v2_ask_log_weight"].tap()
         XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.checkInTab("weight").isSelected, "Log weight opens the check-in on weight")
     }
 
     func testStepsAloneRemoveTheAsk() {
