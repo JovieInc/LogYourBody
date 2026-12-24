@@ -1,0 +1,90 @@
+.page {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      60% 40% at 50% 0%,
+      color-mix(in srgb, var(--campaign-accent) 22%, transparent),
+      transparent 70%
+    ),
+    #050505;
+  color: #fff;
+}
+
+.header {
+  padding: 24px clamp(20px, 6vw, 72px);
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: -0.022em;
+  color: #fff;
+  text-decoration: none;
+}
+
+.main {
+  padding: 0 clamp(20px, 6vw, 72px) 96px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 40px;
+  padding: clamp(64px, 14vh, 160px) 0 clamp(64px, 12vh, 128px);
+}
+
+.headline {
+  display: grid;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(40px, 8.8vw, 88px);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  margin: 0;
+}
+
+.headlineLine {
+  display: block;
+}
+
+.capture {
+  width: 100%;
+  max-width: 440px;
+  text-align: left;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.section {
+  padding: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.section h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+
+.section p {
+  color: #a6a7b0;
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.capture :global(.lyb-marketing) {
+  background: transparent;
+}

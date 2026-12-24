@@ -45,4 +45,30 @@ describe('immutable canonical Jovie controls and tokens', () => {
     for (const [name, value] of Object.entries(source.declarations))
       expect(css).toContain(`${name}: ${value};`);
   });
+  it('vendors the pinned campaign engine byte for byte, with no local modifications', () => {
+    const folder = path.join(root, 'packages/jovie-campaign');
+    const manifest = JSON.parse(readFileSync(path.join(folder, 'source.json'), 'utf8'));
+    expect(manifest.repository).toBe('JovieInc/Jovie');
+    expect(manifest.revision).toMatch(/^[a-f0-9]{40}$/);
+    expect(Object.keys(manifest.files).sort()).toEqual([
+      'index.ts',
+      'render-ad.ts',
+      'render-page.ts',
+      'sizes.ts',
+      'types.ts',
+      'validate.ts',
+    ]);
+    for (const [name, file] of Object.entries(manifest.files) as Array<
+      [string, { source: string; sha256: string }]
+    >) {
+      expect(file.source).toBe(`packages/campaign/${name}`);
+      const bytes = readFileSync(path.join(folder, name));
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(file.sha256);
+      expect(
+        createHash('sha256')
+          .update(Buffer.concat([bytes, Buffer.from('// local fork')]))
+          .digest('hex'),
+      ).not.toBe(file.sha256);
+    }
+  });
 });

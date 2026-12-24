@@ -15,12 +15,14 @@ export const WAITLIST_LANDING_IDS = [
   'launch_waitlist_v1',
   'ios_download_v1',
   'minimal_waitlist_v1',
+  'campaign_draft_v1',
 ] as const;
 export const WAITLIST_VARIANTS = [
   'waitlist_launch',
   'waitlist_editorial',
   'waitlist_minimal',
   'waitlist_editorial_v2',
+  'waitlist_campaign',
 ] as const;
 export type WaitlistLandingId = (typeof WAITLIST_LANDING_IDS)[number];
 export type WaitlistVariant = (typeof WAITLIST_VARIANTS)[number];

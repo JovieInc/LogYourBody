@@ -1,0 +1,30 @@
+{
+  "repository": "JovieInc/Jovie",
+  "revision": "78e8ce2b8a9a1fc73259b94a1132fb33a43d80dd",
+  "files": {
+    "index.ts": {
+      "source": "packages/campaign/index.ts",
+      "sha256": "e15f3f176963df818a29b8b79d8810e746c451b417bda4339df3c0c4cf318592"
+    },
+    "render-ad.ts": {
+      "source": "packages/campaign/render-ad.ts",
+      "sha256": "a48c71919f7bc5f9fc51ad2b38eb6077c2f84d1202bc5210d858ccc3d4251437"
+    },
+    "render-page.ts": {
+      "source": "packages/campaign/render-page.ts",
+      "sha256": "b22aab07de583443739b23086049a8f41d5c7d5d732922d4fd6b7ed5225379bd"
+    },
+    "sizes.ts": {
+      "source": "packages/campaign/sizes.ts",
+      "sha256": "0cabdcf45f8a8f6bf389f9a9d5f39511b63be1cde36a6a57a69c0efcd80e2d76"
+    },
+    "types.ts": {
+      "source": "packages/campaign/types.ts",
+      "sha256": "a8394dec42e9d78c63c56326e3b9cb3d144dccb1667cecdaac173bf974d31d08"
+    },
+    "validate.ts": {
+      "source": "packages/campaign/validate.ts",
+      "sha256": "5b8473684dd66ab5709dfb14f0bd5fd33ccab6168bbafd30c002a971e9c175da"
+    }
+  }
+}

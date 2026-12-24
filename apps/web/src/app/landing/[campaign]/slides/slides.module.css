@@ -1,0 +1,27 @@
+.sheet {
+  min-height: 100vh;
+  padding: 24px;
+  background: #0b0c0e;
+  display: grid;
+  gap: 16px;
+}
+
+.set {
+  display: grid;
+  grid-template-columns: repeat(6, 216px);
+  gap: 16px;
+}
+
+.frame {
+  width: 216px;
+  height: 270px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.slide {
+  border: 0;
+  transform: scale(0.2);
+  transform-origin: 0 0;
+  display: block;
+}
