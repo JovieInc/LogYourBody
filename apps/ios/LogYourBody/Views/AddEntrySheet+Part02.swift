@@ -533,6 +533,7 @@ var glp1DeleteConfirmationBinding: Binding<Bool> {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-lybUITestGlp1WeeklyCheckInFixture") {
             glp1IsLoadingMedications = false
+            refreshGlp1Derived()
             return
         }
         #endif

@@ -146,6 +146,7 @@ struct CheckInBigNumber: View {
                 text
                     .padding(.vertical, HomeV2Tokens.Space.tight)
                     .padding(.horizontal, HomeV2Tokens.Space.tight / 2)
+                    .frame(minWidth: JovieTokens.minimumHitTarget, minHeight: JovieTokens.minimumHitTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
