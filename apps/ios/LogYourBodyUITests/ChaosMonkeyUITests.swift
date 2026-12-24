@@ -547,6 +547,10 @@ final class ChaosMonkeyUITests: XCTestCase {
         snapshot.name = "Native immutable geometry and ancestry"
         snapshot.lifetime = .keepAlways
         add(snapshot)
+        let screen = XCTAttachment(screenshot: app.screenshot())
+        screen.name = "ask-largest-text"
+        screen.lifetime = .keepAlways
+        add(screen)
         XCTAssertTrue(geometry.isExpectedScrollClipping(prompt, window: window))
         let offscreen = app.buttons["What changed recently?"]
         XCTAssertTrue(offscreen.exists)
