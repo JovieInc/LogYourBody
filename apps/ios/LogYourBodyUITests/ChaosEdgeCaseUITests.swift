@@ -915,17 +915,13 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertTrue(waitForMenuOverlay(in: app, timeout: 8), "Root menu overlay did not appear after tapping the header.")
     }
 
-    /// Two distinct overlays can render behind `isShowingPhotoTimelineMenu`
-    /// depending on `HomeV2Policy`: the legacy `PhotoTimelineNavigationMenu`,
-    /// wrapped in `photo_timeline_menu` (DashboardViewLiquid+PhotoTimelineHUD.swift),
-    /// or the HomeV2 sidebar, which has no single wrapper identifier but always
-    /// renders its `home_v2_sidebar_settings` row once presented
-    /// (HomeV2SidebarView.swift).
+    /// The older `PhotoTimelineNavigationMenu`, wrapped in `photo_timeline_menu`
+    /// (DashboardViewLiquid+PhotoTimelineHUD.swift), is the only menu left: Home v2
+    /// has none (LYB-433), so this runs only with Home v2 rolled back.
     private func waitForMenuOverlay(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         let candidates = [
-            app.descendants(matching: .any)["photo_timeline_menu"],
-            app.buttons["home_v2_sidebar_settings"]
+            app.descendants(matching: .any)["photo_timeline_menu"]
         ]
         while Date() < deadline {
             if candidates.contains(where: { $0.exists }) {

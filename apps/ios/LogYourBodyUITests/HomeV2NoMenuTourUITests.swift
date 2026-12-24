@@ -1,8 +1,7 @@
 import XCTest
 
 /// Today without the side menu (LYB-433): every place the menu held is one
-/// press from Today, and each one comes back to Today. This tour must pass
-/// before HomeV2SidebarView is removed.
+/// press from Today, and each one comes back to Today.
 final class HomeV2NoMenuTourUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
