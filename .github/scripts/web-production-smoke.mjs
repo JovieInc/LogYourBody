@@ -3,10 +3,15 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { logYourBody } from '../../packages/product-registry/src/products/logyourbody.mjs';
 
-const PUBLIC_ROUTES = [
+export const PUBLIC_ROUTES = Object.freeze([
   '/', '/security', '/privacy', '/terms', '/health-disclosure', '/support',
   '/delete-account', '/download/ios',
-];
+]);
+// Noindex auth pages render a document (no canonical, so no public metadata
+// check). The smoke pins the visible heading and the noindex directive (LYB-432).
+export const AUTH_PAGES = Object.freeze({
+  '/signin': 'Log in to LogYourBody',
+});
 // Landing-only enforcement (LYB-100) retired secondary surfaces as redirects to
 // the launch journey instead of deleting the paths. The smoke keeps visiting
 // every retired route and pins its exact destination, so a regressed 404, a
@@ -17,8 +22,9 @@ export const REDIRECT_ROUTES = Object.freeze({
   '/careers': '/',
   '/changelog': '/',
   '/blog': '/',
-  '/signin': '/',
-  '/signup': '/',
+  // Legacy auth aliases forward to the sign-in page (LYB-432).
+  '/login': '/signin',
+  '/signup': '/signin',
   '/download/android': '/download/ios',
 });
 const CANONICAL_ALIASES = { '/download/ios': '/' };
@@ -59,6 +65,14 @@ function assertMetadata(html, path) {
   }
 }
 
+function assertAuthPage(html, heading) {
+  const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.replace(/<[^>]+>/g, '').trim();
+  if (h1 !== heading) throw new Error(`Auth page heading is ${h1 ? 'wrong' : 'missing'}; expected "${heading}"`);
+  const robots = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
+    .find((tag) => /name\s*=\s*["']robots["']/i.test(tag));
+  if (!robots || !/content\s*=\s*["'][^"']*noindex/i.test(robots)) throw new Error('Auth page must be noindex');
+}
+
 export async function runWebProductionSmoke({
   deploymentUrl,
   productionUrl = logYourBody.endpoints.hosts.marketing.url,
@@ -69,6 +83,7 @@ export async function runWebProductionSmoke({
   const targets = [['deployment', origin(deploymentUrl)], ['production', origin(productionUrl)]];
   const checks = [
     ...PUBLIC_ROUTES.map((path) => ({ path, method: 'GET', status: 200, metadata: true })),
+    ...Object.entries(AUTH_PAGES).map(([path, heading]) => ({ path, method: 'GET', status: 200, heading })),
     ...Object.entries(REDIRECT_ROUTES).map(([path, destination]) => ({
       path,
       method: 'GET',
@@ -102,6 +117,7 @@ export async function runWebProductionSmoke({
           throw new Error('Redirect changed the checked route');
         }
         if (check.metadata) assertMetadata(body, check.path);
+        if (check.heading) assertAuthPage(body, check.heading);
         if (check.method === 'POST' && JSON.parse(body)?.success !== true) throw new Error('Waitlist did not accept honeypot');
         return { target, origin: base, path: check.path, method: check.method, ok: true, attempts: attempt + 1 };
       } catch (failure) {
