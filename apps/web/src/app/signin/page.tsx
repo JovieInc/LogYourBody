@@ -65,15 +65,17 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
                   </p>
                 ) : null}
               </div>
-              <AppleSignInButton returnTo={returnTo} className="lg:mx-auto lg:w-[300px]" />
-              <div className="flex justify-end lg:justify-center">
-                <Link
-                  href="/support"
-                  data-auth-cta="trouble"
-                  className="hover:text-primary-token focus-visible:ring-focus -mt-1.5 flex h-11 items-start rounded-sm pt-2 text-[12px] leading-4 text-zinc-400 transition-colors focus-visible:ring-2 focus-visible:outline-none lg:mt-0 lg:items-center lg:pt-0"
-                >
-                  Trouble signing in?
-                </Link>
+              <div data-signin-methods className="mx-auto w-[300px] max-w-full">
+                <AppleSignInButton returnTo={returnTo} />
+                <div className="flex justify-end pr-4 lg:justify-center lg:pr-0">
+                  <Link
+                    href="/support"
+                    data-auth-cta="trouble"
+                    className="hover:text-primary-token focus-visible:ring-focus -mt-1.5 flex h-11 items-start rounded-sm pt-2 text-[12px] leading-4 text-zinc-400 transition-colors focus-visible:ring-2 focus-visible:outline-none lg:mt-0 lg:items-center lg:pt-0"
+                  >
+                    Trouble signing in?
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

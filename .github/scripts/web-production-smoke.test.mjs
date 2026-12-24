@@ -7,14 +7,14 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { logYourBody } from '../../packages/product-registry/src/products/logyourbody.mjs';
-import { REDIRECT_ROUTES } from './web-production-smoke.mjs';
+import { AUTH_PAGES, PUBLIC_ROUTES, REDIRECT_ROUTES } from './web-production-smoke.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflow = readFileSync(join(root, '.github/workflows/deploy.yml'), 'utf8');
 const pages = [
   '/', '/about', '/brand', '/careers', '/security', '/privacy', '/terms',
   '/health-disclosure', '/support', '/delete-account', '/changelog', '/blog',
-  '/signin', '/signup', '/download/ios', '/download/android',
+  '/signin', '/signup', '/login', '/download/ios', '/download/android',
 ];
 const paths = [...pages, '/robots.txt', '/sitemap.xml', '/api/waitlist'];
 // Retired routes: each source path still gets one request, then the redirect
@@ -23,7 +23,11 @@ const expectedRequests = [...paths, ...Object.values(REDIRECT_ROUTES)];
 const html = `<html><head><title>${logYourBody.identity.name} | Public page</title>
   <link href='${logYourBody.links.home}/' rel='canonical'/></head><body>Public page</body></html>`;
 
+const authHtml = (heading) => `<html><head><title>Log in | ${logYourBody.identity.name}</title>
+  <meta name="robots" content="noindex, nofollow"/></head><body><h1 class="title">${heading}</h1></body></html>`;
+
 function pageHtml(path) {
+  if (AUTH_PAGES[path]) return authHtml(AUTH_PAGES[path]);
   return html.replace("/' rel=", `${path === '/download/ios' ? '/' : path}' rel=`);
 }
 
@@ -129,8 +133,21 @@ for (const [name, path, response] of [
     Object.defineProperty(response, 'url', { value: `${logYourBody.links.home}/brand` });
     return response;
   }],
-  ['retired route lost its redirect', '/signin', () => new Response('', { status: 404 })],
+  ['retired route lost its redirect', '/login', () => new Response('', { status: 404 })],
   ['retired route hides its landing URL', '/signup', () => new Response(html)],
+  ['legacy auth alias lands on the homepage', '/signup', () => {
+    const response = new Response(html);
+    Object.defineProperty(response, 'url', { value: `${logYourBody.links.home}/` });
+    return response;
+  }],
+  ['sign-in page 404', '/signin', () => new Response('', { status: 404 })],
+  ['sign-in page redirects to the homepage', '/signin', () => {
+    const response = new Response(html);
+    Object.defineProperty(response, 'url', { value: `${logYourBody.links.home}/` });
+    return response;
+  }],
+  ['sign-in page lost its heading', '/signin', () => new Response(authHtml('Welcome'))],
+  ['sign-in page is indexable', '/signin', () => new Response(authHtml(AUTH_PAGES['/signin']).replace(/<meta[^>]+>/, ''))],
   ['missing title', '/support', () => new Response(html.replace(/<title>.*?<\/title>/, ''))],
   ['soft 404 title', '/terms', () => new Response(html.replace('Public page', '404: Not found'))],
   ['missing canonical', '/', () => new Response(html.replace(/<link[^>]+>/, ''))],
@@ -163,6 +180,42 @@ for (const [name, path, response] of [
     });
   }
 }
+
+// Pre-merge guard (LYB-432): the fixtures above are derived from the smoke's own
+// tables, so they cannot notice when the app changes a route. Pin every smoke
+// expectation to the app's route files so a route change that would break the
+// production smoke fails on the pull request instead of after merge.
+const appDir = join(root, 'apps/web/src/app');
+function routeFile(path) {
+  const directory = join(appDir, ...path.split('/').filter(Boolean));
+  for (const name of ['page.tsx', 'route.ts']) {
+    const file = join(directory, name);
+    if (existsSync(file)) return { name, source: readFileSync(file, 'utf8') };
+  }
+  return null;
+}
+const redirectTarget = (source) => source.match(/\bredirect\(\s*[`'"]([^`'"$?]*)/)?.[1];
+
+test('every smoke redirect matches the redirect the app route performs', () => {
+  for (const [path, destination] of Object.entries(REDIRECT_ROUTES)) {
+    const route = routeFile(path);
+    assert.ok(route, `${path}: smoke expects a redirect but the app has no page.tsx or route.ts`);
+    assert.equal(redirectTarget(route.source), destination, `${path}: smoke expects ${destination}`);
+  }
+});
+
+test('every smoke page is a rendered app page, not a redirect', () => {
+  for (const path of [...PUBLIC_ROUTES, ...Object.keys(AUTH_PAGES)]) {
+    const route = routeFile(path);
+    assert.equal(route?.name, 'page.tsx', `${path}: smoke expects a 200 page`);
+    assert.equal(redirectTarget(route.source), undefined, `${path}: smoke expects a page, app redirects`);
+  }
+  for (const [path, heading] of Object.entries(AUTH_PAGES)) {
+    const { source } = routeFile(path);
+    assert.ok(source.includes(heading), `${path}: page must render "${heading}"`);
+    assert.match(source, /robots:\s*\{\s*index:\s*false/, `${path}: page must be noindex`);
+  }
+});
 
 test('network failures retry with bounded backoff and report recovery', async () => {
   let calls = 0;
@@ -215,7 +268,9 @@ test('the exact workflow command exits nonzero and writes smoke failures to the 
       const path = new URL(url).pathname;
       if (path === '/api/waitlist') return Response.json({success:true}, {status:202});
       const destination = ${JSON.stringify(REDIRECT_ROUTES)}[path] ?? path;
-      const response = new Response(${JSON.stringify(html)}.replace("/' rel=", (destination === '/download/ios' ? '/' : destination) + "' rel="), {status: path === '/support' ? 500 : 200});
+      const auth = ${JSON.stringify(Object.fromEntries(Object.entries(AUTH_PAGES).map(([path, heading]) => [path, authHtml(heading)])))};
+      const body = auth[destination] ?? ${JSON.stringify(html)}.replace("/' rel=", (destination === '/download/ios' ? '/' : destination) + "' rel=");
+      const response = new Response(body, {status: path === '/support' ? 500 : 200});
       Object.defineProperty(response, 'url', { value: new URL(destination, url).href });
       return response;
     };`);
