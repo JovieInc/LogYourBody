@@ -323,7 +323,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        XCTAssertTrue(app.buttons["Open Menu"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["photo_timeline_root_menu"].waitForExistence(timeout: 30))
         XCTAssertEqual(dismissKeyboardForStep(app: app), .skipped("keyboard was not present"))
         var rng = ChaosRNG(seed: 42)
         var accounting = ChaosStepAccounting(requested: 1)
@@ -390,7 +390,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        let menu = app.buttons["Open Menu"]
+        let menu = app.buttons["photo_timeline_root_menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 30))
         menu.tap()
         let settings = app.buttons["Settings"]

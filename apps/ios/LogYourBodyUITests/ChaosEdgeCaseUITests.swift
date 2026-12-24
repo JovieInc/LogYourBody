@@ -161,24 +161,11 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
     func testBodyFatEntryRejectsOutOfRangeValues() throws {
         let app = XCUIApplication()
-        // The empty-fixture flag skips seeding a "logged today" metric, so the
-        // Home dock shows "Log weight" (home_v2_log_weight) instead of "Done".
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2EmptyFixture"])
         try openAddEntrySheetFromHome(in: app)
 
-        let detailsButton = app.buttons["home_v2_log_sheet_details"]
-        guard detailsButton.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Body fat and more tab is not reachable from this fixture.")
-        }
-        detailsButton.tap()
-        app.segmentedControls.firstMatch.buttons["Body Fat"].tap()
-
-        let bodyFatField = app.textFields.matching(
-            NSPredicate(format: "placeholderValue == '0.0'")
-        ).firstMatch
-        guard bodyFatField.waitForExistence(timeout: 5) else {
-            throw XCTSkip("Body fat field is not reachable from this fixture.")
-        }
+        let bodyFatField = app.textFields["Body fat percentage value"]
+        XCTAssertTrue(bodyFatField.waitForExistence(timeout: 5), "Check-in opens directly on Body Fat")
 
         for value in ["0", "100", "101"] {
             bodyFatField.tap()
@@ -357,10 +344,9 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             "-lybUITestChatOfflineFixture"
         ])
 
-        // The ChatFirst fixture opens directly onto the chat surface, so the
-        // usual timeline-root identifiers never appear; wait for the chat
-        // composer itself instead (mirrors LogYourBodyUITests' proven
-        // waitForHomeChatComposer pattern for this exact fixture combo).
+        let mic = app.buttons["home_v2_composer_mic"]
+        XCTAssertTrue(mic.waitForExistence(timeout: 12))
+        mic.tap()
         let composer = app.textFields["chat_composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 12))
 
@@ -682,11 +668,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
         assertTimelineRootAppears(in: app, timeout: 30)
 
-        let composer = app.textFields["chat_composer"]
-        XCTAssertTrue(
-            composer.waitForExistence(timeout: 12),
-            "The docked chat composer (home_chat_composer_dock, MainTabView.swift) must render under Arabic/RTL."
-        )
+        let composer = app.textFields["home_v2_composer_field"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 12), "Today's composer must render under Arabic/RTL.")
         XCTAssertTrue(composer.isHittable)
         attachScreenshot(named: "edge-arabic-locale-root", from: app)
     }
@@ -794,14 +777,14 @@ final class ChaosEdgeCaseUITests: XCTestCase {
     func testGlp1MedicationSelectorCancelMeetsMinimumHitTarget() throws {
         let app = XCUIApplication()
         launch(app, with: [
-            "-lybUITestPhotoTimelineHUDFixture",
+            "-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
             "-lybUITestGlp1WeeklyCheckInFixture",
             "-lybUITestGlp1EmptyMedicationFixture"
         ])
 
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 20))
         if !app.descendants(matching: .any)["photo_timeline_root_page_analytics"].exists {
-            let menu = app.buttons["Open Menu"]
+            let menu = app.buttons["photo_timeline_root_menu"]
             XCTAssertTrue(menu.waitForExistence(timeout: 8))
             menu.tap()
             XCTAssertTrue(app.descendants(matching: .any)["photo_timeline_menu"].waitForExistence(timeout: 5))
@@ -907,10 +890,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
     private func openAddEntrySheetFromHome(in app: XCUIApplication) throws {
         assertTimelineRootAppears(in: app, timeout: 30)
         let logButton = app.buttons["home_v2_log_weight"]
-        guard logButton.waitForExistence(timeout: 8) else {
-            throw XCTSkip("home_v2_log_weight entry point is not present under this fixture.")
-        }
-        logButton.tap()
+        let checkIn = try XCTUnwrap(logButton.waitForExistence(timeout: 8) ? logButton : nil, "Today must offer Check-in")
+        checkIn.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8))
     }
 
@@ -939,7 +920,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             app.descendants(matching: .any)["photo_timeline_root_nav"],
             app.descendants(matching: .any)["photo_timeline_root_page_timeline"],
             app.descendants(matching: .any)["launch_timeline_surface"],
-            app.buttons["Open Menu"]
+            app.buttons["photo_timeline_root_menu"]
         ]
         return candidates.contains { $0.isHittable }
     }
@@ -1004,7 +985,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
     }
 
     private func openPhotoTimelineMenu(in app: XCUIApplication) {
-        let menu = app.buttons["Open Menu"]
+        let menu = app.buttons["photo_timeline_root_menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
         // The menu is a fullScreenCover; its transition is noticeably slower
@@ -1015,7 +996,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
             // just as the cover starts presenting and gets swallowed.
             menu.tap()
         }
-        XCTAssertTrue(waitForMenuOverlay(in: app, timeout: 8), "Root menu overlay did not appear after tapping Open Menu.")
+        XCTAssertTrue(waitForMenuOverlay(in: app, timeout: 8), "Root menu overlay did not appear after tapping the header.")
     }
 
     /// Two distinct overlays can render behind `isShowingPhotoTimelineMenu`
