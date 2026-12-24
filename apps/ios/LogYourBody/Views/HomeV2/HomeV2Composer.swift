@@ -15,6 +15,8 @@ struct HomeV2Composer<Prompt: View>: View {
     var onMic: (() -> Void)?
     var plusIdentifier = "home_v2_composer_plus"
     var plusLabel = HomeV2PartsCopy.add
+    /// Today's composer opens Ask instead of taking text (LYB-433).
+    var onOpen: (() -> Void)?
     let onSubmit: () -> Void
     @ViewBuilder let prompt: () -> Prompt
 
@@ -38,30 +40,20 @@ struct HomeV2Composer<Prompt: View>: View {
                     .accessibilityLabel(plusLabel)
                     .accessibilityIdentifier(plusIdentifier)
                 }
-                ZStack(alignment: .topLeading) {
-                    // The field's own prompt stays one line, so the drawn one wraps at large text sizes.
-                    if text.isEmpty {
-                        Text(placeholder)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                if let onOpen {
+                    Button(action: onOpen) {
+                        placeholderText
+                            .padding(.vertical, HomeV2Tokens.Space.tight / 2)
+                            .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture { focus.wrappedValue = true }
-                            .accessibilityHidden(true)
                     }
-                    TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(.clear), axis: .vertical)
-                        .lineLimit(1...4)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .tint(HomeV2Tokens.Colors.ink)
-                        .focused(focus)
-                        .submitLabel(.send)
-                        .onSubmit { if hasText { onSubmit() } }
-                        .accessibilityLabel(placeholder)
-                        .accessibilityIdentifier("home_v2_composer_field")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(placeholder)
+                    .accessibilityHint(HomeV2PartsCopy.opensAsk)
+                    .accessibilityIdentifier("home_v2_composer_field")
+                } else {
+                    field
                 }
-                .padding(.vertical, HomeV2Tokens.Space.tight / 2)
                 trailingControl
             }
             .padding(.leading, onPlus == nil ? HomeV2Tokens.Space.compact : HomeV2Tokens.Space.tight)
@@ -73,6 +65,37 @@ struct HomeV2Composer<Prompt: View>: View {
             in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous)
         )
         .padding(.horizontal, HomeV2Tokens.Composer.sideInset)
+    }
+
+    private var placeholderText: some View {
+        Text(placeholder)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var field: some View {
+        ZStack(alignment: .topLeading) {
+            // The field's own prompt stays one line, so the drawn one wraps at large text sizes.
+            if text.isEmpty {
+                placeholderText
+                    .contentShape(Rectangle())
+                    .onTapGesture { focus.wrappedValue = true }
+                    .accessibilityHidden(true)
+            }
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(.clear), axis: .vertical)
+                .lineLimit(1...4)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+                .tint(HomeV2Tokens.Colors.ink)
+                .focused(focus)
+                .submitLabel(.send)
+                .onSubmit { if hasText { onSubmit() } }
+                .accessibilityLabel(placeholder)
+                .accessibilityIdentifier("home_v2_composer_field")
+        }
+        .padding(.vertical, HomeV2Tokens.Space.tight / 2)
     }
 
     @ViewBuilder private var trailingControl: some View {
@@ -180,4 +203,5 @@ enum HomeV2PartsCopy {
     static let add = "Add"
     static let send = "Send"
     static let dictate = "Dictate"
+    static let opensAsk = "Opens Ask"
 }

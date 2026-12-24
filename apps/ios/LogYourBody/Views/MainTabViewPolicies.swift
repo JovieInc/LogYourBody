@@ -49,7 +49,8 @@ enum HomeChatChromePolicy {
         translationY: CGFloat,
         startX: CGFloat,
         isOnStats: Bool,
-        isChatExpanded: Bool
+        isChatExpanded: Bool,
+        hasMenu: Bool = true
     ) -> HomeSwipeDestination {
         guard abs(translationX) > swipeMinimumDistance,
               abs(translationX) > abs(translationY) else {
@@ -57,8 +58,9 @@ enum HomeChatChromePolicy {
         }
 
         // Founder IA contract (LYB-88): from Home, right opens Stats and left opens
-        // the sidebar. Stats reverses with a left swipe. Expanded chat keeps the
-        // right-swipe collapse gesture rather than navigating underneath the chat.
+        // the menu where there is one (Home v2 has none, LYB-433). Stats reverses
+        // with a left swipe. Expanded chat keeps the right-swipe collapse gesture
+        // rather than navigating underneath the chat.
         if translationX > 0, isChatExpanded {
             return .collapseChat
         }
@@ -71,7 +73,7 @@ enum HomeChatChromePolicy {
             return .home
         }
 
-        if translationX < 0, !isOnStats {
+        if translationX < 0, !isOnStats, hasMenu {
             return .menu
         }
 

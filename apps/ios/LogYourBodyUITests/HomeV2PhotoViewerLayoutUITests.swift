@@ -180,10 +180,9 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         XCTAssertEqual(photo.label, "This week’s photo, \(today)", "Today shows the latest weekly photo")
         XCTAssertEqual(app.buttons.matching(identifier: "home_v2_photo_stage").count, 1)
         // History still has to finish loading before the viewer can scrub it.
-        app.buttons["photo_timeline_root_menu"].tap()
-        let entries = app.buttons["home_v2_sidebar_entries"]
+        let entries = app.buttons["home_v2_calendar"]
         guard entries.waitForExistence(timeout: 8) else {
-            XCTFail("The sidebar must expose Entries before opening imported history")
+            XCTFail("Today's calendar must expose Entries before opening imported history")
             return app
         }
         entries.tap()
@@ -269,7 +268,7 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         let photo = app.buttons["home_v2_photo_stage"]
         let scroll = app.scrollViews["home_v2_content_scroll"]
         let checkIn = app.buttons["home_v2_log_weight"]
-        let composer = app.textFields["home_v2_composer_field"]
+        let composer = app.buttons["home_v2_composer_field"]
         XCTAssertTrue(photo.waitForExistence(timeout: 30))
 
         assertReaderColumn(photo: photo, scroll: scroll, checkIn: checkIn, composer: composer, in: window)
@@ -324,9 +323,9 @@ extension LogYourBodyUITests {
         XCTAssertTrue(content.frame.contains(chart.frame))
         XCTAssertFalse(app.descendants(matching: .any)["home_wireframe_avatar"].exists)
         XCTAssertFalse(app.buttons["home_v2_photo_stage"].exists)
-        app.buttons["home_v2_context_button"].tap()
+        app.openNewestDay()
         XCTAssertTrue(app.buttons["home_v2_context_add_photo"].waitForExistence(timeout: 5))
-        app.buttons["home_v2_context_close"].tap()
+        app.closeDayToToday()
         XCTAssertTrue(headline.waitForExistence(timeout: 5))
         attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
     }

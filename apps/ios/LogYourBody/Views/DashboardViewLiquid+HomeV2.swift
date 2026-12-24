@@ -10,7 +10,7 @@ extension DashboardViewLiquid {
         HomeV2Policy.isEnabled() && selectedPhotoTimelineRootPage == .timeline && !isHomeChatExpanded
     }
 
-    /// The plain v2 chrome (sidebar glyph, titles) on every v2 root page, Ask included.
+    /// The plain v2 chrome (headers without a menu, LYB-433) on every v2 root page, Ask included.
     var isHomeV2Chrome: Bool {
         HomeV2Policy.isEnabled()
     }

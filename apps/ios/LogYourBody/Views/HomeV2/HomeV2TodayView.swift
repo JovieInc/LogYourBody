@@ -13,9 +13,9 @@ struct HomeV2TodayActions {
     var onLogWeight: () -> Void = {}
     var onAddBodyFat: () -> Void = {}
     var onConnectHealth: () -> Void = {}
-    var onAsk: (String) -> Void = { _ in }
+    /// The composer opens Ask, where a typed number still logs (LYB-433).
+    var onOpenAsk: () -> Void = {}
     var onMic: () -> Void = {}
-    var onSaveWeight: (HomeV2TodayPolicy.LogOffer) async -> Bool = { _ in false }
     var onUndo: () -> Void = {}
     var onKeep: (_ kept: String, _ others: [String]) async -> Bool = { _, _ in false }
 }
@@ -42,7 +42,8 @@ struct HomeV2TodayFingerprint: Hashable {
 }
 
 /// The approved Today screen (LYB-433): one number, its trend, a few rows and
-/// the composer. The ask, a typed number and a clash all live in the composer.
+/// the composer. The ask, a saved number and a clash live in the composer;
+/// pressing it opens Ask.
 struct HomeV2TodayView: View {
     struct Inputs: Equatable {
         var fingerprint: HomeV2TodayFingerprint
@@ -62,11 +63,12 @@ struct HomeV2TodayView: View {
     var systemState: HomeV2SystemState?
     var loggedConfirmation: String?
     var actions = HomeV2TodayActions()
+    /// Ask is open over Today, so its composer stands in for Today's.
+    var isBehindAsk = false
     /// Render tests pass finished content instead of building it.
     var preparedContent: HomeV2TodayContent?
 
     @State private var builtContent: HomeV2TodayContent?
-    @State private var composer = HomeV2TodayComposerModel()
     @State private var scrubIndex: Int?
     @State private var isResolvingClash = false
     @FocusState private var isComposerFocused: Bool
@@ -86,13 +88,12 @@ struct HomeV2TodayView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            composerArea
+            if !isBehindAsk {
+                composerArea
+            }
         }
         .background(HomeV2Tokens.Colors.canvas)
         .task(id: inputs) { await rebuild() }
-        .onChange(of: composer.text) { _, text in
-            if !text.isEmpty { scrubIndex = nil }
-        }
     }
 
     // MARK: - Pages
@@ -147,7 +148,7 @@ struct HomeV2TodayView: View {
 
     private var composerArea: some View {
         HomeV2Composer(
-            text: $composer.text,
+            text: .constant(""),
             placeholder: HomeV2TodayComposerPolicy.placeholder(
                 isOffline: systemState == .offline,
                 isBrandNew: isBrandNew,
@@ -158,47 +159,37 @@ struct HomeV2TodayView: View {
             onMic: actions.onMic,
             plusIdentifier: "home_v2_log_weight",
             plusLabel: HomeV2TodayCopy.logCheckIn,
-            onSubmit: submit
+            onOpen: openAsk,
+            onSubmit: openAsk
         ) {
             HomeV2TodayComposerPrompt(
                 prompt: prompt,
                 clash: content?.clash,
-                isBusy: composer.isSaving || isResolvingClash,
+                isBusy: isResolvingClash,
                 onLogWeight: actions.onLogWeight,
                 onUndo: actions.onUndo,
-                onRetry: submit,
                 onConnectHealth: actions.onConnectHealth,
                 onKeep: keep
             )
         }
         .padding(.top, HomeV2Tokens.Space.tight)
-        .padding(.bottom, isComposerFocused ? HomeV2Tokens.Composer.keyboardGap : 0)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private var prompt: HomeV2TodayPrompt {
         HomeV2TodayComposerPolicy.prompt(
-            offer: composer.offer(system: inputs.system),
-            saveFailed: composer.saveFailed,
-            logged: composer.text.isEmpty ? loggedConfirmation : nil,
+            offer: nil,
+            saveFailed: false,
+            logged: loggedConfirmation,
             hasClash: content?.clash != nil,
             isHealthOff: systemState == .healthOff,
             asksForCheckIn: !isLoading && !isBrandNew && content?.asksForCheckIn == true
         )
     }
 
-    private func submit() {
-        switch composer.route(system: inputs.system) {
-        case .save(let offer):
-            let write = actions.onSaveWeight
-            Task { await composer.save(offer, using: write) }
-        case .ask(let question):
-            _ = composer.takeQuestion()
-            isComposerFocused = false
-            actions.onAsk(question)
-        case .ignore:
-            break
-        }
+    private func openAsk() {
+        scrubIndex = nil
+        actions.onOpenAsk()
     }
 
     private func keep(_ id: String) {

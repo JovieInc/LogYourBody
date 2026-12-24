@@ -323,7 +323,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        XCTAssertTrue(app.buttons["photo_timeline_root_menu"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.homeHeaderButton.waitForExistence(timeout: 30))
         XCTAssertEqual(dismissKeyboardForStep(app: app), .skipped("keyboard was not present"))
         var rng = ChaosRNG(seed: 42)
         var accounting = ChaosStepAccounting(requested: 1)
@@ -355,13 +355,13 @@ final class ChaosMonkeyUITests: XCTestCase {
         XCTAssertTrue(composer.waitForExistence(timeout: 12))
         var rng = ChaosRNG(seed: 42)
         var accounting = ChaosStepAccounting(requested: 4)
-        let menu = app.buttons["photo_timeline_root_menu"]
-        XCTAssertTrue(menu.exists)
-        accounting.record(performTap(app: app, candidates: [menu], rng: &rng))
-        let closeMenu = app.buttons["home_v2_sidebar_scrim"]
-        XCTAssertTrue(closeMenu.waitForExistence(timeout: 5))
-        accounting.record(performDismiss(app: app, buttons: [closeMenu]))
-        XCTAssertTrue(closeMenu.waitForNonExistence(timeout: 5))
+        let search = app.buttons["home_v2_ask_search"]
+        XCTAssertTrue(search.exists)
+        accounting.record(performTap(app: app, candidates: [search], rng: &rng))
+        let searchField = app.textFields["home_v2_ask_search_field"]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+        accounting.record(performDismiss(app: app, buttons: [search]))
+        XCTAssertTrue(searchField.waitForNonExistence(timeout: 5))
         accounting.record(performSwipe(app: app, rng: &rng, targets: [app.windows.firstMatch]))
         accounting.record(performType(app: app, rng: &rng, fields: [composer]))
         XCTAssertEqual(accounting.attempted, 4)
@@ -390,16 +390,8 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        let menu = app.buttons["photo_timeline_root_menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 30))
-        menu.tap()
-        let settings = app.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        let profile = app.buttons["settings_profile_link"]
-        XCTAssertTrue(profile.waitForExistence(timeout: 8))
-        profile.tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 8))
+        app.openYouPage()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8))
         let photo = app.buttons["Change profile photo"]
         XCTAssertTrue(photo.exists)
         let tree = XCTAttachment(string: app.debugDescription)
@@ -469,10 +461,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         XCTAssertTrue(bundle.hasSuffix("/LogYourBodyUITests.xctest"))
         app.launch()
         popToRootIfNeeded(in: app)
-        let contextButton = app.buttons["home_v2_context_button"]
-        XCTAssertTrue(contextButton.waitForExistence(timeout: 30))
-        contextButton.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_context"].waitForExistence(timeout: 8))
+        app.openNewestDay()
         let addPhoto = app.buttons["home_v2_context_add_photo"]
         XCTAssertTrue(addPhoto.exists)
         let contextCandidates = try snapshotElements(in: app).interactive
@@ -543,7 +532,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         ]
         app.forwardActualXCTestContext()
         app.launch()
-        openDefaultHomeAsk(in: app)
+        openDefaultHomeAsk(in: app, withKeyboard: false)
         let prompt = app.buttons["Summarize my trend"]
         XCTAssertTrue(prompt.waitForExistence(timeout: 30))
         let window = app.windows.firstMatch.frame
@@ -558,6 +547,10 @@ final class ChaosMonkeyUITests: XCTestCase {
         snapshot.name = "Native immutable geometry and ancestry"
         snapshot.lifetime = .keepAlways
         add(snapshot)
+        let screen = XCTAttachment(screenshot: app.screenshot())
+        screen.name = "ask-largest-text"
+        screen.lifetime = .keepAlways
+        add(screen)
         XCTAssertTrue(geometry.isExpectedScrollClipping(prompt, window: window))
         let offscreen = app.buttons["What changed recently?"]
         XCTAssertTrue(offscreen.exists)
@@ -590,16 +583,15 @@ final class ChaosMonkeyUITests: XCTestCase {
         ))
     }
 
-    private func openDefaultHomeAsk(in app: XCUIApplication) {
+    /// The starter prompts show only while the keyboard is down, so Dictate opens Ask without it.
+    private func openDefaultHomeAsk(in app: XCUIApplication, withKeyboard: Bool = true) {
         XCTAssertTrue(app.buttons["home_v2_log_weight"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.descendants(matching: .any)["launch_timeline_surface"].exists)
-        let menu = app.buttons["photo_timeline_root_menu"]
-        XCTAssertTrue(menu.isHittable)
-        menu.tap()
-        let ask = app.buttons["home_v2_sidebar_ask"]
-        XCTAssertTrue(ask.waitForExistence(timeout: 5))
-        ask.tap()
+        XCTAssertTrue(app.buttons["home_v2_composer_field"].isHittable)
+        guard !withKeyboard else { return app.openAskFromToday() }
+        app.buttons["home_v2_composer_mic"].tap()
         XCTAssertTrue(app.textFields["chat_composer"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Dictate opens Ask with the keyboard down")
     }
 
     private static let edgeStrings: [String] = [
@@ -1327,28 +1319,21 @@ final class ChaosMonkeyUITests: XCTestCase {
         app.forwardActualXCTestContext()
         app.launch()
 
-        app.openSettingsFromHome()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 8))
+        app.openYouPage()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_settings"].waitForExistence(timeout: 5)
-        )
-
-        let security = app.buttons["settings_security_link"]
-        XCTAssertTrue(security.waitForExistence(timeout: 8))
-        security.tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_security"].waitForExistence(timeout: 8)
         )
 
         let sessionsRow = app.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "Active sessions")
         ).firstMatch
         var swipes = 0
-        while !sessionsRow.exists && swipes < 3 {
+        while !(sessionsRow.exists && sessionsRow.isHittable) && swipes < 6 {
             app.swipeUp()
             swipes += 1
         }
-        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the Security screen")
+        XCTAssertTrue(sessionsRow.waitForExistence(timeout: 8), "Active sessions row must be on the You page")
         let rowFrame = sessionsRow.frame
         XCTAssertGreaterThanOrEqual(rowFrame.width, 44, "Active sessions row width \(rowFrame)")
         XCTAssertGreaterThanOrEqual(rowFrame.height, 44, "Active sessions row height \(rowFrame)")
@@ -1448,16 +1433,5 @@ final class ChaosMonkeyUITests: XCTestCase {
         tree.name = "\(name)-tree"
         tree.lifetime = .keepAlways
         add(tree)
-    }
-}
-
-extension XCUIApplication {
-    func openSettingsFromHome() {
-        let menu = buttons["photo_timeline_root_menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 30))
-        menu.tap()
-        let settings = buttons["home_v2_sidebar_settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 8))
-        settings.tap()
     }
 }

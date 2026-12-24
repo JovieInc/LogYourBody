@@ -12,7 +12,8 @@ struct HomeV2TodayHeader: View {
     let initials: String
     var isOffline = false
     let onProfile: () -> Void
-    let onCalendar: () -> Void
+    let onPhotos: () -> Void
+    let onEntries: () -> Void
     var onSwipe: (DragGesture.Value) -> Void = { _ in }
     @State private var avatar: (url: URL, image: UIImage?)?
 
@@ -21,7 +22,7 @@ struct HomeV2TodayHeader: View {
             HomeV2ProfileButton(
                 image: avatar?.url == avatarURL ? avatar?.image : nil,
                 initials: initials,
-                identifier: "photo_timeline_root_menu",
+                identifier: "home_v2_profile",
                 action: onProfile
             )
             .accessibilityHint(HomeV2TodayCopy.profileHint)
@@ -32,12 +33,17 @@ struct HomeV2TodayHeader: View {
                 )
             }
             HomeV2HeaderIconButton(
-                systemImage: "calendar", label: HomeV2TodayCopy.calendar,
-                identifier: "home_v2_context_button", action: onCalendar
+                systemImage: "photo.on.rectangle", label: HomeV2TodayCopy.photos,
+                identifier: "home_v2_photos", action: onPhotos
+            )
+            .accessibilityHint(HomeV2TodayCopy.photosHint)
+            HomeV2HeaderIconButton(
+                systemImage: "calendar", label: HomeV2TodayCopy.entries,
+                identifier: "home_v2_calendar", action: onEntries
             )
             .accessibilityHint(HomeV2TodayCopy.calendarHint)
         }
-        // Drags between the two controls still open the menu, as before.
+        // A rightward drag between the controls still opens Progress.
         .background {
             Color.clear
                 .contentShape(Rectangle())

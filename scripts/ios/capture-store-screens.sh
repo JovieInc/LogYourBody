@@ -31,10 +31,10 @@ SCREENS=(
 
 # UI test|screenshots it attaches
 WALKS=(
-  "LogYourBodyUITests/testHomeV2SidebarOpensSettingsAndReminders|home-v2-sidebar"
+  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
   "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
   "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheSidebarWithTheQuietComposer|home-v2-ask"
+  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
   "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
   "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
 )

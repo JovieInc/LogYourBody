@@ -2093,7 +2093,7 @@
     "fingerprint": "sidebar-swipe-preserves-first-row-tap",
     "correction": "PR #1519 Launch Quality failed because a single centered Ask tap left the visible sidebar open before the synthetic full-turn replay started. Preserve immediate row taps while retaining left-swipe dismissal.",
     "source": "https://github.com/JovieInc/LogYourBody/actions/runs/39996215360/job/120560469526",
-    "mechanization": "The sidebar uses a native left-swipe recognizer that neither cancels nor delays row touches. HomeV2SettingsPolicyTests checks its actual touch-delivery configuration; the existing full-turn replay still requires one Ask tap to dismiss the drawer, and the sidebar UI regression retains swipe-then-tap coverage.",
+    "mechanization": "LYB-433 removed the Home v2 side menu, so no swipe recognizer sits over a first tap: Today's photo, Photos, Entries and the composer open their pages directly. The launch UI regression audit rejects the older menu's 20pt edge-swipe strip on the Home v2 chrome (timeline.edge_swipe_skips_home_v2, with a behavior test), and the Home v2 tour UI test requires one tap per way in and back to Today.",
     "classification": {
       "codebase": {
         "feasible": true,
@@ -2101,8 +2101,8 @@
       }
     },
     "guard": {
-      "path": "apps/ios/LogYourBody/Views/HomeV2/HomeV2SidebarView.swift",
-      "anchor": "recognizer.delaysTouchesEnded = false"
+      "path": "scripts/ios/launch_ui_timeline_gesture_audit.py",
+      "anchor": "check=\"timeline.edge_swipe_skips_home_v2\""
     },
     "level": "codebase",
     "ruleId": "code-prevention"
@@ -4840,7 +4840,7 @@
     "fingerprint": "home-header-swipe-preserves-menu-taps",
     "correction": "PR #1556 / LYB-241: Launch Quality failed after a single Open Menu tap left Today visible and home_v2_sidebar_scrim absent. The failure hierarchy confirms that the sidebar never opened; preserve header button taps while retaining navigation swipes.",
     "source": "https://github.com/JovieInc/LogYourBody/actions/runs/40192826999/job/121167380080",
-    "mechanization": "Compose the header drag simultaneously with its child button gestures instead of giving it priority. The existing required Launch Quality UI regression now requires three consecutive single-tap open/close cycles and a header-swipe open/close cycle, retaining Today selection, scrub-state and photo-viewer assertions. Native execution remains required from macOS CI.",
+    "mechanization": "Compose the header drag simultaneously with its child button gestures instead of giving it priority. Since LYB-433 the header's photo opens your page in place of the menu: the required Launch Quality UI regression requires three consecutive single-tap open/close cycles of that page and a header swipe that opens nothing, retaining Today selection, scrub-state and photo-viewer assertions. Native execution remains required from macOS CI.",
     "classification": {
       "codebase": {
         "feasible": true,
@@ -4849,7 +4849,7 @@
     },
     "guard": {
       "path": "apps/ios/LogYourBodyUITests/HomeV2TimelineIntegrationUITests.swift",
-      "anchor": "Each single menu tap must open the sidebar"
+      "anchor": "Each single photo tap must open your page"
     },
     "level": "codebase",
     "ruleId": "code-prevention"
@@ -7906,7 +7906,7 @@
     "fingerprint": "home-sidebar-dismissal-waits-for-stable-hittable-cover",
     "source": "https://github.com/JovieInc/LogYourBody/pull/1781",
     "correction": "PR #1781 / LYB-214 repair, fix-red-5df69c1e5f occurrence 14 in 14 days: required Launch Quality run 42865347160 passed its unit tests and 42 of 43 UI cases, but testPhotoScrubResetsWhenNavigatingToTheMenuAndBack failed line 51 after the third immediate scrim coordinate tap left the sidebar open. The recording and synthesized events show presentation changes and the same on-screen tap coordinates, supporting a presentation-readiness race rather than an out-of-bounds tap.",
-    "mechanization": "PR #1898 keeps the dimmer decorative and lays out a native dismissal button beside the drawer, reserving at least 44 points of exposed width. The shared native dismissal helper waits for the button to be hittable, asserts that its on-screen frame does not overlap the drawer, and taps the button once. The original repeated-menu and header-swipe actions, disappearance checks, and subsequent navigation assertions still run under the same selector and timeout.",
+    "mechanization": "PR #1898 keeps the dimmer decorative and lays out a native dismissal button beside the drawer, reserving at least 44 points of exposed width. The shared native dismissal helper waits for the button to be hittable, asserts that its on-screen frame does not overlap the drawer, and taps the button once. Since LYB-433 removed the menu, the same journey opens your page from Today's photo three times; its close helper waits for Close to be hittable, keeps it 44 points wide, on screen and off the page's photo, taps once and waits for the page to go, followed by the same navigation assertions.",
     "classification": {
       "codebase": {
         "feasible": true,
@@ -7915,7 +7915,7 @@
     },
     "guard": {
       "path": "apps/ios/LogYourBodyUITests/HomeV2TimelineIntegrationUITests.swift",
-      "anchor": "XCTAssertFalse(frame.intersects(settings.frame), \"The dismiss button must not extend under the drawer\")"
+      "anchor": "XCTAssertFalse(frame.intersects(photo.frame), \"The close button must not extend under the page's photo\")"
     },
     "level": "codebase",
     "ruleId": "code-prevention"

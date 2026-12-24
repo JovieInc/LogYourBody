@@ -407,35 +407,13 @@ extension IntegrationsView {
 
     private var isBulkProgressPhotoImportEnabled: Bool {
         _ = featureGateRefreshToken
-
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-lybUITestBulkPhotoImportEnabledFixture") {
-            return true
-        }
-        #endif
-
-        return BulkProgressPhotoImportPolicy.shouldShowBulkImport(
-            existingProgressPhotoCount: progressPhotoCount
-        )
+        return BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: progressPhotoCount)
     }
 
     private func loadBulkPhotoImportActivationEvidence() {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-lybUITestBulkPhotoImportActivationFixture") {
-            progressPhotoCount = BulkProgressPhotoImportPolicy.activationProgressPhotoCount
-            return
-        }
-        #endif
-
-        guard let userId = authManager.currentUser?.id else {
-            progressPhotoCount = 0
-            return
-        }
-
+        let userId = authManager.currentUser?.id
         Task {
-            let metrics = await CoreDataManager.shared.fetchVisibleBodyMetrics(for: userId)
-            let photoCount = metrics.filter { PhotoTimelineHUDPolicy.hasUsablePhoto($0) }.count
-
+            let photoCount = await BulkProgressPhotoImportPolicy.progressPhotoCount(userId: userId)
             await MainActor.run {
                 progressPhotoCount = photoCount
             }

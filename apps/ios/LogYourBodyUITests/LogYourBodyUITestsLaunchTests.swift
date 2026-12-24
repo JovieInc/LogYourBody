@@ -46,7 +46,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
             XCTAssertTrue(viewPlans.waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["paywall_title"].exists)
             XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
-            XCTAssertFalse(app.buttons["photo_timeline_root_menu"].exists)
+            XCTAssertFalse(app.homeHeaderButton.exists)
             viewPlans.tap()
             XCTAssertTrue(close.waitForExistence(timeout: 5))
             XCTAssertTrue(state.waitForExistence(timeout: 10))
@@ -63,7 +63,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         ]
         app.launch()
 
-        app.openSettingsFromHome()
+        app.openYouPage()
 
         let tracking = app.descendants(matching: .any)["settings_tracking_link"]
         var swipes = 0
@@ -219,7 +219,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         ]
         app.launch()
 
-        app.openSettingsFromHome()
+        app.openYouPage()
 
         let integrations = app.descendants(matching: .any)["settings_integrations_link"]
         scrollUntilHittable(integrations, in: app)
@@ -430,15 +430,11 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         ]
         app.launch()
 
-        app.openSettingsFromHome()
-        let privacy = app.buttons["settings_privacy_data_link"]
-        for _ in 0..<4 where !privacy.isHittable { app.swipeUp() }
-        XCTAssertTrue(privacy.waitForExistence(timeout: 8))
-        privacy.tap()
+        app.openYouPage()
 
         let export = app.buttons["home_v2_settings_export"]
         var swipes = 0
-        while !export.exists && swipes < 4 {
+        while !(export.exists && export.isHittable) && swipes < 4 {
             app.swipeUp()
             swipes += 1
         }

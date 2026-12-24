@@ -27,35 +27,27 @@ final class HomeV2SettingsPolicyTests: XCTestCase {
         XCTAssertEqual(HomeV2SettingsCopy.renews(on: "Mar 12, 2027", price: nil), "Renews Mar 12, 2027")
     }
 
-    func testEverySidebarDestinationHasATitleAndGlyph() {
-        for destination in HomeV2SidebarDestination.allCases {
-            XCTAssertFalse(destination.title.isEmpty)
-            XCTAssertFalse(destination.systemImage.isEmpty)
+    func testEveryWayInFromTodayHasATitle() {
+        XCTAssertEqual(HomeV2PartsCopy.profileAndSettings, "Profile and settings")
+        XCTAssertEqual(HomeV2TodayCopy.photos, "Photos")
+        XCTAssertEqual(HomeV2TodayCopy.entries, "Entries")
+        for hint in [HomeV2TodayCopy.profileHint, HomeV2TodayCopy.photosHint, HomeV2TodayCopy.calendarHint,
+                     HomeV2PartsCopy.opensAsk, HomeV2TodayCopy.opensProgress] {
+            XCTAssertFalse(hint.isEmpty)
         }
-        XCTAssertEqual(HomeV2SidebarDestination.today.title, "Today")
         XCTAssertEqual(HomeV2SettingsRoute.allRoutes.count, 8)
     }
 
-    @MainActor
-    func testSidebarDrawerReservesAVisibleDismissTarget() {
-        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 393), 306)
-        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 320), 276)
-        XCTAssertEqual(HomeV2SidebarView.drawerWidth(in: 1_032), 306)
-    }
-
-    @MainActor
-    func testSidebarDismissSwipePreservesImmediateRowTouches() {
-        let coordinator = HomeV2SidebarDismissSwipe.Coordinator()
-        let recognizer = HomeV2SidebarDismissSwipe.makeRecognizer(delegate: coordinator)
-        XCTAssertEqual(recognizer.direction, .left, "Only a left swipe dismisses the drawer")
-        XCTAssertEqual(recognizer.numberOfTouchesRequired, 1)
-        XCTAssertFalse(recognizer.cancelsTouchesInView, "Swipe observation must not cancel row buttons")
-        XCTAssertFalse(recognizer.delaysTouchesBegan, "A row press must begin immediately")
-        XCTAssertFalse(recognizer.delaysTouchesEnded, "A single row tap must not wait for swipe recognition")
-        XCTAssertEqual(
-            recognizer.delegate?.gestureRecognizer?(recognizer, shouldRecognizeSimultaneouslyWith: UITapGestureRecognizer()),
-            true,
-            "Swipe observation must coexist with the row's tap recognizer"
-        )
+    /// Home v2 has no drawer (LYB-433): a tap-sized movement never becomes
+    /// navigation, and no swipe on Today opens a menu.
+    func testTodaySwipesNeverSwallowATapOrOpenAMenu() {
+        for translationX in [-4.0, 4.0, -90.0] {
+            let destination = HomeChatChromePolicy.swipeDestination(
+                translationX: translationX, translationY: 2, startX: 30,
+                isOnStats: false, isChatExpanded: false, hasMenu: false
+            )
+            XCTAssertNotEqual(destination, .menu, "Home v2 has no menu to open")
+            if abs(translationX) < 10 { XCTAssertEqual(destination, .none, "A tap stays a tap") }
+        }
     }
 }

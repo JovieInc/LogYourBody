@@ -29,55 +29,64 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 5))
     }
 
-    func testPhotoScrubResetsWhenNavigatingToTheMenuAndBack() {
+    func testPhotoScrubResetsWhenNavigatingAwayAndBack() {
         let app = launch()
         let stage = app.buttons["home_v2_photo_stage"]
         let chart = todayChart(in: app)
         let today = assertRestingChart(chart)
-        // Historical Context and the sidebar must both return to the chart's resting day.
+        // Historical Context and every header way out must return to the chart's resting day.
+        openChartDay(at: 0.03, in: app)
+        app.buttons["home_v2_context_close"].tap()
         openChartDay(at: 0.12, in: app)
         XCTAssertTrue(contextRow("body_fat", in: app).label.contains("16.9"))
         app.buttons["home_v2_context_close"].tap()
-        let menu = app.buttons["photo_timeline_root_menu"]
-        let scrim = app.buttons["home_v2_sidebar_scrim"]
+        let you = app.buttons["home_v2_profile"]
         for cycle in 0..<3 {
-            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: menu)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: you)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-            menu.tap()
-            XCTAssertTrue(
-                scrim.waitForExistence(timeout: 5),
-                "Each single menu tap must open the sidebar. Hierarchy: \(app.debugDescription)"
-            )
-            dismissSidebar(scrim, in: app, captureTarget: cycle == 0)
+            you.tap()
+            let page = app.descendants(matching: .any)["home_v2_you"]
+            XCTAssertTrue(page.waitForExistence(timeout: 5), "Each single photo tap must open your page. \(app.debugDescription)")
+            closeYouPage(page, in: app, captureTarget: cycle == 0)
             XCTAssertEqual(chart.value as? String, today)
             XCTAssertFalse(app.buttons["home_v2_viewer_close"].exists)
         }
-        let start = menu.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 280, dy: 22))
+        let start = you.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 280, dy: 22))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -220, dy: 0)))
-        XCTAssertTrue(scrim.waitForExistence(timeout: 5), "Header swipes must still open the sidebar")
-        dismissSidebar(scrim, in: app)
-        app.buttons["home_v2_context_button"].tap()
-        XCTAssertTrue(
-            app.staticTexts["home_v2_context"].waitForExistence(timeout: 5),
-            "A single detail tap must still open the selected day after header navigation"
-        )
-        XCTAssertTrue(contextRow("body_fat", in: app).label.contains("15.8"))
-        app.buttons["home_v2_context_close"].tap()
+        XCTAssertFalse(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 2))
+        XCTAssertTrue(you.isHittable, "A leftward swipe on Today opens nothing now that the menu is gone")
+        XCTAssertEqual(chart.value as? String, today)
+        app.openNewestDay()
+        XCTAssertTrue(contextRow("body_fat", in: app).label.contains("15.8"), "A single tap still opens the day")
+        app.closeDayToToday()
         reveal(stage, in: app.scrollViews["home_v2_content_scroll"])
         stage.tap()
         XCTAssertTrue(app.buttons["home_v2_viewer_close"].waitForExistence(timeout: 5))
         app.buttons["home_v2_viewer_close"].tap()
-        assertPhotoLibraryLivesInSidebar(in: app)
+        assertPhotoLibraryLivesBehindThePhotosIcon(in: app)
     }
 
-    private func assertPhotoLibraryLivesInSidebar(in app: XCUIApplication) {
-        let menu = app.buttons["photo_timeline_root_menu"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: menu)
+    private func closeYouPage(_ page: XCUIElement, in app: XCUIApplication, captureTarget: Bool = false) {
+        let close = app.buttons["home_v2_you_close"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: close)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        let frame = close.frame
+        XCTAssertGreaterThanOrEqual(frame.width, 44)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))
+        let photo = app.buttons["home_v2_you_photo"]
+        XCTAssertTrue(photo.exists)
+        XCTAssertFalse(frame.intersects(photo.frame), "The close button must not extend under the page's photo")
+        if captureTarget { capture(app, "home-v2-you-from-today") }
+        close.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+    }
+
+    private func assertPhotoLibraryLivesBehindThePhotosIcon(in app: XCUIApplication) {
+        let photos = app.buttons["home_v2_photos"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: photos)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        XCTAssertEqual(photos.label, "Photos")
         XCTAssertFalse(app.buttons["home_v2_all_photos_row"].exists)
-        menu.tap()
-        let photos = app.buttons["home_v2_sidebar_photos"]
-        XCTAssertTrue(photos.waitForExistence(timeout: 5))
         photos.tap()
         XCTAssertTrue(app.staticTexts["home_v2_all_photos"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["home_v2_all_photos_cell"].firstMatch.waitForExistence(timeout: 5))
@@ -180,8 +189,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertTrue(weight.label.contains("183.9"), "Saving body fat must not change the historical weight")
         XCTAssertTrue(app.buttons["home_v2_context_photo"].exists)
         capture(app, "timeline-imported-history-unchanged")
-        app.buttons["home_v2_context_close"].tap()
-        app.buttons["home_v2_entries_back"].tap()
+        app.closeDayToToday()
         let today = app.buttons["home_v2_body_fat_graphic"]
         XCTAssertTrue(today.waitForExistence(timeout: 8))
         XCTAssertTrue(today.label.contains("15.8 percent"))
@@ -222,20 +230,6 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.contains(value) }, "\(value) must render in one line, got \(lines)")
     }
 
-    private func dismissSidebar(_ scrim: XCUIElement, in app: XCUIApplication, captureTarget: Bool = false) {
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: scrim)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
-        let frame = scrim.frame
-        XCTAssertGreaterThanOrEqual(frame.width, 44)
-        XCTAssertTrue(app.windows.firstMatch.frame.contains(frame))
-        let settings = app.buttons["home_v2_sidebar_settings"]
-        XCTAssertTrue(settings.exists)
-        XCTAssertFalse(frame.intersects(settings.frame), "The dismiss button must not extend under the drawer")
-        if captureTarget { capture(app, "home-v2-sidebar-dismiss-target") }
-        scrim.tap()
-        XCTAssertTrue(scrim.waitForNonExistence(timeout: 5))
-    }
-
     private func reveal(_ target: XCUIElement, in scroll: XCUIElement) {
         XCTAssertTrue(scroll.exists)
         let viewport = scroll.frame
@@ -257,8 +251,10 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
     }
 
     private func openHistoricalWeightOnlyDay(in app: XCUIApplication) {
-        app.buttons["photo_timeline_root_menu"].tap()
-        app.buttons.matching(NSPredicate(format: "label == %@", "Entries")).firstMatch.tap()
+        let entries = app.buttons["home_v2_calendar"]
+        XCTAssertTrue(entries.waitForExistence(timeout: 30))
+        XCTAssertEqual(entries.label, "Entries")
+        entries.tap()
         let rows = app.buttons.matching(identifier: "home_v2_entries_row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
         XCTAssertGreaterThan(rows.count, 2)
@@ -280,7 +276,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         return today
     }
 
-    /// The leftmost 20 pt belong to the root edge swipe that opens the menu, so day taps start past it.
+    /// Without the menu's edge strip, a day tap anywhere on the chart opens that day.
     private func openChartDay(at fraction: CGFloat, in app: XCUIApplication) {
         let chart = todayChart(in: app)
         reveal(chart, in: app.scrollViews["home_v2_content_scroll"])
@@ -298,12 +294,14 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let app = launchHome(["-lybUITestHomeV2Fixture"])
         assertPhotoTimelineFooterLayout(in: app)
         capture(app, "photo-timeline-check-in-layout")
-        let composer = app.textFields["home_v2_composer_field"]
-        composer.tap()
+        app.openAskFromToday()
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Today's composer opens Ask with the keyboard up")
+        let composer = app.descendants(matching: .any)["chat_composer_shell"]
         XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY)
-        XCTAssertLessThanOrEqual(app.buttons["home_v2_log_weight"].frame.maxY, keyboard.frame.minY)
+        app.closeAsk()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        assertPhotoTimelineFooterLayout(in: app)
     }
 
     func testStageFrameMatchesAcrossPhotoEmptyLoadingFailedAndOffline() {
@@ -354,7 +352,9 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let plus = app.buttons["home_v2_log_weight"]
         assertSameFrame(plus, as: checkInFrame)
         XCTAssertTrue(plus.isEnabled && plus.isHittable)
-        XCTAssertTrue(app.buttons["photo_timeline_root_menu"].isHittable)
+        for header in ["home_v2_profile", "home_v2_photos", "home_v2_calendar"] {
+            XCTAssertTrue(app.buttons[header].isHittable, header)
+        }
     }
 
     private func launchHome(_ arguments: [String]) -> XCUIApplication {
@@ -436,7 +436,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         XCTAssertTrue(metrics.buttons["home_v2_body_fat_graphic"].waitForExistence(timeout: 30))
         XCTAssertFalse(metrics.buttons["home_v2_photo_stage"].exists)
         assertSameFrame(metrics.scrollViews["home_v2_content_scroll"], as: viewport)
-        metrics.buttons["home_v2_context_button"].tap()
+        metrics.openNewestDay()
         let add = metrics.buttons["home_v2_context_add_photo"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
@@ -465,7 +465,7 @@ extension XCTestCase {
         let headline = app.buttons["home_v2_body_fat_graphic"]
         let chart = app.descendants(matching: .any)["home_v2_today_chart"]
         let log = app.buttons["home_v2_log_weight"]
-        let composer = app.textFields["home_v2_composer_field"]
+        let composer = app.buttons["home_v2_composer_field"]
         let scroll = app.scrollViews["home_v2_content_scroll"]
         XCTAssertTrue(headline.waitForExistence(timeout: 30))
         XCTAssertTrue(chart.waitForExistence(timeout: 8))

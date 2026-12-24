@@ -66,11 +66,20 @@ final class HomeV2PartsRenderTests: XCTestCase {
         XCTAssertEqual(image.size.height, HomeV2Tokens.Header.height, accuracy: 1)
     }
 
+    /// With no drawer to dismiss (LYB-433), each page's Close is a full 44 point target.
+    func testTheCloseControlKeepsAFullTouchTarget() throws {
+        let image = try render(AnyView(
+            HomeV2HeaderIconButton(systemImage: "xmark", label: "Close", identifier: "close") {}
+        ), size: .large)
+        XCTAssertEqual(image.size.height, JovieTokens.minimumHitTarget, accuracy: 1)
+    }
+
     private var todayHeader: some View {
         HomeV2ScreenHeader {
             HomeV2ProfileButton(image: nil, initials: "AM", identifier: "profile") {}
         } trailing: {
             HomeV2HeaderStatusIcon(systemImage: "icloud.slash", label: "Offline", identifier: "offline")
+            HomeV2HeaderIconButton(systemImage: "photo.on.rectangle", label: "Photos", identifier: "photos") {}
             HomeV2HeaderIconButton(systemImage: "calendar", label: "Entries", identifier: "calendar") {}
         }
     }

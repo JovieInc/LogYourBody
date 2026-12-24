@@ -72,6 +72,11 @@ struct ChatTabView: View {
     var onExpandRequest: () -> Void = {}
     var loggingPrototypeEnabled = false
     var onLoggingModeSelected: (ComposerLoggingMode) -> Void = { _ in }
+    /// Home v2 (LYB-433): a typed number logs as on Today, the keyboard comes
+    /// up when Today's composer opened Ask, and search narrows earlier questions.
+    var askLogging: HomeV2AskLogging?
+    var focusesComposerOnAppear = false
+    var isSearchingEarlier: Binding<Bool> = .constant(false)
 
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.theme) private var theme
@@ -117,8 +122,10 @@ struct ChatTabView: View {
     @State private var pendingVoiceSet: VoiceSetProposal?
     @State private var isVoiceSetConfirmationPresented = false
     @State private var pendingSpokenReply = PendingSpokenReply()
+    @State private var askComposer = HomeV2TodayComposerModel()
+    @State private var earlierQuery = ""
     @Namespace private var loggingHighlightNamespace
-    private let trainingService: TrainingServicing = URLSessionTrainingService()
+    private let trainingService: TrainingServicing = TrainingServiceRouting.service()
     @FocusState private var isComposerFocused: Bool
     @AccessibilityFocusState private var isLoggingPlusAccessibilityFocused: Bool
 
@@ -164,6 +171,15 @@ struct ChatTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .featureGatesDidChange)) { _ in
             Task { await loadTrainingNext() }
+        }
+        .task {
+            askComposer.text = chatSession.draft
+            guard focusesComposerOnAppear else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            isComposerFocused = true
+        }
+        .onChange(of: chatSession.draft) { _, text in
+            askComposer.text = text
         }
         .onDisappear {
             conversationLoadId = nil
@@ -254,6 +270,12 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("training_persistent_workout")
                     .background(theme.colors.surface)
                 }
+                if let askPrompt {
+                    HomeV2TodayComposerPrompt(
+                        prompt: askPrompt, clash: nil, isBusy: askComposer.isSaving, onRetry: { send(draft) }
+                    )
+                    .padding(.horizontal, JovieTokens.screenInset)
+                }
                 composer
             }
         }
@@ -313,7 +335,9 @@ struct ChatTabView: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    if showsTranscript && trainingCoachEnabled {
+                    if showsTranscript && usesHomeV2Style {
+                        homeV2AskTop(proxy: proxy)
+                    } else if showsTranscript && trainingCoachEnabled {
                         trainingCard
                     }
 
@@ -510,7 +534,7 @@ struct ChatTabView: View {
     }
 
     private var trainingCoachEnabled: Bool {
-        TrainingCoachPolicy.isEnabled { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
+        TrainingServiceRouting.isCoachEnabled { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
     }
 
     private var canvasEnabled: Bool {
@@ -1120,7 +1144,9 @@ struct ChatTabView: View {
             }
 
             TextField(
-                usesHomeV2Style ? HomeV2AskCopy.composerPlaceholder : "Message LogYourBody",
+                usesHomeV2Style
+                    ? HomeV2AskCopy.placeholder(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                    : "Message LogYourBody",
                 text: $chatSession.draft,
                 axis: .vertical
             )
@@ -1394,7 +1420,67 @@ struct ChatTabView: View {
     }
 
     private var canSend: Bool {
-        canStartTurn && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return canStartTurn || askOffer != nil
+    }
+
+    private var askOffer: HomeV2TodayPolicy.LogOffer? {
+        guard usesHomeV2Style, let askLogging else { return nil }
+        return HomeV2TodayPolicy.logOffer(for: draft, system: askLogging.system)
+    }
+
+    /// "Logs 181.0 lb for today", or Try again after a failed save.
+    private var askPrompt: HomeV2TodayPrompt? {
+        guard usesHomeV2Style, let askLogging else { return nil }
+        let prompt = HomeV2TodayComposerPolicy.prompt(
+            offer: askComposer.offer(system: askLogging.system), saveFailed: askComposer.saveFailed,
+            logged: nil, hasClash: false, isHealthOff: false, asksForCheckIn: false
+        )
+        return prompt == .none ? nil : prompt
+    }
+
+    /// The next session when there is a program, then the person's earlier
+    /// questions; a question scrolls to where it was asked.
+    @ViewBuilder
+    private func homeV2AskTop(proxy: ScrollViewProxy) -> some View {
+        if trainingCoachEnabled, let session = trainingResponse?.session, let ownership = trainingOwner,
+           authManager.ownsAccountSession(ownership) {
+            HomeV2AskNextSession(
+                title: session.title,
+                detail: HomeV2AskCopy.sessionDetail(week: session.week, moves: session.exercises.count)
+            ) {
+                openTrainingSession(session, ownership: ownership)
+            }
+        } else if trainingCoachEnabled, trainingResponse != nil, !trainingEnrollmentRequired {
+            trainingCard
+        }
+        let saved = HomeV2AskEarlierPolicy.questions(from: messages)
+        if !saved.isEmpty || isSearchingEarlier.wrappedValue {
+            HomeV2AskEarlier(
+                questions: HomeV2AskEarlierPolicy.questions(from: messages, matching: earlierQuery),
+                hasQuestions: !saved.isEmpty,
+                isSearching: isSearchingEarlier.wrappedValue,
+                query: $earlierQuery
+            ) { question in
+                isSearchingEarlier.wrappedValue = false
+                withAnimation(.easeOut(duration: 0.24)) {
+                    proxy.scrollTo(question.id, anchor: .top)
+                }
+            }
+        }
+    }
+
+    /// A plain number saves as a weight; it never becomes a chat turn.
+    private func logAskNumberIfOffered(_ text: String) -> Bool {
+        guard usesHomeV2Style, let askLogging else { return false }
+        guard !askComposer.isSaving else { return true }
+        askComposer.text = text
+        guard case .save(let offer) = askComposer.route(system: askLogging.system) else { return false }
+        let save = askLogging.save
+        Task {
+            if await askComposer.save(offer, using: save) { draft = askComposer.text }
+        }
+        return true
     }
 
     private func toggleVoiceCapture() {
@@ -1548,6 +1634,7 @@ struct ChatTabView: View {
     }
 
     private func send(_ text: String, shouldSpeakReply: Bool = false) {
+        if logAskNumberIfOffered(text) { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, canStartTurn else {
             sendProbe.record(

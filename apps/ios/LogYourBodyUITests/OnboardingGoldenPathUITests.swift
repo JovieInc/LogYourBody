@@ -430,7 +430,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         ]
         app.launch()
 
-        let home = app.buttons["photo_timeline_root_menu"]
+        let home = app.homeHeaderButton
         XCTAssertTrue(home.waitForExistence(timeout: 30))
 
         let report = app.buttons["Report a problem"]

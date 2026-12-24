@@ -65,6 +65,13 @@ def check_timeline_gestures(root: Path, hud_path: Path, hud: str, violations: li
             check="timeline.edge_swipe_excludes_header", file=str(hud_path.relative_to(root)), line=1,
             detail="Attach the edge swipe to the content below the header, with its hit shape before any padding.",
         ))
+    # Home v2 has no side menu (LYB-433): the older menu's edge strip must
+    # never cover Today's chart, so it exists only off the Home v2 chrome.
+    if "if !isHomeV2Chrome {" not in overlay.split(edge, 1)[0]:
+        violations.append(violation_cls(
+            check="timeline.edge_swipe_skips_home_v2", file=str(hud_path.relative_to(root)), line=1,
+            detail="Show the older menu's edge swipe strip only when Home v2 is off, so it never steals Today's chart taps.",
+        ))
 
 
 def contribute(root: Path, app_dir: Path, violations: list, violation_cls, _line_number) -> None:
