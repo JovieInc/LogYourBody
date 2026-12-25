@@ -1,35 +1,25 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import {
-  CAMPAIGN_LANDINGS,
-  campaignAdSets,
-  resolveCampaignLanding,
-} from '@/lib/marketing/campaigns/registry';
+import { campaignAdSets, resolveCampaignLanding } from '@/lib/marketing/campaigns/registry';
 import styles from './slides.module.css';
-
-export const dynamicParams = false;
 
 export const metadata: Metadata = {
   title: 'Campaign slides draft',
   robots: { index: false, follow: false, nocache: true },
 };
 
-export function generateStaticParams() {
-  return Object.keys(CAMPAIGN_LANDINGS).map((campaign) => ({ campaign }));
-}
-
 /** Internal review sheet: every rotation set's 4:5 slides, rendered from the brief. */
 export default async function CampaignSlidesPage({
-  params,
+  searchParams,
 }: {
-  params: Promise<{ campaign: string }>;
+  searchParams: Promise<{ id?: string | string[] }>;
 }) {
-  const entry = resolveCampaignLanding((await params).campaign);
+  const { id } = await searchParams;
+  const entry = typeof id === 'string' ? resolveCampaignLanding(id) : null;
   if (!entry) notFound();
-  const sets = campaignAdSets(entry);
   return (
     <main className={styles.sheet}>
-      {sets.map((set) => (
+      {campaignAdSets(entry).map((set) => (
         <section
           key={set.variant}
           className={styles.set}

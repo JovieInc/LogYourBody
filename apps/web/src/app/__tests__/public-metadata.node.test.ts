@@ -47,11 +47,7 @@ const redirectPages: Record<string, string> = {
   'download/android/page.tsx': '/download/ios',
 };
 // Noindex auth pages render a document but stay out of the marketing inventory (LYB-432).
-const noindexPages = [
-  'signin/page.tsx',
-  'landing/[campaign]/page.tsx',
-  'landing/[campaign]/slides/page.tsx',
-];
+const noindexPages = ['signin/page.tsx', 'campaign/page.tsx', 'campaign/slides/page.tsx'];
 
 function publicPages(directory = appRoot): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

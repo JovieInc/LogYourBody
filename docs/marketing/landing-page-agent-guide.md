@@ -41,7 +41,8 @@ never hand-edit it, re-vendor from Jovie instead).
 
 1. Write the brief in `apps/web/src/lib/marketing/campaigns/` and register it in
    `campaigns/registry.ts`. Do not add a page route or component;
-   `app/landing/[campaign]` renders every campaign through `CampaignLanding`.
+   `app/campaign` (`/campaign?id=<brief id>`) renders every campaign through
+   `CampaignLanding`.
 2. `brief.headline` is the one shared field: it is the page headline and the
    ad's final message slide. Change it once and both change.
 3. The brand pack (`campaigns/brand-pack.ts`) owns the fonts, the one accent,
@@ -56,7 +57,8 @@ never hand-edit it, re-vendor from Jovie instead).
    never change and a set never mixes variants.
 6. Drafts are `noindex, nofollow`, stay out of `PUBLIC_MARKETING_ROUTES` and the
    sitemap, and are never linked. Review slides at
-   `/landing/<campaign>/slides`.
+   `/campaign/slides?id=<brief id>`. Both routes are declared `repair` (reachable,
+   not launched) in `scripts/fixtures/web-surface-additions.json`.
 
 ## Proof policy
 

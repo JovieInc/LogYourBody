@@ -130,12 +130,13 @@ describe('LogYourBody dog campaign on the shared brief renderer (LYB-432)', () =
   });
 
   it('keeps the draft page noindex, unlisted and out of the sitemap', async () => {
-    const page = await import('@/app/landing/[campaign]/page');
-    expect(page.metadata.robots).toMatchObject({ index: false, follow: false });
-    expect(page.dynamicParams).toBe(false);
-    expect(PUBLIC_MARKETING_ROUTES.some((route) => route.startsWith('/landing'))).toBe(false);
+    for (const route of ['campaign/page', 'campaign/slides/page']) {
+      const page = await import(`@/app/${route}`);
+      expect(page.metadata.robots).toMatchObject({ index: false, follow: false });
+    }
+    expect(PUBLIC_MARKETING_ROUTES.some((route) => route.startsWith('/campaign'))).toBe(false);
     const { default: sitemap } = await import('@/app/sitemap');
     const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls.some((url) => url.includes('/landing'))).toBe(false);
+    expect(urls.some((url) => url.includes('/campaign'))).toBe(false);
   });
 });

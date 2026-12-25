@@ -10,7 +10,7 @@ export interface CampaignLanding {
   readonly pack: BrandPack;
 }
 
-/** Campaign pages are registry data rendered by app/landing/[campaign]; never a new route. */
+/** Campaign pages are registry data rendered by app/campaign (/campaign?id=); never a new route. */
 export const CAMPAIGN_LANDINGS: Readonly<Record<string, CampaignLanding>> = {
   [LOG_YOUR_BODY_DOG_BRIEF.id]: {
     id: LOG_YOUR_BODY_DOG_BRIEF.id,
