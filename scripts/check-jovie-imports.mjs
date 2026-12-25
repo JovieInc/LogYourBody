@@ -34,6 +34,32 @@ for (const name of files) {
   if (digest !== source.files[name].sha256)
     throw new Error(`Immutable Jovie import changed: ${name}`);
 }
+const campaignFiles = [
+  'index.ts',
+  'render-ad.ts',
+  'render-page.ts',
+  'sizes.ts',
+  'types.ts',
+  'validate.ts',
+];
+const campaign = JSON.parse(read('packages/jovie-campaign/source.json').toString());
+if (
+  campaign.repository !== 'JovieInc/Jovie' ||
+  !/^[a-f0-9]{40}$/.test(campaign.revision) ||
+  JSON.stringify(Object.keys(campaign.files).sort()) !== JSON.stringify(campaignFiles) ||
+  campaignFiles.some((name) => campaign.files[name].source !== `packages/campaign/${name}`)
+) {
+  throw new Error(
+    'Unexpected Jovie campaign import manifest. Review upstream ownership before changing the exact import set.',
+  );
+}
+for (const name of campaignFiles) {
+  const digest = createHash('sha256')
+    .update(read(`packages/jovie-campaign/${name}`))
+    .digest('hex');
+  if (digest !== campaign.files[name].sha256)
+    throw new Error(`Immutable Jovie campaign import changed: ${name}`);
+}
 const tokens = JSON.parse(
   read('packages/design-tokens/web/jovie-marketing-source.json').toString(),
 );
@@ -46,5 +72,5 @@ if (
   throw new Error('Immutable Jovie color export does not match its source receipt.');
 }
 console.log(
-  `Verified ${files.length} immutable Jovie controls and color export at ${source.revision}.`,
+  `Verified ${files.length} immutable Jovie controls and color export at ${source.revision}, and ${campaignFiles.length} campaign engine files at ${campaign.revision}.`,
 );

@@ -120,6 +120,11 @@ export function scanClaimText(text) {
   return claimIssues(text, RULES).map(({ rule, line }) => ({ rule, line }));
 }
 
+// The web marketing rules, for renderers that check copy before it ships (LYB-432).
+export function scanWebClaimText(text) {
+  return claimIssues(text, WEB_RULES).map(({ rule, line }) => ({ rule, line }));
+}
+
 // Variant annotations are setup descriptions, never clinical assurances or
 // universal loading claims. Keep these stricter rules scoped to the catalog.
 const EXERCISE_RULES = [
@@ -159,6 +164,7 @@ function isWebCopyFile(file) {
   return (
     /^apps\/web\/src\/(?:app|components|constants)\/.*\.(?:[cm]?[jt]sx?|mdx?)$/.test(file) ||
     file === 'apps/web/src/lib/load-legal-docs.ts' ||
+    /^apps\/web\/src\/lib\/marketing\/campaigns\/.*\.ts$/.test(file) ||
     /^apps\/web\/content\/blog\/.*\.md$/.test(file) ||
     /^shared\/legal\/(?:privacy-policy|terms-of-service|health-disclosure|consumer-health-data-policy)\.md$/.test(file) ||
     file === 'packages/product-registry/src/products/logyourbody.mjs'

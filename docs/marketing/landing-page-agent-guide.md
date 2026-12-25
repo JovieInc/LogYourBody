@@ -32,6 +32,32 @@ changes explicitly.
    a marketing screenshot.
 6. Promote or retire the variant at its kill date and update the registry.
 
+## Campaign briefs (LYB-432)
+
+Campaigns use `LANDING_CAMPAIGN_RECIPE`: one `CampaignBrief` drives both the ad
+slides and the campaign page through Jovie's shared engine, vendored byte for
+byte in `packages/jovie-campaign` (pinned revision and sha256 in `source.json`;
+never hand-edit it, re-vendor from Jovie instead).
+
+1. Write the brief in `apps/web/src/lib/marketing/campaigns/` and register it in
+   `campaigns/registry.ts`. Do not add a page route or component;
+   `app/landing/[campaign]` renders every campaign through `CampaignLanding`.
+2. `brief.headline` is the one shared field: it is the page headline and the
+   ad's final message slide. Change it once and both change.
+3. The brand pack (`campaigns/brand-pack.ts`) owns the fonts, the one accent,
+   the photo pool, the button and the end slide. A brief cannot change them.
+   Every LogYourBody end slide is only the word "LogYourBody".
+4. `facts` may name only registry features that are `available` and
+   `marketing: true`. Every slide and page string runs through the same rules
+   as `pnpm lint:knowledge` plus the brand-ethos rules (no results,
+   testimonials, user counts, weight-loss promises, body shaming or
+   before/after). Invalid briefs refuse to render.
+5. Rotation variants (for example one dog each) swap only photos; the words
+   never change and a set never mixes variants.
+6. Drafts are `noindex, nofollow`, stay out of `PUBLIC_MARKETING_ROUTES` and the
+   sitemap, and are never linked. Review slides at
+   `/landing/<campaign>/slides`.
+
 ## Proof policy
 
 Until verified data exists, social-proof and stats sections are illegal. A real

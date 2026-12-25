@@ -14,7 +14,7 @@ const sentryRelease =
   process.env.NEXT_PUBLIC_SENTRY_RELEASE || process.env.VERCEL_GIT_COMMIT_SHA || version;
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@jovie/ui'],
+  transpilePackages: ['@jovie/ui', '@jovie/campaign'],
   // Enable static export for Capacitor when needed
   output: process.env.BUILD_TARGET === 'capacitor' ? 'export' : undefined,
 
