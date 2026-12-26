@@ -49,17 +49,6 @@ struct MainTabView: View {
     }
 }
 
-private extension ChatMessage {
-    static let welcome = ChatMessage(
-        id: "chat-welcome",
-        role: .assistant,
-        text: "\(LaunchPromiseCopy.headline) \(LaunchPromiseCopy.explanation)",
-        clientMessageId: nil,
-        replyToClientMessageId: nil,
-        delivery: .complete
-    )
-}
-
 private struct FailedChatTurn: Equatable {
     let message: String
     let clientMessageId: String
@@ -100,7 +89,7 @@ struct ChatTabView: View {
     @State private var sendProbe = ChatSendProbe()
     @State private var conversationLoadId: UUID?
     @State private var conversationOwner: AuthManager.ProfileSessionOwnership?
-    @State private var messages: [ChatMessage] = [.welcome]
+    @State private var messages: [ChatMessage] = []
     @State private var conversationId = UUID().uuidString
     @State private var currentRequestTask: Task<Void, Never>?
     @State private var activeClientMessageId: String?
@@ -433,7 +422,7 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("chat_loading_state")
             }
 
-            if messages == [.welcome] && !isComposerFocused && canStartTurn {
+            if messages.isEmpty && (!showsTranscript || !usesHomeV2Style) && !isComposerFocused && canStartTurn {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         starterPrompt("How am I doing?")
@@ -1857,7 +1846,7 @@ struct ChatTabView: View {
         defer { sendProbe.record(conversationLoadId == loadId ? "load-end" : "load-superseded") }
         let ownership = authManager.captureAccountSession()
         if conversationOwner != ownership {
-            messages = [.welcome]
+            messages = []
             conversationId = UUID().uuidString
         }
         conversationOwner = ownership
@@ -1888,7 +1877,7 @@ struct ChatTabView: View {
             guard isCurrent() else { return }
             historyAccess = .ready
             guard let conversation else {
-                messages = [.welcome]
+                messages = []
                 conversationId = UUID().uuidString
                 reconcileInterruptedTurn(with: nil)
                 return
@@ -1903,7 +1892,6 @@ struct ChatTabView: View {
                     delivery: message.historyDelivery
                 )
             }
-            if messages.isEmpty { messages = [.welcome] }
             let recovery = conversation.historyRecovery
             if let recovery, recovery.retryable {
                 failedTurn = FailedChatTurn(message: recovery.message, clientMessageId: recovery.clientMessageId)
@@ -1972,7 +1960,7 @@ struct ChatTabView: View {
                     conversationId: targetId
                 )
                 guard isCurrent() else { return }
-                messages = [.welcome]
+                messages = []
                 chatSession.interruptedTurn = nil
                 conversationId = UUID().uuidString
                 failedTurn = nil

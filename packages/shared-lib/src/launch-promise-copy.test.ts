@@ -17,6 +17,7 @@ const approved = {
 
 const launchSources = [
   'Views/LoginView.swift',
+  'Views/MainTabView.swift',
   'Views/HomeV2/HomeV2OnboardingViews.swift',
   'Views/PaywallView.swift',
   'Services/LaunchJourney.swift',
@@ -77,16 +78,19 @@ describe('LYB-286 approved date-driven launch promise', () => {
     expect(source('Views/HomeV2/HomeV2OnboardingViews.swift')).not.toContain('LaunchPromiseCopy');
   });
 
-  it('uses the table on the first data screen, coach welcome and date editor', () => {
+  it('uses the table on the first data screen and date editor while Ask opens empty', () => {
     const firstData = source('Features/Onboarding/Views/BodyScoreHookView.swift');
     expect(firstData).toMatch(/title:\s*LaunchPromiseCopy\.nativeHeadline\s*,/);
     expect(firstData).toMatch(/subtitle:\s*LaunchPromiseCopy\.explanation\s*[,\n]/);
     expect(source('Features/Onboarding/Views/BodyScoreHookView.swift')).toMatch(
       /title:\s*showsSavedOutcome\s*\?\s*"Your outcome and date"\s*:\s*LaunchPromiseCopy\.datedOutcomePromise/,
     );
-    expect(source('Views/MainTabView.swift')).toContain(
-      'text: "\\(LaunchPromiseCopy.headline) \\(LaunchPromiseCopy.explanation)",',
-    );
+    const ask = source('Views/MainTabView.swift');
+    expect(ask).toMatch(/@State private var messages: \[ChatMessage\] = \[\]/);
+    expect(ask).not.toContain('LaunchPromiseCopy');
+    expect(ask).not.toContain('.welcome');
+    expect(ask).not.toContain('chat-welcome');
+    for (const copy of Object.values(approved)) expect(ask).not.toContain(copy);
     expect(source('Services/LaunchJourneyUI.swift')).toContain('Text(LaunchPromiseCopy.framing)');
     expect(source('Services/LaunchJourney.swift')).toContain(
       'Action(title: "Set an outcome and a date", detail: LaunchPromiseCopy.explanation)',
@@ -97,11 +101,6 @@ describe('LYB-286 approved date-driven launch promise', () => {
     for (const path of launchSources) {
       expect(resultPromises(source(path)), path).toEqual([]);
     }
-    const welcome = source('Views/MainTabView.swift')
-      .split('static let welcome = ChatMessage(')[1]
-      ?.split('\n    )')[0];
-    expect(welcome).toBeDefined();
-    expect(resultPromises(welcome ?? '')).toEqual([]);
   });
 
   it.each([

@@ -1044,7 +1044,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 12))
         prompt.tap()
 
-        let error = app.staticTexts["The answer could not be completed."]
+        let error = app.staticTexts["Ask is down right now. Your message is saved, so try again in a few minutes."]
         XCTAssertTrue(error.waitForExistence(timeout: 8))
         let retry = app.buttons["chat_retry_button"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
