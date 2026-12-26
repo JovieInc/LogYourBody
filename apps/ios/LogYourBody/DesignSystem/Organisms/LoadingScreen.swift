@@ -23,7 +23,7 @@ enum SplashBGeometry {
 
 struct LaunchMark: View {
     var body: some View {
-        Image("LaunchLogo")
+        Image("LaunchMark")
             .renderingMode(.template)
             .resizable()
             .scaledToFit()

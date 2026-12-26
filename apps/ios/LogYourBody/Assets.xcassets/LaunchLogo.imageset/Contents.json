@@ -1,8 +1,19 @@
 {
   "images": [
     {
-      "filename": "logo-mark-clean.png",
-      "idiom": "universal"
+      "filename": "lyb-icon-splash.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "lyb-icon-splash@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "lyb-icon-splash@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
     }
   ],
   "info": {
