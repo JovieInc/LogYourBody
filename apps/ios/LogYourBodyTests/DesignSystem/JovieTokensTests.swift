@@ -48,9 +48,17 @@ final class JovieTokensTests: XCTestCase {
         XCTAssertEqual(JoviePalette.raisedHex, "#1C1C1E")
     }
 
-    func testSplashBMarkIsThirtyTwoPointBrandCream() {
+    func testLaunchMarkUsesBrandCreamAndClearsTheDrawer() {
         XCTAssertEqual(JoviePalette.creamHex, "#F5F4F0")
-        XCTAssertEqual(SplashBGeometry.markSize, 32)
+        XCTAssertEqual(SplashBGeometry.markSize, 72)
+        XCTAssertEqual(SplashBGeometry.centerY(screenHeight: 852), 204.48, accuracy: 0.01)
+        XCTAssertEqual(SignInLayout.photoHeightRatio, 1.13)
+        for height: CGFloat in [667, 852, 956, 1_376] {
+            let center = SplashBGeometry.centerY(screenHeight: height)
+            let top = SignInLayout.drawerTop(screenHeight: height, rowCount: 1)
+            XCTAssertTrue(SplashBGeometry.fits(centerY: center - 60, availableHeight: top - 60))
+            XCTAssertFalse(SplashBGeometry.fits(centerY: center, availableHeight: center + 35))
+        }
         XCTAssertEqual(SplashBGeometry.progressHeight, 2)
         XCTAssertEqual(SplashBGeometry.progressWidth, SplashBGeometry.markSize)
     }

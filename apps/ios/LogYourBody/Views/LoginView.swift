@@ -90,8 +90,7 @@ enum SignInLayout {
     static let troubleGap: CGFloat = 8
     static let troubleSize: CGFloat = 12
     static let legalSize: CGFloat = 11
-    static let photoOpacity: Double = 0.62
-    static let photoBlur: CGFloat = 1.5
+    static let photoHeightRatio: CGFloat = 1.13
     static let minimumPhotoPeek: CGFloat = 96
 
     static let drawerFill = HomeV2Palette.signInDrawer
@@ -152,12 +151,23 @@ struct LoginView: View {
             let drawerHeight = max(0, screenHeight - drawerTop - insets.bottom)
 
             ZStack(alignment: .bottom) {
-                photo(height: drawerTop + SignInLayout.drawerRadius)
+                photo(drawerTop: drawerTop)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     Spacer(minLength: SignInLayout.minimumPhotoPeek)
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            // The spacer ends at the actual drawer, including at accessibility sizes.
+                            GeometryReader { space in
+                                let center = SplashBGeometry.centerY(screenHeight: screenHeight) - insets.top
+                                if SplashBGeometry.fits(centerY: center, availableHeight: space.size.height) {
+                                    LaunchMark()
+                                        .position(x: space.size.width / 2, y: center)
+                                }
+                            }
+                        }
                     ViewThatFits(in: .vertical) {
                         drawer(minHeight: drawerHeight)
                         ScrollView {
@@ -179,18 +189,17 @@ struct LoginView: View {
         .worldClassScreen(.signIn)
     }
 
-    private func photo(height: CGFloat) -> some View {
+    private func photo(drawerTop: CGFloat) -> some View {
         Color.black
             .frame(maxWidth: .infinity)
-            .frame(height: height)
+            .frame(height: drawerTop + SignInLayout.drawerRadius)
             .overlay(alignment: .top) {
                 Image("SignInPhoto")
                     .resizable()
                     .scaledToFill()
+                    .frame(height: drawerTop * SignInLayout.photoHeightRatio, alignment: .top)
             }
             .clipped()
-            .blur(radius: SignInLayout.photoBlur, opaque: true)
-            .opacity(SignInLayout.photoOpacity)
             .accessibilityHidden(true)
     }
 
