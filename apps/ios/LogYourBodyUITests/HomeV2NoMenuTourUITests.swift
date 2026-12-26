@@ -17,6 +17,7 @@ final class HomeV2NoMenuTourUITests: XCTestCase {
         app.launch()
         assertOnToday(app)
         app.openAskFromToday()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         let elements = app.descendants(matching: .any)
         XCTAssertTrue(elements["chat_loading_state"].waitForNonExistence(timeout: 8))
         XCTAssertFalse(elements.matching(NSPredicate(format: "label BEGINSWITH %@", "LogYourBody: ")).firstMatch.exists)

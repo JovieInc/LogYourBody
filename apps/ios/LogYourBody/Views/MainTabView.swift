@@ -422,7 +422,7 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("chat_loading_state")
             }
 
-            if messages.isEmpty && (!showsTranscript || !usesHomeV2Style) && !isComposerFocused && canStartTurn {
+            if messages.isEmpty && !isComposerFocused && canStartTurn {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         starterPrompt("How am I doing?")
