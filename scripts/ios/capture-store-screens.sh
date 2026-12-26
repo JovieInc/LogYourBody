@@ -71,6 +71,48 @@ record() { # screen, device type, file, expected pixels, fixture
     >> "$OUT_DIR/index.tsv"
 }
 
+# LYB-432 lane A evidence on fresh, unsigned simulators.
+capture_login() {
+  local name="$1" model="$2" sim state pid
+  sim="$(xcrun simctl create "Lane A $name" "$model" "$RUNTIME")" || return 1
+  xcrun simctl boot "$sim"
+  xcrun simctl bootstatus "$sim" -b
+  xcrun simctl install "$sim" "$APP"
+  for state in signed-out largest-text signed-in; do
+    args=(-lybUITestSuppressWhatsNew -lybUITestDisableBiometricLock)
+    if [[ "$state" == signed-in ]]; then
+      [[ "$name" == standard ]] || continue
+      xcrun simctl ui "$sim" content_size large
+      args+=(-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture)
+    else
+      args+=(-lybUITestSignedOutFixture)
+      if [[ "$state" == largest-text ]]; then
+        xcrun simctl ui "$sim" content_size accessibility-extra-extra-extra-large
+      fi
+    fi
+    pid=''
+    if [[ "$name" == standard && "$state" != largest-text ]]; then
+      xcrun simctl io "$sim" recordVideo --codec=h264 "$OUT_DIR/$name-$state.mp4" &
+      pid=$!
+      sleep 2
+    fi
+    xcrun simctl launch "$sim" "$BUNDLE_ID" "${args[@]}"
+    sleep 10
+    xcrun simctl io "$sim" screenshot "$OUT_DIR/$name-$state.png"
+    if [[ -n "$pid" ]]; then
+      kill -INT "$pid"
+      wait "$pid" || fail "Could not finish $state recording"
+    fi
+    xcrun simctl terminate "$sim" "$BUNDLE_ID"
+  done
+  xcrun simctl shutdown "$sim"
+}
+
+capture_login standard 'iPhone 16'
+capture_login smallest 'iPhone SE (3rd generation)' || fail 'SE capture unavailable'
+capture_login largest 'iPhone 17 Pro Max'
+capture_login tablet 'iPad Pro 13-inch (M5)'
+
 for device in "${DEVICES[@]}"; do
   IFS='|' read -r device_name device_type expected <<< "$device"
   udid="$(xcrun simctl create "LYB capture $device_name" "$device_type" "$RUNTIME")"
