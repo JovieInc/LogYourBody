@@ -1,3 +1,4 @@
+import { alertChatProviderError } from '@/lib/adapters/sentry';
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { createChatModelPort } from '@/lib/adapters/openai-chat-model-adapter';
@@ -29,7 +30,10 @@ const handlers = createChatRouteHandlers({
   createModel: createChatModelPort,
   modelName: process.env.LYB_CHAT_MODEL || 'gpt-4o-mini',
   createLeaseToken: randomUUID,
-  reportStreamOutcome: (outcome) => console.info('LYB_CHAT_STREAM', { outcome }),
+  reportStreamOutcome: (outcome, details) => {
+    console.info('LYB_CHAT_STREAM', { outcome, ...details });
+    if (outcome === 'provider_error') alertChatProviderError();
+  },
   proposeTrainingSteering: async ({ subject, requestId, utterance }) => {
     if (!delegatedProgrammingEnabled() || !interpretSteering(utterance)) return null;
     const context = await neonTrainingRevisions.readContext(subject);

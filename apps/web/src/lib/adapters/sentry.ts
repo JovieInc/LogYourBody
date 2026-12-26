@@ -136,3 +136,19 @@ export async function captureSyntheticError(label: string): Promise<string> {
   await Sentry.flush(5000);
   return id;
 }
+
+/** Group Ask outages without inheriting request data or breadcrumbs. */
+export function alertChatProviderError() {
+  Sentry.withScope((scope) => {
+    scope.addEventProcessor(({ event_id, timestamp, environment, release }) => ({
+      event_id,
+      timestamp,
+      environment,
+      release,
+      level: 'error',
+      message: 'LYB_CHAT_STREAM provider_error',
+      fingerprint: ['lyb-chat-provider-error'],
+    }));
+    Sentry.captureMessage('LYB_CHAT_STREAM provider_error', 'error');
+  });
+}

@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import * as Sentry from '@sentry/nextjs';
 import {
+  alertChatProviderError,
   captureSyntheticError,
   initSentry,
   isThirdPartyExtensionError,
@@ -150,6 +151,34 @@ describe('sentry adapter', () => {
     } as Sentry.ErrorEvent);
     expect(event.user).toBeUndefined();
     expect(event.request).toEqual({ headers: { accept: '*/*' } });
+  });
+
+  it('groups provider alerts without request context, breadcrumbs or identity', async () => {
+    const envelopes: string[] = [];
+    initSentry(
+      { dsn: 'https://k@o0.ingest.sentry.io/1', environment: 'production' },
+      {
+        transport: () => ({
+          send: async (envelope) => {
+            envelopes.push(JSON.stringify(envelope));
+            return {};
+          },
+          flush: async () => true,
+        }),
+      },
+    );
+    Sentry.withScope((scope) => {
+      scope.setUser({ id: 'private-user' });
+      scope.setExtra('answer', 'private-answer');
+      scope.addBreadcrumb({ message: 'private-question' });
+      alertChatProviderError();
+    });
+    await Sentry.flush(2000);
+    const sent = envelopes.join('\n');
+    expect(sent).toContain('LYB_CHAT_STREAM provider_error');
+    expect(sent).toContain('lyb-chat-provider-error');
+    expect(sent).toContain('production');
+    expect(sent).not.toContain('private-');
   });
 
   it('captures a synthetic error end to end with release, environment and no user', async () => {

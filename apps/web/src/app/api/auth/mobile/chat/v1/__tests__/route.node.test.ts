@@ -713,6 +713,45 @@ describe('/api/auth/mobile/chat/v1', () => {
     });
   });
 
+  it('reports only safe provider fields and keeps the saved question retryable', async () => {
+    const { handlers, model, store, reportStreamOutcome } = makeHarness();
+    jest.spyOn(model, 'streamText').mockImplementationOnce(async function* () {
+      yield { type: 'text_delta', text: 'synthetic answer' };
+      throw Object.assign(new Error('private raw message'), {
+        status: 429,
+        code: 'insufficient_quota',
+        type: 'insufficient_quota',
+        user: 'user-a',
+        body: 'synthetic question',
+      });
+    });
+    const turn = chatBody('synthetic question');
+    const stream = await (await handlers.POST(request('POST', 'user-a', turn))).text();
+    expect(stream).toContain(
+      'Ask is down right now. Your message is saved, so try again in a few minutes.',
+    );
+    expect(stream).toContain('"retryable":true');
+    expect(stream).not.toContain('private raw message');
+    expect((await store.getLatest('user-a'))?.messages.map((m) => m.content)).toEqual([
+      turn.message,
+    ]);
+    expect(reportStreamOutcome.mock.calls).toEqual([
+      ['started'],
+      [
+        'provider_error',
+        {
+          model: 'fixture-model',
+          elapsedMs: expect.any(Number),
+          status: 429,
+          code: 'insufficient_quota',
+          type: 'insufficient_quota',
+        },
+      ],
+    ]);
+    const retry = await handlers.POST(request('POST', 'user-a', turn));
+    expect(await retry.text()).toContain('event: done');
+  });
+
   it('delivers a terminal stream error before waiting for unavailable failure persistence', async () => {
     const { handlers, model, store, reportStreamOutcome } = makeHarness();
     model.shouldFail = true;
@@ -734,7 +773,16 @@ describe('/api/auth/mobile/chat/v1', () => {
     expect((await reader.read()).done).toBe(true);
     expect(reportStreamOutcome.mock.calls).toEqual([
       ['started'],
-      ['provider_error'],
+      [
+        'provider_error',
+        {
+          model: 'fixture-model',
+          elapsedMs: expect.any(Number),
+          status: null,
+          code: null,
+          type: null,
+        },
+      ],
       ['failure_persistence_error'],
     ]);
   });
@@ -769,7 +817,19 @@ describe('/api/auth/mobile/chat/v1', () => {
     const stream = await response.text();
     expect(stream).toContain('event: error');
     expect(stream).not.toContain('event: done');
-    expect(reportStreamOutcome.mock.calls).toEqual([['started'], ['provider_error']]);
+    expect(reportStreamOutcome.mock.calls).toEqual([
+      ['started'],
+      [
+        'provider_error',
+        {
+          model: 'fixture-model',
+          elapsedMs: expect.any(Number),
+          status: null,
+          code: 'empty_response',
+          type: null,
+        },
+      ],
+    ]);
   });
 
   it('enforces persisted request limits and permits owner deletion', async () => {
