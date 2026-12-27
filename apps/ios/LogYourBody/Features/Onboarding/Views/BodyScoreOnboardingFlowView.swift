@@ -63,6 +63,7 @@ struct BodyScoreOnboardingFlowView: View {
                 viewModel.currentStep = .healthConfirmation
             case "body-fat": viewModel.currentStep = .bodyFatNumeric
             case "weight": viewModel.currentStep = .manualWeight
+            case "name", "chart", "not-saved": viewModel.currentStep = .profileDetails
             case "email": viewModel.currentStep = .emailCapture
             default: break
             }

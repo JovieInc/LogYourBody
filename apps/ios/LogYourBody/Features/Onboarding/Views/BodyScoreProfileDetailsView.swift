@@ -193,6 +193,21 @@ struct BodyScoreProfileDetailsView: View {
         .onAppear {
             viewModel.hydrateProfileDetailsDraftIfNeeded(from: authManager.currentUser)
             height = SetupHeightEntry(unit: startingHeightUnit, centimeters: knownHeight)
+            if CaptureState.name == "name" {
+                viewModel.profileFirstName = ""
+                viewModel.profileLastName = ""
+                show(.firstName)
+            }
+            if CaptureState.name == "chart" { show(.sex) }
+            if CaptureState.name == "not-saved" {
+                show(.height)
+                height = SetupHeightEntry(unit: .inches, centimeters: 178)
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    note = OnboardingTerminalStepPolicy.durableSaveErrorMessage
+                    didFailToSave = true
+                }
+            }
         }
         .task(id: height) { await showHeightProblem() }
         .onChange(of: note) { _, text in noteFocused = text != nil }
