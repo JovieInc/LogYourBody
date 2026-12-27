@@ -67,12 +67,12 @@ extension DashboardViewLiquid {
             Group {
                 if isHomeV2CheckIn {
                     homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
-                } else if isHomeV2Chrome {
+                } else if isHomeV2Chrome && (isHomeChatExpanded || isDatedTimelineEnabled) {
                     homeV2PageHeader(onSwipe: applyPhotoTimelineSwipe)
                         .overlay(alignment: .topLeading) {
                             timelineAccessibilityMarker(id: "photo_timeline_root_nav", label: "Timeline navigation")
                         }
-                } else {
+                } else if !isHomeV2Chrome {
                     photoTimelineRootNavigation
                         .padding(.horizontal, JovieTokens.screenInset)
                         .padding(.top, 8)
@@ -250,7 +250,7 @@ extension DashboardViewLiquid {
                         if isDatedTimelineEnabled {
                             photoTimelineAnalyticsPage
                         } else if HomeV2Policy.isEnabled() {
-                            homeV2ProgressView
+                            homeV2ProgressView(onSwipe: applyPhotoTimelineSwipe)
                         } else {
                             photoTimelineAnalyticsPage
                         }

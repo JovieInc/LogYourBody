@@ -2775,7 +2775,6 @@ final class LogYourBodyUITests: XCTestCase {
             }
             var expectedUnit: String?
             if identifier == "steps" || identifier == "weight" {
-                // This fixture selects imperial units; HomeV2Copy displays "lb".
                 let progressUnitLabel = identifier == "steps" ? "steps" : "lb"
                 let progressUnits = app.scrollViews["home_v2_progress_scroll"].staticTexts.matching(
                     NSPredicate(format: "label == %@", progressUnitLabel)
@@ -2789,6 +2788,7 @@ final class LogYourBodyUITests: XCTestCase {
                 expectedUnit = "%"
             }
             XCTAssertTrue(share.waitForExistence(timeout: 5))
+            XCTAssertLessThanOrEqual(share.frame.maxY, tab.frame.minY, "Share belongs in the Progress header")
             share.tap()
             let sheet = app.descendants(matching: .any)["body_score_share_sheet"]
             XCTAssertTrue(sheet.waitForExistence(timeout: 5))

@@ -15,7 +15,6 @@ from launch_ui_timeline_day import check_timeline_calendar_day
 import test_launch_ui_audit_support as audit_support  # noqa: E402
 from test_launch_ui_audit_support import AUDIT, ROOT, LaunchUIAuditTests  # noqa: E402
 
-
 from test_launch_ui_home_interaction import CheckSiblingDiscoveryTests, HomeInteractionAuditTests
 
 
@@ -33,7 +32,6 @@ class StatsCardCompositionTests(HomeInteractionAuditTests, LaunchUIAuditTests):
             self.assertEqual(self.run_audit()[0], 0)
         self.assertGreater(len(reads), 0)
         self.assertEqual(len(reads), len(set(reads)))
-
 
     def test_behavior_runner_requires_complete_unskipped_execution(self):
         class IncompleteSuite(unittest.TestSuite):
@@ -177,8 +175,14 @@ let registration = BodyPhotoRegistration(translation: .zero, rotation: .nan, sca
                      "Button(action: { dismiss() }, label: {")
         self.assert_rejected("provenance.presenting_binding_dismissal")
 
-    def test_progress_provenance_must_pass_its_presenting_binding(self):
+    def test_metric_hero_provenance_must_pass_its_presenting_binding(self):
         self.replace("Views/HomeV2/HomeV2MetricEditorial.swift",
+                     "HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance)",
+                     "HomeV2ProvenanceSheet(detail: provenance, isPresented: .constant(true))")
+        self.assert_rejected("provenance.presenting_binding_dismissal")
+
+    def test_progress_provenance_must_pass_its_presenting_binding(self):
+        self.replace("Views/HomeV2/HomeV2ProgressView.swift",
                      "HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance)",
                      "HomeV2ProvenanceSheet(detail: provenance, isPresented: .constant(true))")
         self.assert_rejected("provenance.presenting_binding_dismissal")
