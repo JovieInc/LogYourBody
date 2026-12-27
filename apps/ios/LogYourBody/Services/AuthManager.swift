@@ -173,55 +173,6 @@ private struct BetterAuthResponse: Decodable {
     var resolvedAccessToken: String? { accessToken ?? token }
 }
 
-struct ProductProfileEnvelope: Decodable {
-    let profile: ProductProfilePayload
-}
-
-struct ProductProfilePayload: Decodable {
-    let id: String
-    let email: String?
-    let username: String?
-    let fullName: String?
-    let dateOfBirth: Date?
-    let height: Double?
-    let heightUnit: String?
-    let gender: String?
-    let activityLevel: String?
-    let goalWeight: Double?
-    let goalWeightUnit: String?
-    let onboardingCompleted: Bool?
-    let legalAcceptedAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, email, username, height, gender
-        case fullName = "full_name"
-        case dateOfBirth = "date_of_birth"
-        case heightUnit = "height_unit"
-        case activityLevel = "activity_level"
-        case goalWeight = "goal_weight"
-        case goalWeightUnit = "goal_weight_unit"
-        case onboardingCompleted = "onboarding_completed"
-        case legalAcceptedAt = "legal_accepted_at"
-    }
-
-    var userProfile: UserProfile {
-        UserProfile(
-            id: id,
-            email: email,
-            username: username,
-            fullName: fullName,
-            dateOfBirth: dateOfBirth,
-            height: height,
-            heightUnit: heightUnit,
-            gender: gender,
-            activityLevel: activityLevel,
-            goalWeight: goalWeight,
-            goalWeightUnit: goalWeightUnit,
-            onboardingCompleted: onboardingCompleted
-        )
-    }
-}
-
 actor AsyncGate {
     private var isLocked = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -926,8 +877,26 @@ final class AuthManager: NSObject, ObservableObject {
     }
 
     func uploadProfilePicture(_ image: UIImage) async throws -> String? {
-        // Profile photo storage remains an app-data concern, not an identity-provider concern.
-        nil
+        guard let ownership = currentProfileSession() else { throw AuthError.invalidToken }
+        let uploader = ProfilePhotoUploader(
+            session: urlSession,
+            apiBaseURL: Configuration.apiBaseURL,
+            accessTokenProvider: { [weak self] in
+                guard let self else { return nil }
+                return await self.getAccessToken()
+            },
+            ownsSession: { [weak self] ownership in
+                self?.ownsAccountSession(ownership) ?? false
+            }
+        )
+        let uploadedURL = try await uploader.upload(image: image, ownership: ownership)
+        try requireCurrentProfileSession(ownership)
+        let envelope = try await requestProductProfile(method: "PATCH", body: ["avatarUrl": uploadedURL])
+        try requireCurrentProfileSession(ownership)
+        let savedURL = envelope.profile.avatarUrl ?? uploadedURL
+        currentUser?.avatarUrl = savedURL
+        NotificationCenter.default.post(name: .profileUpdated, object: nil)
+        return savedURL
     }
 
     func bootstrapAuthenticatedProfileIfNeeded(sessionId: String?) async {
@@ -951,9 +920,10 @@ final class AuthManager: NSObject, ObservableObject {
         }
 
         do {
-            let remote = try await requestProductProfile(method: "GET").profile.userProfile
+            let payload = try await requestProductProfile(method: "GET").profile
+            let remote = payload.userProfile
             try requireCurrentProfileSession(ownership)
-            applyAuthenticatedProfile(remote, fallbackEmail: user.email)
+            applyAuthenticatedProfile(remote, fallbackEmail: user.email, avatarUrl: payload.avatarUrl)
             if AuthProfileBootstrapPolicy.shouldPersistProjectedProfile(remote) {
                 CoreDataManager.shared.saveProfile(
                     remote,
@@ -974,9 +944,10 @@ final class AuthManager: NSObject, ObservableObject {
         }
     }
 
-    func applyAuthenticatedProfile(_ profile: UserProfile, fallbackEmail: String) {
+    func applyAuthenticatedProfile(_ profile: UserProfile, fallbackEmail: String, avatarUrl: String? = nil) {
         guard var user = currentUser, profile.id == user.id else { return }
         user.profile = profile
+        if let avatarUrl { user.avatarUrl = avatarUrl }
         if let fullName = profile.fullName?.trimmingCharacters(in: .whitespacesAndNewlines),
            !fullName.isEmpty {
             user.name = fullName
@@ -1109,6 +1080,7 @@ final class AuthManager: NSObject, ObservableObject {
             activityLevel: currentUser?.profile?.activityLevel,
             goalWeight: currentUser?.profile?.goalWeight,
             goalWeightUnit: currentUser?.profile?.goalWeightUnit,
+            avatarUrl: currentUser?.avatarUrl,
             onboardingCompleted: currentUser?.onboardingCompleted ?? currentUser?.profile?.onboardingCompleted,
             legalAcceptedAt: nil
         ))

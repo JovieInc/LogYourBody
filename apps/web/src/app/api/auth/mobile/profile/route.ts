@@ -5,9 +5,13 @@ import {
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { fetchUserInfo } from '@/lib/auth/jovie-oauth';
-import { deleteOwnedProgressPhotos } from '@/lib/cloudflare/r2-progress-photo-store';
+import {
+  deleteOwnedProgressPhotos,
+  isOwnedProfilePhotoUrl,
+  readR2PhotoStoreConfig,
+} from '@/lib/cloudflare/r2-progress-photo-store';
 import { neonUserDirectory } from '@/lib/neon/user-directory-adapter';
-import type { ProductUserRecord } from '@/lib/ports/user-directory';
+import type { ProductProfileUpdate, ProductUserRecord } from '@/lib/ports/user-directory';
 
 // Content revisions of the currently published shared legal documents.
 const CURRENT_TERMS_VERSION = '2026-10-14';
@@ -23,6 +27,7 @@ const ProfileUpdateSchema = z
     activityLevel: z.string().trim().min(1).max(40).optional(),
     goalWeight: z.number().positive().max(1_000).optional(),
     goalWeightUnit: z.enum(['kg', 'lb']).optional(),
+    avatarUrl: z.string().trim().url().max(2048).optional(),
     onboardingCompleted: z.boolean().optional(),
     legalAccepted: z.literal(true).optional(),
   })
@@ -48,6 +53,7 @@ function publicProfile(user: ProductUserRecord) {
     activity_level: profile.activity_level || null,
     goal_weight: profile.goal_weight || null,
     goal_weight_unit: profile.goal_weight_unit || null,
+    avatar_url: user.avatarUrl || null,
     onboarding_completed: Boolean(user.onboardingCompletedAt),
     legal_accepted_at: user.legalAcceptedAt?.toISOString() || null,
   };
@@ -87,14 +93,36 @@ export async function PATCH(request: NextRequest) {
     profileData.onboarding_completed = input.onboardingCompleted;
   }
 
-  const user = await neonUserDirectory.updateProfile(identity.sub, {
+  let avatarUrl: string | undefined;
+  if (input.avatarUrl !== undefined) {
+    const config = readR2PhotoStoreConfig();
+    if (!config) {
+      return NextResponse.json({ error: 'photo_store_unavailable' }, { status: 503 });
+    }
+    const admission = await neonUserDirectory.captureAccountAdmission(identity.sub);
+    if (!admission) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    if (
+      !isOwnedProfilePhotoUrl(
+        config,
+        { subject: identity.sub, ownerId: admission.ownerId },
+        input.avatarUrl,
+      )
+    ) {
+      return NextResponse.json({ error: 'invalid_avatar_url' }, { status: 400 });
+    }
+    avatarUrl = input.avatarUrl;
+  }
+
+  const update: ProductProfileUpdate = {
     profileData,
     displayName: input.fullName,
     onboardingCompleted: input.onboardingCompleted,
     acceptLegal: input.legalAccepted,
     termsVersion: input.legalAccepted ? CURRENT_TERMS_VERSION : undefined,
     privacyVersion: input.legalAccepted ? CURRENT_PRIVACY_VERSION : undefined,
-  });
+  };
+  if (avatarUrl !== undefined) update.avatarUrl = avatarUrl;
+  const user = await neonUserDirectory.updateProfile(identity.sub, update);
   return NextResponse.json(
     { profile: publicProfile(user) },
     { headers: { 'Cache-Control': 'no-store' } },

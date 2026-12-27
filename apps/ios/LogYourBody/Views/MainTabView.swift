@@ -144,7 +144,7 @@ struct ChatTabView: View {
         }
         .background {
             if showsTranscript {
-                theme.colors.background.ignoresSafeArea()
+                (usesHomeV2Style ? HomeV2Tokens.Colors.canvas : theme.colors.background).ignoresSafeArea()
             }
         }
         .modifier(ChatTabWorldClassScreenModifier(isEnabled: showsTranscript))
@@ -259,13 +259,11 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("training_persistent_workout")
                     .background(theme.colors.surface)
                 }
-                if let askPrompt {
-                    HomeV2TodayComposerPrompt(
-                        prompt: askPrompt, clash: nil, isBusy: askComposer.isSaving, onRetry: { send(draft) }
-                    )
-                    .padding(.horizontal, JovieTokens.screenInset)
+                if usesHomeV2Style {
+                    homeV2Composer
+                } else {
+                    composer
                 }
-                composer
             }
         }
     }
@@ -1126,6 +1124,151 @@ struct ChatTabView: View {
         )
     }
 
+    private var homeV2Composer: some View {
+        let isMultiline = ChatComposerGeometry.isMultiline(
+            textHeight: composerTextHeight,
+            threshold: composerMultilineThreshold
+        )
+        return VStack(alignment: .leading, spacing: 0) {
+            if let askPrompt {
+                HomeV2TodayComposerPrompt(
+                    prompt: askPrompt, clash: nil, isBusy: askComposer.isSaving, onRetry: { send(draft) }
+                )
+            }
+            ZStack(alignment: .bottom) {
+                homeV2ComposerInputRow(isMultiline: isMultiline)
+                    .opacity(loggingSelector.isPresented ? 0 : 1)
+                    .allowsHitTesting(!loggingSelector.isPresented || loggingSelector.isDragging)
+                    .accessibilityHidden(loggingSelector.isPresented)
+                if loggingSelector.isPresented {
+                    loggingModeSelector
+                        .transition(.opacity)
+                }
+            }
+        }
+        .background(
+            HomeV2Tokens.Colors.composer,
+            in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous)
+        )
+        .background {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel("Chat composer container")
+                .accessibilityIdentifier("chat_composer_shell")
+        }
+        .padding(.horizontal, HomeV2Tokens.Composer.sideInset)
+        .padding(.vertical, JovieTokens.itemGap)
+        .coordinateSpace(name: "composer_logging_selector")
+        .onPreferenceChange(ChatComposerTextHeightPreferenceKey.self) { height in
+            composerTextHeight = height
+        }
+        .onPreferenceChange(ComposerLoggingTargetFramePreferenceKey.self) { frames in
+            loggingTargetFrames = frames
+        }
+        .onKeyPress(.escape) {
+            guard loggingSelector.isPresented else { return .ignored }
+            cancelLoggingSelection()
+            return .handled
+        }
+        .accessibilityAction(.escape) {
+            if loggingSelector.isPresented {
+                cancelLoggingSelection()
+            }
+        }
+        .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: isMultiline)
+        .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: canSend)
+        .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: voiceCapture.isRecording)
+        .animation(ChatComposerGeometry.morphAnimation(reduceMotion: reduceMotion), value: loggingSelector.isPresented)
+        .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: loggingSelector.highlightedMode)
+    }
+
+    private func homeV2ComposerInputRow(isMultiline: Bool) -> some View {
+        HStack(alignment: isMultiline ? .bottom : .center, spacing: HomeV2Tokens.Space.tight) {
+            loggingPlusButton
+            homeV2ComposerField
+            homeV2SendButton
+            homeV2VoiceButton
+        }
+        .padding(.leading, HomeV2Tokens.Space.tight)
+        .padding(.trailing, HomeV2Tokens.Space.tight)
+        .frame(minHeight: HomeV2Tokens.Composer.height)
+    }
+
+    private var homeV2ComposerField: some View {
+        let placeholder = HomeV2AskCopy.placeholder(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+        return ZStack(alignment: .topLeading) {
+            if draft.isEmpty, !isComposerFocused {
+                Text(placeholder)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+            TextField(
+                "",
+                text: $chatSession.draft,
+                prompt: Text(placeholder).foregroundStyle(.clear),
+                axis: .vertical
+            )
+            .lineLimit(1...4)
+            .focused($isComposerFocused)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .foregroundStyle(HomeV2Tokens.Colors.ink)
+            .tint(HomeV2Tokens.Colors.ink)
+            .submitLabel(.send)
+            .onSubmit { send(draft) }
+            .accessibilityLabel(placeholder)
+            .accessibilityIdentifier("chat_composer")
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(
+                        key: ChatComposerTextHeightPreferenceKey.self,
+                        value: geometry.size.height
+                    )
+                }
+            }
+        }
+        .padding(.vertical, HomeV2Tokens.Space.tight / 2)
+    }
+
+    private var homeV2SendButton: some View {
+        let offersStop = isResponding
+        let isActive = canSend || offersStop
+        return Button {
+            if offersStop {
+                stopResponse()
+            } else {
+                send(draft)
+            }
+        } label: {
+            Image(systemName: offersStop ? "stop.fill" : "arrow.up")
+                .font(.system(size: offersStop ? 11 : 15, weight: .semibold))
+                .foregroundStyle(isActive ? HomeV2Tokens.Colors.ctaInk : HomeV2Tokens.Colors.tertiary)
+                .frame(width: HomeV2Tokens.Composer.buttonHeight, height: HomeV2Tokens.Composer.buttonHeight)
+                .background(isActive ? HomeV2Tokens.Colors.ctaFill : HomeV2Tokens.Colors.floating, in: Circle())
+                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
+                .contentShape(Rectangle())
+        }
+        .disabled(!isActive)
+        .buttonStyle(.plain)
+        .accessibilityLabel(offersStop ? "Stop answer" : "Send message")
+        .accessibilityIdentifier("chat_send_button")
+    }
+
+    private var homeV2VoiceButton: some View {
+        Button(action: toggleVoiceCapture) {
+            Image(systemName: voiceCapture.isRecording ? "stop.fill" : "mic")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
+                .contentShape(Rectangle())
+        }
+        .disabled(!canStartTurn || voiceCapture.isFinishing)
+        .buttonStyle(.plain)
+        .accessibilityLabel(voiceCapture.isRecording ? "Stop Talk recording" : "Talk")
+        .accessibilityIdentifier("chat_voice_button")
+    }
+
     private func composerInputRow(isMultiline: Bool) -> some View {
         HStack(alignment: isMultiline ? .bottom : .center, spacing: JovieTokens.itemGap) {
             if loggingPrototypeEnabled {
@@ -1178,7 +1321,7 @@ struct ChatTabView: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(theme.colors.text)
+                .foregroundStyle(usesHomeV2Style ? HomeV2Tokens.Colors.secondary : theme.colors.text)
                 .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
                 .contentShape(Rectangle())
         }

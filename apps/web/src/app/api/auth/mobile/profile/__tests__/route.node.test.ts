@@ -44,8 +44,21 @@ function request(method: string, body?: unknown) {
 }
 
 describe('/api/auth/mobile/profile', () => {
+  function configureR2() {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'a1b2c3d4e5f607182930aabbccddeeff';
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = 'test-r2-access-key';
+    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = 'test-r2-secret-key';
+    process.env.CLOUDFLARE_R2_BUCKET = 'lyb-progress-photos';
+    process.env.CLOUDFLARE_R2_PUBLIC_BASE_URL = 'https://photos.logyourbody.com';
+  }
+
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
+    delete process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;
+    delete process.env.CLOUDFLARE_R2_BUCKET;
+    delete process.env.CLOUDFLARE_R2_PUBLIC_BASE_URL;
     mockedDirectory.captureAccountAdmission.mockResolvedValue({
       subject: identity.sub,
       ownerId: '11111111-1111-4111-8111-111111111111',
@@ -115,6 +128,56 @@ describe('/api/auth/mobile/profile', () => {
       termsVersion: '2026-10-14',
       privacyVersion: '2026-10-14',
     });
+  });
+
+  it('returns the stored avatar URL', async () => {
+    mockedFetchUserInfo.mockResolvedValue(identity);
+    mockedDirectory.getUser.mockResolvedValue({
+      ...user,
+      avatarUrl:
+        'https://photos.logyourbody.com/progress-photos/jovie-user-1/accounts/11111111-1111-4111-8111-111111111111/profile/1.jpg',
+    });
+
+    const response = await GET(request('GET'));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      profile: {
+        avatar_url:
+          'https://photos.logyourbody.com/progress-photos/jovie-user-1/accounts/11111111-1111-4111-8111-111111111111/profile/1.jpg',
+      },
+    });
+  });
+
+  it('accepts an owned profile photo URL and persists it', async () => {
+    configureR2();
+    mockedFetchUserInfo.mockResolvedValue(identity);
+    const avatarUrl =
+      'https://photos.logyourbody.com/progress-photos/jovie-user-1/accounts/11111111-1111-4111-8111-111111111111/profile/1.jpg';
+    mockedDirectory.updateProfile.mockResolvedValue({ ...user, avatarUrl });
+
+    const response = await PATCH(request('PATCH', { avatarUrl }));
+
+    expect(response.status).toBe(200);
+    expect(mockedDirectory.updateProfile).toHaveBeenCalledWith(
+      identity.sub,
+      expect.objectContaining({ avatarUrl }),
+    );
+    await expect(response.json()).resolves.toMatchObject({
+      profile: { avatar_url: avatarUrl },
+    });
+  });
+
+  it('rejects an avatar URL outside the account profile folder', async () => {
+    configureR2();
+    mockedFetchUserInfo.mockResolvedValue(identity);
+
+    const response = await PATCH(
+      request('PATCH', { avatarUrl: 'https://example.com/avatar.png' }),
+    );
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: 'invalid_avatar_url' });
+    expect(mockedDirectory.updateProfile).not.toHaveBeenCalled();
   });
 
   it('deletes the Neon product principal and owned rows', async () => {

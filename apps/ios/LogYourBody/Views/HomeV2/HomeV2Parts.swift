@@ -436,20 +436,22 @@ struct HomeV2RowValue: View {
     }
 }
 
-/// The big number: Inter Tight semibold, tabular figures, unit in third gray.
+/// The big number: Inter Tight semibold, proportional digits at rest so a 1
+/// sits on the margin, tabular only while scrubbing, unit in third gray.
 struct HomeV2BigNumber: View {
     let value: String
     let unit: String
     var size: CGFloat = HomeV2Tokens.TypeSize.bigNumberBodyFat
     var spokenValue: String?
+    var usesTabularDigits = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.tight / 2) {
             Text(value)
                 .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size).weight(.semibold))
-                .monospacedDigit()
                 .kerning(-size * 0.03)
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
+                .modifier(HomeV2TabularDigits(isEnabled: usesTabularDigits))
             Text(unit)
                 .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size * HomeV2Tokens.TypeSize.bigNumberUnitRatio))
                 .foregroundStyle(HomeV2Tokens.Colors.tertiary)
@@ -458,5 +460,17 @@ struct HomeV2BigNumber: View {
         .minimumScaleFactor(0.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenValue ?? "\(value) \(unit)")
+    }
+}
+
+private struct HomeV2TabularDigits: ViewModifier {
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.monospacedDigit()
+        } else {
+            content
+        }
     }
 }
