@@ -62,7 +62,7 @@ final class UIAccessibilityContractTests: XCTestCase {
         XCTAssertTrue(required.contains(WorldClassScreen.bodyScoreIntro.accessibilityIdentifier))
         XCTAssertTrue(required.contains(WorldClassScreen.dailyReminder.accessibilityIdentifier))
         XCTAssertTrue(required.contains("home_v2_paywall"))
-        XCTAssertTrue(required.contains("home_v2_paywall_restore"))
+        XCTAssertTrue(required.contains("paywall_restore_purchases_button"))
         XCTAssertEqual(
             "settings_\(PreferenceGoalKind.weight.rawValue)_goal_edit_button",
             "settings_weight_goal_edit_button"
@@ -92,8 +92,6 @@ enum UIAccessibilityContract {
         "paywall_purchase_button",
         "home_v2_paywall",
         "home_v2_paywall_status",
-        "home_v2_paywall_purchase",
-        "home_v2_paywall_restore",
         "home_v2_paywall_plans_unavailable",
         "home_v2_paywall_plan_",
         "settings_profile_link",

@@ -592,7 +592,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_plan_monthly"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_plan_annual"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_purchase"].exists)
+        XCTAssertTrue(app.buttons["paywall_purchase_button"].exists)
 
         let monthlyPlan = app.buttons["Monthly plan"]
         XCTAssertTrue(monthlyPlan.waitForExistence(timeout: 3))
@@ -3270,7 +3270,7 @@ final class LogYourBodyUITests: XCTestCase {
             app.descendants(matching: .any)["home_v2_paywall"].waitForExistence(timeout: 30),
             "The paywall keeps the timeline"
         )
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_restore"].exists, "Restore stays visible")
+        XCTAssertTrue(app.buttons["paywall_restore_purchases_button"].exists, "Restore stays visible")
         XCTAssertTrue(app.buttons["paywall_close_button"].exists, "Close leads to Your page and its Log out")
         attachScreenshot(named: "onboarding-v2-paywall", from: app)
     }
