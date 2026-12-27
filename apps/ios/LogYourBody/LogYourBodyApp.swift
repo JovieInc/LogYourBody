@@ -654,7 +654,10 @@ struct LogYourBodyApp: App {
 
     /// Opt-in real saved totals for the selected today and preceding timeline entry.
     private func seedHomeV2StepsUITestFixtureData(userId: String, metrics: [BodyMetrics]) async {
-        let entries = [(daysAgo: 0, steps: 6_000), (daysAgo: 7, steps: 8_000)]
+        var entries = [(daysAgo: 0, steps: 6_000), (daysAgo: 7, steps: 8_000)]
+        if ProcessInfo.processInfo.arguments.contains("-lybCaptureYear") {
+            entries = (0...29).map { (daysAgo: $0, steps: 8_400 + Int(1_900 * sin(Double($0) * 2.7)) - 40 * $0) }
+        }
         for entry in entries {
             guard let metric = metrics.first(where: {
                 $0.userId == userId && $0.id == "ui_test_full_dashboard_metric_\(entry.daysAgo)"
@@ -848,12 +851,15 @@ enum UITestFixtureIsolation {
     ) -> [(daysAgo: Int, weight: Double, bodyFat: Double?, muscle: Double, notes: String, source: String)] {
         guard arguments.contains("-lybCaptureYear") else { return [] }
         var year: [(daysAgo: Int, weight: Double, bodyFat: Double?, muscle: Double, notes: String, source: String)] = []
-        for daysAgo in stride(from: 38, through: 350, by: 3) where !(130...205).contains(daysAgo) {
+        let recent = (1...34).filter { ![7, 14, 21].contains($0) }
+        let older = stride(from: 38, through: 362, by: 3).filter { !(130...205).contains($0) && !(265...290).contains($0) }
+        for daysAgo in recent + older {
             let age = Double(daysAgo)
-            let swing = sin(age / 9)
-            let weight: Double = 84.5 + age / 90 + swing * 0.7
-            let bodyFat: Double = 17.4 + age / 80 + swing * 0.3
-            year.append((daysAgo, weight, bodyFat, 65.4 - age / 200, "Made-up reading", "healthkit"))
+            let noise = 0.45 * sin(age * 2.3) + 0.35 * sin(age * 5.1)
+            let slope: Double = age < 35 ? 82.1 + age * 0.074 : 84.7 - (age - 35) * 0.012
+            let fat: Double = age < 35 ? 15.8 + age * 0.045 : 17.4 + (age - 35) * 0.004
+            let bodyFat: Double? = daysAgo.isMultiple(of: 2) ? fat + noise * 0.5 : nil
+            year.append((daysAgo, slope + noise, bodyFat, 65.4 - age / 200, "Made-up reading", "healthkit"))
         }
         return year
     }

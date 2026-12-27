@@ -59,11 +59,11 @@ final class BuiltScreensCaptureTests: XCTestCase {
     @MainActor
     func testProgressRanges() {
         let app = openProgress()
-        app.buttons["home_v2_progress_tab_weight"].tap()
-        for range in ["1M", "6M", "All"] {
+        for (tab, range) in [("weight", "1M"), ("weight", "All"), ("ffmi", "3M"), ("steps", "1M")] {
+            app.buttons["home_v2_progress_tab_\(tab)"].tap()
             app.buttons["home_v2_range_\(range)"].tap()
             sleep(3)
-            keep(app, "progress-weight-\(range.lowercased())")
+            keep(app, "progress-\(tab)-\(range.lowercased())")
         }
     }
 

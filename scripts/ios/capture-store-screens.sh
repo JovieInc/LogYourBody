@@ -30,7 +30,7 @@ SCREENS=(
 # UI test|screenshots it attaches
 WALKS=(
   "BuiltScreensCaptureTests/testProgressYear|today-year-a progress-body-fat-year progress-weight-year progress-ffmi-year progress-steps-year"
-  "BuiltScreensCaptureTests/testProgressRanges|progress-weight-1m progress-weight-6m progress-weight-all"
+  "BuiltScreensCaptureTests/testProgressRanges|progress-weight-1m progress-weight-all progress-ffmi-3m progress-steps-1m"
   "LogYourBodyUITests/testPaywallPlansFixtureShowsMonthlyAnnualAndSavings|paywall-yearly paywall-monthly"
   "LogYourBodyUITests/testPaywallFixtureShowsRestoreAndLogoutEscapePaths|paywall-your-page"
   "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-you-scrolled"
