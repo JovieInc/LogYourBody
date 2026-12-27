@@ -229,3 +229,24 @@
 .lyb-landing :is(h1, h2, h3, h4) {
   font-family: var(--font-display);
 }
+
+/* Keep final words together across marketing cards and legal sections. */
+.lyb-marketing :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+/* Size the display against the available column on either side of the grid breakpoint. */
+.lyb-landing [aria-labelledby='landing-heading'] > div:first-child {
+  container-type: inline-size;
+}
+
+.lyb-landing #landing-heading {
+  max-width: none;
+  font-size: clamp(var(--text-xl), 7.25cqi, var(--text-5xl));
+}
+
+@media (width < 30rem) {
+  .lyb-marketing:not(.lyb-landing) h1 {
+    font-size: clamp(var(--text-2xl), 7.5vw, var(--text-4xl));
+  }
+}
