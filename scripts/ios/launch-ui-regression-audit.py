@@ -241,6 +241,8 @@ def main() -> int:
         ("Views/HomeV2/HomeV2MetricEditorial.swift", "Button(action: { isPresented = false }, label: {"),
         ("Views/HomeV2/HomeV2MetricEditorial.swift",
          "HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance)"),
+        ("Views/HomeV2/HomeV2ProgressView.swift",
+         "HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance)"),
         ("Views/HomeV2/HomeV2Surface.swift",
          "HomeV2ProvenanceSheet(detail: detail, isPresented: $showsProvenance)"),
     ]:

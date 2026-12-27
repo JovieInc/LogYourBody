@@ -47,23 +47,8 @@ enum HomeV2ProgressMetric: String, CaseIterable, Identifiable {
     var anchorsChartToZero: Bool { self == .steps }
 }
 
-/// What Progress needs for one metric. Values are already in display units.
-struct HomeV2ProgressSeries {
-    let daily: [MetricChartDataPoint]
-    let trend: [MetricChartDataPoint]
-    let unit: String
-    let deltaUnit: String
-    let target: Double?
-    let provenance: HomeV2ProvenanceDetail?
-    let insightTitle: String?
-    let insightBody: String?
-    var shareEntries: [MetricHistoryEntry] = []
-}
-
 enum HomeV2ProgressCopy {
     static let title = "Progress"
-    static let viewInsight = "View insight"
-    static let hideInsight = "Hide insight"
     static let start = "Start"
     static let low = "Low"
     static let high = "High"
@@ -171,360 +156,354 @@ enum HomeV2ProgressPolicy {
     }
 }
 
-/// Progress (Pencil R1/R2/R3): one metric workspace. The selected metric and
-/// its chart stay dominant; the longer reading sits behind View insight.
+
 struct HomeV2ProgressView: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.openURL) private var openURL
     @Binding var metric: HomeV2ProgressMetric
     @Binding var range: TimeRange
-    let series: (HomeV2ProgressMetric) -> HomeV2ProgressSeries
-    let formatValue: (HomeV2ProgressMetric, Double) -> String
-    let onLogWeight: () -> Void
-    var now = Date()
-    var isShareContextVisible = true
+    let input: ProgressInput
+    let onSwipe: (DragGesture.Value) -> Void
+    let back: () -> Void
+    let log: (HomeV2ProgressMetric) -> Void
+    let retry: () -> Void
+    let isShareContextVisible: Bool
 
-    @State private var showsInsight = false
+    @State private var periods = [HomeV2ProgressMetric: ProgressPeriod]()
+    @State private var selection: Int?
     @State private var showsMetricShare = false
-    @State private var focusedSample: HomeV2ChartIntegrity.Sample?
     @State private var showsProvenance = false
+    @State private var showsReadings = false
+    @State private var failed = false
+    @State private var attempt = 0
+    @State private var loaded = ""
+    @State private var focusedSnapshot: ContextualMetricSnapshot?
+    @State private var storeState = CoreDataManager.shared.persistentStoreLoadState
 
-    private static let contextDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("MMMd")
-        return formatter
-    }()
+    private var request: String {
+        "\(input.revision)-\(input.ready)-\(input.system)-\(input.truth)-\(range)-\(attempt)-\(storeState == .ready)"
+    }
+    private var period: ProgressPeriod? { loaded == request ? periods[metric] : nil }
+    private var focus: ProgressPoint? {
+        guard let selection, let period, period.points.indices.contains(selection) else { return nil }
+        return period.points[selection]
+    }
+    private var provenance: HomeV2ProvenanceDetail? {
+        guard let period, let point = focus ?? period.current else { return nil }
+        return HomeV2MetricEditorial.progressProvenance(metric: metric, bodyFatSource: period.source(point))
+    }
+    private var payload: BodyScoreSharePayload? {
+        guard period != nil, let kind = ContextualMetricKind(rawValue: metric.rawValue),
+              focus == nil || focusedSnapshot != nil else { return nil }
+        let cards = HomeV2ProgressMetric.allCases.compactMap { item in
+            item == metric && focus != nil ? focusedSnapshot : periods[item]?.card
+        }
+        return .contextual(cards, selected: kind)
+    }
 
     var body: some View {
-        let truthEnabled = MetricStatsTruthPolicy.isEnabled()
-        let current = series(metric)
-        let visible = HomeV2MetricEditorial.observedPoints(
-            HomeV2TrendPolicy.points(current.daily, in: range, now: now)
-        )
-        let hasEnoughData = HomeV2TrendPolicy.hasEnoughData(visible)
-        let selected = shareSelection(for: metric, data: current)
-        let activeFocus = selected.flatMap { $0.isFocused ? $0.point : nil }
-        let observation = truthEnabled ? MetricObservationSummary(
-            points: current.daily, range: range, selectedDate: activeFocus?.date, now: now) : nil
-        let presented = HomeV2MetricEditorial.canvas(
-            HomeV2MetricCanvasRequest(
-                metric: metric,
-                points: visible,
-                unit: current.unit,
-                deltaUnit: current.deltaUnit,
-                range: range,
-                provenance: truthEnabled ? nil : current.provenance,
-                target: current.target,
-                hasEnoughData: hasEnoughData,
-                formatValue: { formatValue(metric, $0) },
-                dateText: { Self.contextDateFormatter.string(from: $0) },
-                observationSummary: observation
-            )
-        )
-
         VStack(spacing: 0) {
-            switcher
-
+            header
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HomeV2MetricHero(
-                        value: activeFocus.map { formatValue(metric, $0.value) } ?? presented.value,
-                        unit: presented.unit,
-                        comparison: observation?.changeText(unit: metric == .steps ? "steps" : current.unit) ?? activeFocus.map {
-                            $0.date.formatted(date: .abbreviated, time: .omitted)
-                        } ?? presented.comparison,
-                        provenance: activeFocus == nil ? presented.provenance : nil,
-                        onProvenancePresentationChange: { showsProvenance = $0 }
-                    )
-                    .padding(.horizontal, HomeV2Tokens.Space.inset)
-                    .padding(.vertical, HomeV2Tokens.Space.margin)
-
-                    if let observation {
-                        let snapshot = truthSnapshot(for: metric, data: current, summary: observation)
-                        Text([snapshot?.observation, snapshot?.evidence, snapshot?.provenanceLabel,
-                              snapshot.map { "\($0.range) · Daily observations; gaps unfilled" },
-                              snapshot?.trend].compactMap { $0 }.joined(separator: "\n"))
-                            .font(.footnote)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, HomeV2Tokens.Space.inset)
-                            .accessibilityIdentifier("home_v2_progress_observation_context")
-                    }
-
-                    if contextualSharePayload != nil, !showsProvenance {
-                        Button { showsMetricShare = true } label: {
-                            Label("Share \(metric.title)", systemImage: "square.and.arrow.up")
+                    controls
+                    if failed {
+                        message("Readings couldn’t load", "Check that your device is unlocked, then try again.")
+                        action("Try again", id: "retry") {
+                            CoreDataManager.shared.retryPersistentStoreLoad()
+                            retry()
+                            attempt += 1
                         }
-                        .buttonStyle(.plain)
-                        .font(.subheadline)
-                        .frame(minHeight: JovieTokens.minimumHitTarget)
-                        .padding(.horizontal, HomeV2Tokens.Space.inset)
-                        .accessibilityIdentifier("home_v2_progress_share")
-                    }
-
-                    if hasEnoughData {
-                        HomeV2TrendChart(
-                            daily: current.daily,
-                            trend: truthEnabled || current.trend.isEmpty ? current.daily : current.trend,
-                            accent: metric.accent,
-                            range: $range,
-                            showsDots: !truthEnabled && !current.trend.isEmpty,
-                            chartHeight: HomeV2Tokens.progressChartHeight,
-                            axis: .months,
-                            metricTitle: metric.title,
-                            usesSevenDayAverage: !truthEnabled && !current.trend.isEmpty,
-                            anchorsToZero: metric.anchorsChartToZero,
-                            formatValue: { formatValue(metric, $0) },
-                            onSelection: { focusedSample = $0 },
-                            now: now
-                        )
-                        .id(metric)
-                        .onDisappear { focusedSample = nil }
-                        .padding(.top, HomeV2Tokens.Space.tight)
-                        if let title = current.insightTitle, let body = current.insightBody {
-                            insightRow(title: title, body: body)
+                    } else if let period {
+                        if let point = focus ?? period.current {
+                            content(period, point: point)
+                        } else {
+                            empty
                         }
-                        statsRow(presented.context)
                     } else {
-                        let earlier = visible.isEmpty && !current.daily.isEmpty
-                        sparseHistory(hasEarlierData: earlier)
+                        VStack(alignment: .leading, spacing: 16) {
+                            Capsule().frame(width: 180, height: 72)
+                            Capsule().frame(width: 135, height: 14)
+                            RoundedRectangle(cornerRadius: 12).frame(height: 206)
+                            Capsule().frame(height: 16)
+                        }
+                        .padding(20).foregroundStyle(.gray.opacity(0.15))
+                        .accessibilityElement(children: .ignore).accessibilityLabel("Loading readings")
                     }
                 }
             }
             .accessibilityIdentifier("home_v2_progress_scroll")
-            if !hasEnoughData, metric == .weight {
-                HomeV2Dock(title: HomeV2Copy.logWeight, identifier: "home_v2_progress_log_weight", action: onLogWeight)
+            if let period, period.plot.sparse, period.current != nil, metric == .weight {
+                action("Log weight", id: "log_weight") { log(.weight) }
             }
         }
-        .readerWidth()
-        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
-        .onChange(of: metric) { _, _ in
-            showsInsight = false
-            focusedSample = nil
+        .foregroundStyle(HomeV2Tokens.Colors.ink)
+        .onReceive(CoreDataManager.shared.$persistentStoreLoadState) { state in
+            storeState = state
+            if case .failed = state { failed = true }
         }
-        .onChange(of: range) { _, _ in focusedSample = nil }
+        .task(id: request) { await load() }
+        .task(id: focus?.id) {
+            guard let focus, let period else { return }
+            let snapshot = await Task.detached { period.snapshot(focus) }.value
+            if !Task.isCancelled { focusedSnapshot = snapshot }
+        }
+        .sheet(isPresented: $showsProvenance) {
+            if let provenance { HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance) }
+        }
+        .sheet(isPresented: $showsReadings) {
+            NavigationStack {
+                if let period {
+                    List(period.points.reversed(), id: \.id) { point in
+                        row(period.source(point), "\(period.value(point)) \(period.unit)", note: point.date.formatted())
+                    }
+                    .navigationTitle("Readings")
+                    .toolbar { Button("Done") { showsReadings = false } }
+                }
+            }
+        }
         .modifier(ContextualMetricShareModifier(
-            payload: contextualSharePayload, isVisible: isShareContextVisible && !showsProvenance,
+            payload: payload, isVisible: isShareContextVisible && !showsProvenance && !showsReadings,
             directRequest: $showsMetricShare
         ))
     }
 
-    private func shareSelection(
-        for candidate: HomeV2ProgressMetric, data: HomeV2ProgressSeries
-    ) -> ContextualMetricProgressPolicy.Selection? {
-        if MetricStatsTruthPolicy.isEnabled() {
-            return ContextualMetricProgressPolicy.presentationSelection(
-                points: HomeV2TrendPolicy.points(data.daily, in: range, now: now), averages: [],
-                focus: candidate == metric && focusedSample?.kind == .daily ? focusedSample : nil,
-                usesCalendarDayDomain: true)
+    private func load() async {
+        selection = nil
+        focusedSnapshot = nil
+        failed = false
+        loaded = ""
+        if case .failed = storeState { failed = true; return }
+        guard input.ready, storeState == .ready else { return }
+        let key = request
+        do {
+            let result = try await Task.detached(priority: .userInitiated) { [input, range] in
+                try await input.prepare(range: range, now: Date())
+            }.value
+            guard !Task.isCancelled, key == request else { return }
+            periods = result
+            loaded = key
+        } catch {
+            if !Task.isCancelled { failed = true }
         }
-        return ContextualMetricProgressPolicy.presentationSelection(
-            points: HomeV2TrendPolicy.points(data.daily, in: range, now: now),
-            averages: HomeV2TrendPolicy.points(data.trend, in: range, now: now),
-            focus: candidate == metric ? focusedSample : nil
-        )
     }
 
-    private var contextualSharePayload: BodyScoreSharePayload? {
-        let snapshots = HomeV2ProgressMetric.allCases.compactMap { candidate -> ContextualMetricSnapshot? in
-            let data = series(candidate)
-            let points = HomeV2TrendPolicy.points(data.daily, in: range, now: now)
-            let stats = HomeV2ProgressPolicy.stats(
-                points: HomeV2MetricEditorial.observedPoints(points), prefersHigh: candidate.prefersHigh)
-            guard let selected = shareSelection(for: candidate, data: data),
-                  let kind = ContextualMetricKind(rawValue: candidate.rawValue) else { return nil }
-            if MetricStatsTruthPolicy.isEnabled() {
-                let summary = MetricObservationSummary(points: data.daily, range: range,
-                                                       selectedDate: selected.point.date, now: now)
-                return truthSnapshot(for: candidate, data: data, summary: summary)
+    private var header: some View {
+        HomeV2ScreenHeader(title: HomeV2ProgressCopy.title) {
+            HomeV2HeaderIconButton(systemImage: "arrow.left", label: HomeV2AskCopy.back,
+                                   identifier: "home_v2_progress_back", action: back)
+        } trailing: {
+            if payload != nil && !showsProvenance {
+                HomeV2HeaderIconButton(systemImage: "square.and.arrow.up", label: "Share \(metric.title)",
+                                       identifier: "home_v2_progress_share") { showsMetricShare = true }
             }
-            let trend = candidate == .steps
-                ? HomeV2ProgressCopy.stepsComparison(latest: selected.point.value, average: stats.average, range: range)
-                : HomeV2ProgressCopy.deltaSentence(delta: stats.delta, unit: data.deltaUnit, range: range)
-            return ContextualMetricSnapshot(
-                kind: kind, value: formatValue(candidate, selected.point.value), unit: candidate == .steps ? "steps" : data.unit,
-                observation: selected.point.date.formatted(
-                    date: .abbreviated, time: candidate == .steps ? .omitted : .shortened),
-                range: range.accessibilityLabel,
-                trend: HomeV2TrendPolicy.hasEnoughData(points) ? trend : nil,
-                provenance: selected.source(entries: data.shareEntries),
-                evidence: ContextualMetricEvidencePolicy.label(
-                    for: kind, isEstimated: selected.point.isEstimated || selected.isSmoothed,
-                    isSmoothed: kind == .weight && selected.isSmoothed)
-            )
         }
-        guard let kind = ContextualMetricKind(rawValue: metric.rawValue) else { return nil }
-        return .contextual(snapshots, selected: kind)
+        .background(Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 30).onEnded(onSwipe)))
+        .overlay(alignment: .topLeading) {
+            Color.clear.frame(width: 1, height: 1).accessibilityElement()
+                .accessibilityLabel("Timeline navigation").accessibilityIdentifier("photo_timeline_root_nav")
+                .allowsHitTesting(false)
+        }
     }
 
-    private func truthSnapshot(for candidate: HomeV2ProgressMetric, data: HomeV2ProgressSeries,
-                               summary: MetricObservationSummary) -> ContextualMetricSnapshot? {
-        guard let kind = ContextualMetricKind(rawValue: candidate.rawValue) else { return nil }
-        let source = kind == .ffmi ? "Derived from smoothed weight, body fat and height"
-            : ContextualMetricSourcePolicy.source(for: summary.point, entries: data.shareEntries, fallback: nil)
-        return .observationSummary(summary, kind: kind, unit: kind == .steps ? "steps" : data.unit,
-                                   provenance: source ?? "Source unavailable or mixed")
-    }
-
-    private var switcher: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
-                    metricButtons
+    private var controls: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
+            ForEach(HomeV2ProgressMetric.allCases) { item in
+                Button {
+                    selection = nil
+                    focusedSnapshot = nil
+                    metric = item
+                    HapticManager.shared.selection()
+                } label: {
+                    Text(item.title)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(metric == item ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .background(metric == item ? HomeV2Tokens.Colors.elevated : Color.clear, in: Capsule())
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
-            } else {
-                HStack(spacing: 0) {
-                    metricButtons
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.title) progress")
+                .accessibilityAddTraits(metric == item ? .isSelected : [])
+                .accessibilityIdentifier("home_v2_progress_tab_\(item.identifier)")
             }
-        }
-        .padding(.horizontal, HomeV2Tokens.Space.inset)
-        .frame(minHeight: HomeV2Tokens.rowHeight)
-        .overlay(alignment: .bottom) { HomeV2Hairline() }
+        }.padding(.horizontal, 20)
     }
 
-    private var metricButtons: some View {
-        ForEach(HomeV2ProgressMetric.allCases) { candidate in
-            let isSelected = candidate == metric
-            Button {
-                metric = candidate
-                HapticManager.shared.selection()
-            } label: {
-                Text(candidate.title)
-                    .scaledSystemFont(
-                        size: HomeV2Tokens.TypeSize.title,
-                        weight: isSelected ? .semibold : .medium,
-                        relativeTo: .body
-                    )
-                    .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    .minimumScaleFactor(0.8)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                    .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? HomeV2Tokens.Space.tight : 0)
-                    .overlay(alignment: .bottom) {
-                        Rectangle()
-                            .fill(isSelected ? HomeV2Tokens.Colors.ink : Color.clear)
-                            .frame(height: 2)
-                    }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(candidate.title) progress")
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .accessibilityIdentifier("home_v2_progress_tab_\(candidate.identifier)")
-        }
-    }
-
-    private func insightRow(title: String, body: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: JovieTokens.subtleDuration)) { showsInsight.toggle() }
-            } label: {
-                HStack(spacing: HomeV2Tokens.Space.tight) {
-                    VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
-                        Text(title)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        Text(showsInsight ? HomeV2ProgressCopy.hideInsight : HomeV2ProgressCopy.viewInsight)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    }
-                    Spacer(minLength: HomeV2Tokens.Space.tight)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
+    private func content(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
+        let comparison = period.comparison(focus)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(period.value(point))
+                    .font(.system(size: 84, weight: .medium))
+                    .tracking(-3).lineLimit(1).minimumScaleFactor(0.2)
+                    .accessibilityHint("\(metric.title), \(period.summary.range.accessibilityLabel)")
+                    .accessibilityIdentifier("home_v2_progress_value")
+                if !period.unit.isEmpty {
+                    Text(period.unit).font(.title2)
                         .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        .rotationEffect(.degrees(showsInsight ? 90 : 0))
-                }
-                .padding(.horizontal, HomeV2Tokens.Space.inset)
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_v2_progress_insight")
-
-            if showsInsight {
-                Text(body)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, HomeV2Tokens.Space.inset)
-                    .padding(.bottom, HomeV2Tokens.Space.compact)
-                    .accessibilityIdentifier("home_v2_progress_insight_body")
-            }
-        }
-    }
-
-    private func statsRow(_ context: [HomeV2MetricContext]) -> some View {
-        let cells = ForEach(context) { item in
-            statCell(label: item.label, value: item.value)
-        }
-        return Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 0) { cells }
-            } else {
-                HStack(spacing: 0) {
-                    ForEach(Array(context.enumerated()), id: \.element.id) { index, item in
-                        if index > 0 { divider }
-                        statCell(label: item.label, value: item.value)
-                    }
+                        .lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
-        }
-        .frame(minHeight: 68)
-        .overlay(alignment: .top) { HomeV2Hairline() }
-        .overlay(alignment: .bottom) { HomeV2Hairline() }
-        .accessibilityIdentifier("home_v2_progress_stats")
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(HomeV2Tokens.Colors.border)
-            .frame(width: HomeV2Tokens.Space.hairline)
-    }
-
-    private func statCell(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+            .padding(.top, 12)
+            Text(comparison).font(.subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-            Text(value)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.lead, weight: .semibold, relativeTo: .title3)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .accessibilityIdentifier("home_v2_progress_delta")
+            if period.points.isEmpty {
+                Text(HomeV2ProgressCopy.earlierDataHint).font(.footnote)
+            } else {
+                ProgressGraph(period: period, selection: Binding(get: { selection }, set: {
+                    if selection != $0 { focusedSnapshot = nil; selection = $0 }
+                }))
+                .id(metric).padding(.horizontal, -20).padding(.top, 20)
+            }
+            if let card = focus == nil ? period.card : focusedSnapshot, input.truth {
+                Text([card.observation, card.evidence, card.provenanceLabel,
+                      "\(card.range) · Daily observations, gaps unfilled", card.trend].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("home_v2_progress_observation_context")
+            }
+            if metric == .weight && !period.plot.sparse {
+                Text(HomeV2TrendPolicy.sevenDayAverageLabel).font(.caption).foregroundStyle(.gray)
+            }
+            ProgressRanges(range: $range).padding(.vertical, 4)
+            if let focus {
+                heading(focus.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                row(period.source(focus), focus.date.formatted(date: .omitted, time: .shortened))
+            } else if period.plot.sparse {
+                sparse(period)
+                if let provenance {
+                    sourceButton(provenance.chip).frame(minHeight: 44).foregroundStyle(.gray)
+                }
+            } else {
+                details(period, point: point)
+            }
         }
-        .padding(.horizontal, HomeV2Tokens.Space.inset)
-        .padding(.vertical, HomeV2Tokens.Space.tight)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+    }
+
+    private func sparse(_ period: ProgressPeriod) -> some View {
+        let left = 7 - period.plot.days
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 4) {
+                ForEach(0..<7, id: \.self) { index in
+                    Capsule().fill(Color.white.opacity(index < period.plot.days ? 1 : 0.14)).frame(height: 3)
+                }
+            }
+            Text("\(left) more \(left == 1 ? "day" : "days") to your trend").font(.headline)
+            Text(guidance).font(.footnote).foregroundStyle(HomeV2Tokens.Colors.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(metric.title). \(left) more days to your trend. \(guidance)")
+        .accessibilityIdentifier("home_v2_trend_chart")
+        .padding(.top, 16)
+    }
+
+    @ViewBuilder private func details(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
+        switch metric {
+        case .weight:
+            if let composition = period.composition {
+                heading("What changed", hint: "Estimated")
+                row("Lean", String(format: "%+.1f %@", Double(composition.lean) / 10, period.unit), path: composition.leanPath)
+                row("Fat", String(format: "%+.1f %@", Double(composition.fat) / 10, period.unit), path: composition.fatPath)
+            }
+            readings(period)
+        case .bodyFat:
+            heading("Latest reading")
+            row(period.source(point), "\(period.value(point)) %", note: point.date.formatted(.dateTime.month().day()))
+            readings(period)
+        case .ffmi:
+            heading("Muscle for your height", hint: "Estimated")
+            row("Lean weight", period.lean ?? "—")
+            row("Height", period.height ?? "—")
+            Text("Lean weight is everything but fat. When it goes up, FFMI goes up.")
+                .font(.subheadline).foregroundStyle(HomeV2Tokens.Colors.secondary).padding(.top, 12)
+        case .steps:
+            heading(period.summary.periodLabel, hint: period.plot.grouping)
+            row("Average", FormatterCache.formattedSteps(period.plot.average) ?? "—")
+            if let best = period.plot.best {
+                row("Best", period.value(best), note: best.date.formatted(.dateTime.month().day()))
+            }
+        }
+    }
+
+    private func readings(_ period: ProgressPeriod) -> some View {
+        Button { showsReadings = true } label: {
+            HStack {
+                row("Readings", "\(period.points.count)")
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.gray)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    private func row(_ label: String, _ value: String, note: String? = nil, path: Path? = nil) -> some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        return layout {
+            VStack(alignment: .leading) {
+                Text(label)
+                if let note { Text(note).font(.footnote).foregroundStyle(.gray) }
+            }
+            if !size.isAccessibilitySize { Spacer() }
+            Text(value).fontWeight(.semibold)
+            if let path { path.stroke(.gray, lineWidth: 1.5).frame(width: 56, height: 26) }
+        }
+        .font(.callout).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    private func sparseHistory(hasEarlierData: Bool) -> some View {
-        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
-            HomeV2RangePicker(range: $range, scrollsHorizontally: true)
-
-            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
-                Text(HomeV2ProgressCopy.sparseRequirement)
-                if hasEarlierData {
-                    Text(HomeV2ProgressCopy.earlierDataHint)
-                }
+    private func heading(_ title: String, hint: String = "") -> some View {
+        HStack {
+            if provenance != nil && hint.isEmpty { sourceButton(title) } else { Text(title) }
+            Spacer()
+            if !hint.isEmpty {
+                if provenance != nil { sourceButton(hint) } else { Text(hint) }
             }
-            .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, HomeV2Tokens.Space.inset)
-            .padding(.vertical, HomeV2Tokens.Space.compact)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { HomeV2Hairline() }
-            .overlay(alignment: .bottom) { HomeV2Hairline() }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                "\(metric.title) history. \(HomeV2ProgressCopy.sparseRequirement)" +
-                    (hasEarlierData ? " \(HomeV2ProgressCopy.earlierDataHint)" : "")
-            )
-            .accessibilityIdentifier("home_v2_trend_chart")
+        }.font(.footnote).foregroundStyle(.gray).frame(minHeight: 34)
+    }
+
+    private func sourceButton(_ title: String) -> some View {
+        Button(title) { showsProvenance = true }.buttonStyle(.plain).font(.footnote)
+            .accessibilityIdentifier("home_v2_provenance_chip")
+    }
+
+    private var guidance: String {
+        switch metric {
+        case .ffmi: return "Log weight and body fat to fill it in."
+        case .steps: return "Connect Apple Health to bring in your steps."
+        default: return "Log your \(metric.title.lowercased()), or connect Apple Health to bring in the past."
         }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 12) {
+            Text("—").accessibilityIdentifier("home_v2_progress_value")
+            ProgressRanges(range: $range)
+            HStack {
+                ForEach(0..<7, id: \.self) { _ in Capsule().fill(.gray.opacity(0.3)).frame(height: 3) }
+            }.padding(.horizontal, 72)
+            message("Seven days make a trend", guidance)
+            action(metric == .steps ? "Open Apple Health" : metric == .weight ? "Log weight" : "Log body fat",
+                   id: "log_\(metric.identifier)") {
+                if metric == .steps, let url = URL(string: "x-apple-health://") { openURL(url) } else { log(metric) }
+            }
+        }.padding(20)
+    }
+
+    private func message(_ title: String, _ text: String) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.title3.weight(.semibold))
+            Text(text).font(.subheadline).foregroundStyle(.gray)
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(20)
+    }
+
+    private func action(_ title: String, id: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.black)
+                .padding(.horizontal, 16).frame(minHeight: 32).background(.white, in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.frame(maxWidth: .infinity).accessibilityIdentifier("home_v2_progress_\(id)")
     }
 }
