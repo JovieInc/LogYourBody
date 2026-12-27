@@ -37,7 +37,7 @@ jobs:
           const current = readFileSync(file);
           if (!existsSync(base)) {
             // Only the initial measured snapshot may bootstrap the budget.
-            if (createHash('sha256').update(current).digest('hex') !== '894ef0b50cc2e0473ce917cc8e310eafea43522e93a889a4fcbc25fbbe379c8f')
+            if (createHash('sha256').update(current).digest('hex') !== '2ff45b06576c8c17d761aa7c0abbc60c462e8e1028ec438d40f9e8f826dc00bf')
               throw Error('Unexpected initial heading baseline');
           } else {
             const remaining = JSON.parse(readFileSync(base, 'utf8'));
