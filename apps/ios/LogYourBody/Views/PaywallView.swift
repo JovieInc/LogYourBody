@@ -263,7 +263,6 @@ struct PaywallView: View {
     private func purchaseButton(package: PaywallPackageDisplay) -> some View {
         PaywallWideButton(
             title: PaywallCopy.purchaseTitle(planTitle: package.planTitle, trial: package.trial),
-            titleIdentifier: "home_v2_paywall_purchase",
             isBusy: subscriptionManager.isPurchasing
         ) {
             Task { await purchase(package) }
@@ -290,7 +289,7 @@ struct PaywallView: View {
 
     @ViewBuilder
     private var footerLinks: some View {
-        footerButton("Restore", spoken: "Restore purchases", textIdentifier: "home_v2_paywall_restore") {
+        footerButton("Restore", spoken: "Restore purchases") {
             Task { await restorePurchases() }
         }
         .disabled(subscriptionManager.isPurchasing)
@@ -301,7 +300,7 @@ struct PaywallView: View {
     }
 
     private func footerButton(
-        _ title: String, spoken: String, textIdentifier: String? = nil, action: @escaping () -> Void
+        _ title: String, spoken: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(title)
@@ -309,7 +308,6 @@ struct PaywallView: View {
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityIdentifier(textIdentifier ?? "")
                 .padding(.horizontal, HomeV2Tokens.Space.tight)
                 .jovieTouchTarget()
         }
@@ -465,7 +463,6 @@ private struct PaywallPlanRow: View {
 /// The drawer's one main action: 32 high, as wide as the drawer allows.
 private struct PaywallWideButton: View {
     let title: String
-    var titleIdentifier = ""
     var isBusy = false
     let action: () -> Void
 
@@ -480,7 +477,6 @@ private struct PaywallWideButton: View {
                 .overlay {
                     if isBusy { ProgressView().tint(HomeV2Tokens.Colors.ctaInk) }
                 }
-                .accessibilityIdentifier(titleIdentifier)
                 .padding(.horizontal, HomeV2Tokens.Space.compact)
                 .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
                 .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
