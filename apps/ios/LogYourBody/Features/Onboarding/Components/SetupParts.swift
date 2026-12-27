@@ -35,6 +35,29 @@ enum SetupCopy {
     static let changeNumbers = "Change my numbers"
     static let fat = "Fat"
     static let everythingElse = "Everything else"
+    static let emailTitle = "Where can we reach you?"
+    static let emailDetail = "Only to get you back into your account."
+    static let emailField = "Email"
+    static let nameTitle = "What’s your name?"
+    static let birthdayTitle = "When’s your birthday?"
+    static let onlyYou = "Only you can see it."
+    static let firstName = "First name"
+    static let lastName = "Last name"
+    static let birthday = "Birthday"
+    static let birthdayDetail = "You need to be 16 or older."
+    static let choose = "Choose"
+    static let done = "Done"
+    static let chartTitle = "Male or female chart?"
+    static let chartDetail = "It only sets the healthy range."
+    static let skip = "Skip"
+    static let heightTitle = "How tall are you?"
+    static let photoTitle = "Start with a photo"
+    static let takePhoto = "Take a photo"
+    static let notNow = "Not now"
+    static let photoNotSaved = "Your photo didn’t save"
+    static let notSaved = "That didn’t save"
+    static let checkConnection = "Check your connection, then try again."
+    static let skipForNow = "Skip for now"
     static let whyReasons = [
         SetupReason(
             title: "Weight and body fat",
@@ -64,6 +87,7 @@ struct SetupReason: Equatable, Identifiable {
 struct SetupQuestion: View {
     let title: String
     var detail: String?
+    var top = SetupLayout.questionTop
 
     var body: some View {
         VStack(spacing: HomeV2Tokens.Space.tight) {
@@ -82,7 +106,7 @@ struct SetupQuestion: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, HomeV2Tokens.Space.inset)
-        .padding(.top, SetupLayout.questionTop)
+        .padding(.top, top)
     }
 }
 
@@ -205,6 +229,27 @@ struct SetupUnitPicker<Unit: Hashable>: View {
             }
             .frame(minHeight: JovieTokens.minimumHitTarget)
             .contentShape(Rectangle())
+    }
+}
+
+/// One line to type into, on a quiet filled shape with no drawn border.
+struct SetupTextField: View {
+    let placeholder: String
+    @Binding var text: String
+    let identifier: String
+
+    var body: some View {
+        TextField(
+            placeholder, text: $text,
+            prompt: Text(placeholder).foregroundStyle(HomeV2Tokens.Colors.tertiary)
+        )
+        .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+        .foregroundStyle(HomeV2Tokens.Colors.ink)
+        .tint(HomeV2Tokens.Colors.ink)
+        .padding(.horizontal, HomeV2Tokens.Space.row)
+        .frame(minHeight: JovieTokens.minimumHitTarget)
+        .background(HomeV2Tokens.Colors.composer, in: RoundedRectangle(cornerRadius: SetupLayout.fieldRadius))
+        .accessibilityIdentifier(identifier)
     }
 }
 

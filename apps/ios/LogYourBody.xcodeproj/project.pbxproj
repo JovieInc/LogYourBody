@@ -436,20 +436,18 @@
 		ADA600482ED375EE00088042 /* Glp1Medication.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA600462ED375EE00088042 /* Glp1Medication.swift */; };
 		ADA600502ED401000088042 /* BodyScoreFirstProgressPhotoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA6004F2ED401000088042 /* BodyScoreFirstProgressPhotoView.swift */; };
 		ADAD00022F10000000ABCDEF /* ExternalServicePorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADAD00012F10000000ABCDEF /* ExternalServicePorts.swift */; };
-		ADBAF04E2ECAD88A00A95F98 /* BodyScoreHeightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0442ECAD88A00A95F98 /* BodyScoreHeightView.swift */; };
 		ADBAF04F2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF03B2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift */; };
 		ADBAF0502ECAD88A00A95F98 /* BodyScoreCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF04A2ECAD88A00A95F98 /* BodyScoreCalculator.swift */; };
 		ADBAF0512ECAD88A00A95F98 /* BodyScoreLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0462ECAD88A00A95F98 /* BodyScoreLoadingView.swift */; };
 		ADBAF0522ECAD88A00A95F98 /* BodyScoreModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF04B2ECAD88A00A95F98 /* BodyScoreModels.swift */; };
 		ADBAF0532ECAD88A00A95F98 /* BodyScoreManualWeightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0472ECAD88A00A95F98 /* BodyScoreManualWeightView.swift */; };
-		ADBAF0542ECAD88A00A95F98 /* BodyScoreAccountCreationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF03D2ECAD88A00A95F98 /* BodyScoreAccountCreationView.swift */; };
 		ADBAF0552ECAD88A00A95F98 /* BodyScoreHealthConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0432ECAD88A00A95F98 /* BodyScoreHealthConnectView.swift */; };
 		ADBAF0562ECAD88A00A95F98 /* BodyScoreHookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0452ECAD88A00A95F98 /* BodyScoreHookView.swift */; };
 		ADBAF0582ECAD88A00A95F98 /* BodyScoreBodyFatNumericView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0402ECAD88A00A95F98 /* BodyScoreBodyFatNumericView.swift */; };
-		ADBAF0592ECAD88A00A95F98 /* BodyScoreBasicsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF03E2ECAD88A00A95F98 /* BodyScoreBasicsView.swift */; };
 		ADBAF05A2ECAD88A00A95F98 /* OnboardingMolecules.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0392ECAD88A00A95F98 /* OnboardingMolecules.swift */; };
 		EE62B5DC7C164FFC354B61EC /* SetupDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A748A116A0613B61F9352D1B /* SetupDrawer.swift */; };
 		3822BE95CB3960FE158D2C5B /* SetupParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03A3B216D4ED652108D437B4 /* SetupParts.swift */; };
+		3822BE95CB3960FE158D8ACB /* SetupProfileSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03A3B216D4ED652108D49625 /* SetupProfileSteps.swift */; };
 		37C0A697B203370CF1CEB669 /* SetupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E04C7D44ADB6B3913847910 /* SetupScreen.swift */; };
 		ADBAF05C2ECAD88A00A95F98 /* BodyScoreEmailCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0422ECAD88A00A95F98 /* BodyScoreEmailCaptureView.swift */; };
 		ADBAF05D2ECAD88A00A95F98 /* OnboardingAtoms.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0382ECAD88A00A95F98 /* OnboardingAtoms.swift */; };
@@ -1237,14 +1235,12 @@
 		ADBAF0392ECAD88A00A95F98 /* OnboardingMolecules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingMolecules.swift; sourceTree = "<group>"; };
 		A748A116A0613B61F9352D1B /* SetupDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupDrawer.swift"; sourceTree = "<group>"; };
 		03A3B216D4ED652108D437B4 /* SetupParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupParts.swift"; sourceTree = "<group>"; };
+		03A3B216D4ED652108D49625 /* SetupProfileSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupProfileSteps.swift"; sourceTree = "<group>"; };
 		0E04C7D44ADB6B3913847910 /* SetupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupScreen.swift"; sourceTree = "<group>"; };
 		ADBAF03B2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowViewModel.swift; sourceTree = "<group>"; };
-		ADBAF03D2ECAD88A00A95F98 /* BodyScoreAccountCreationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreAccountCreationView.swift; sourceTree = "<group>"; };
-		ADBAF03E2ECAD88A00A95F98 /* BodyScoreBasicsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreBasicsView.swift; sourceTree = "<group>"; };
 		ADBAF0402ECAD88A00A95F98 /* BodyScoreBodyFatNumericView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreBodyFatNumericView.swift; sourceTree = "<group>"; };
 		ADBAF0422ECAD88A00A95F98 /* BodyScoreEmailCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreEmailCaptureView.swift; sourceTree = "<group>"; };
 		ADBAF0432ECAD88A00A95F98 /* BodyScoreHealthConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreHealthConnectView.swift; sourceTree = "<group>"; };
-		ADBAF0442ECAD88A00A95F98 /* BodyScoreHeightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreHeightView.swift; sourceTree = "<group>"; };
 		ADBAF0452ECAD88A00A95F98 /* BodyScoreHookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreHookView.swift; sourceTree = "<group>"; };
 		ADBAF0462ECAD88A00A95F98 /* BodyScoreLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreLoadingView.swift; sourceTree = "<group>"; };
 		ADBAF0472ECAD88A00A95F98 /* BodyScoreManualWeightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreManualWeightView.swift; sourceTree = "<group>"; };
@@ -2530,6 +2526,7 @@
 				ADBAF0392ECAD88A00A95F98 /* OnboardingMolecules.swift */,
 				A748A116A0613B61F9352D1B /* SetupDrawer.swift */,
 				03A3B216D4ED652108D437B4 /* SetupParts.swift */,
+				03A3B216D4ED652108D49625 /* SetupProfileSteps.swift */,
 				0E04C7D44ADB6B3913847910 /* SetupScreen.swift */,
 			);
 			path = Components;
@@ -2553,13 +2550,10 @@
 				ADA600422ED35D8700088042 /* ProfileCompletionGateView.swift */,
 				ADA6004F2ED401000088042 /* BodyScoreFirstProgressPhotoView.swift */,
 				ADA600232ED2596700088042 /* BodyScoreProfileDetailsView.swift */,
-				ADBAF03D2ECAD88A00A95F98 /* BodyScoreAccountCreationView.swift */,
-				ADBAF03E2ECAD88A00A95F98 /* BodyScoreBasicsView.swift */,
 				ADA4B73A2ECE490A00F4262A /* BodyScoreHealthConfirmationView.swift */,
 				ADBAF0402ECAD88A00A95F98 /* BodyScoreBodyFatNumericView.swift */,
 				ADBAF0422ECAD88A00A95F98 /* BodyScoreEmailCaptureView.swift */,
 				ADBAF0432ECAD88A00A95F98 /* BodyScoreHealthConnectView.swift */,
-				ADBAF0442ECAD88A00A95F98 /* BodyScoreHeightView.swift */,
 				ADBAF0452ECAD88A00A95F98 /* BodyScoreHookView.swift */,
 				ADBAF0462ECAD88A00A95F98 /* BodyScoreLoadingView.swift */,
 				ADBAF0472ECAD88A00A95F98 /* BodyScoreManualWeightView.swift */,
@@ -3199,7 +3193,6 @@
 				ADDC487D2E2D8A6B003C97E7 /* OptimizedProgressPhotoView.swift in Sources */,
 				ADDC487F2E2D8A6B003C97E7 /* CameraView.swift in Sources */,
 				ADF1F6BA2ED4C66400745F33 /* GlobalTimelineStore.swift in Sources */,
-				ADBAF04E2ECAD88A00A95F98 /* BodyScoreHeightView.swift in Sources */,
 				ADBAF04F2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift in Sources */,
 				ADBAF0502ECAD88A00A95F98 /* BodyScoreCalculator.swift in Sources */,
 				ADA600402ED2D32C00088042 /* DashboardViewLiquid+HeroAndActions.swift in Sources */,
@@ -3207,16 +3200,15 @@
 				ADBAF0512ECAD88A00A95F98 /* BodyScoreLoadingView.swift in Sources */,
 				ADBAF0522ECAD88A00A95F98 /* BodyScoreModels.swift in Sources */,
 				ADBAF0532ECAD88A00A95F98 /* BodyScoreManualWeightView.swift in Sources */,
-				ADBAF0542ECAD88A00A95F98 /* BodyScoreAccountCreationView.swift in Sources */,
 				ADBAF0552ECAD88A00A95F98 /* BodyScoreHealthConnectView.swift in Sources */,
 				ADBAF0562ECAD88A00A95F98 /* BodyScoreHookView.swift in Sources */,
 				ADBAF0582ECAD88A00A95F98 /* BodyScoreBodyFatNumericView.swift in Sources */,
-				ADBAF0592ECAD88A00A95F98 /* BodyScoreBasicsView.swift in Sources */,
 				ADF1F6B62ED4C61400745F33 /* GlobalTimelineService.swift in Sources */,
 				ADFF001E313D59B6006E3A22 /* BodyScoreOnboardingFlowView.swift in Sources */,
 				ADBAF05A2ECAD88A00A95F98 /* OnboardingMolecules.swift in Sources */,
 				EE62B5DC7C164FFC354B61EC /* SetupDrawer.swift in Sources */,
 				3822BE95CB3960FE158D2C5B /* SetupParts.swift in Sources */,
+				3822BE95CB3960FE158D8ACB /* SetupProfileSteps.swift in Sources */,
 				37C0A697B203370CF1CEB669 /* SetupScreen.swift in Sources */,
 				ADBAF05C2ECAD88A00A95F98 /* BodyScoreEmailCaptureView.swift in Sources */,
 				ADBAF05D2ECAD88A00A95F98 /* OnboardingAtoms.swift in Sources */,

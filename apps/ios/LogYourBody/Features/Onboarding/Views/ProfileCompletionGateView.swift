@@ -15,9 +15,9 @@ enum ProfileCompletionPolicy {
         let hasName = !(displayName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
         let hasDOB = profile.dateOfBirth != nil
         let hasHeight = (profile.height ?? 0) > 0
-        let hasGender = !(profile.gender?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
 
-        return hasName && hasDOB && hasHeight && hasGender
+        // Male or female only picks the healthy range, and setup lets people skip it.
+        return hasName && hasDOB && hasHeight
     }
 }
 

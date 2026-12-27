@@ -3,7 +3,7 @@ import Combine
 
 enum OnboardingTerminalStepPolicy {
     static let durableSaveErrorMessage =
-        "We couldn't save your setup. Check your connection and try again."
+        "That didn’t save. Check your connection, then try again."
 
     static var destinationAfterSuccessfulCompletion: OnboardingFlowViewModel.Step {
         .paywall

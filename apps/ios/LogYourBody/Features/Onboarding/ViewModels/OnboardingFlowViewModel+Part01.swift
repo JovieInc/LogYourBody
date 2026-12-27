@@ -135,7 +135,7 @@ func goBack() {
         case .account:
             currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .emailCapture
         case .profileDetails:
-            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .account
+            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .emailCapture
         case .firstPhoto: currentStep = .profileDetails
         case .paywall: currentStep = includesFirstPhotoStep ? .firstPhoto : .profileDetails
         }
@@ -178,16 +178,14 @@ func advanceFromReveal() {
     }
 
 func advanceFromEmailCapture() {
-        if entryContext == .preAuth {
+        guard entryContext != .preAuth else {
             currentStep = .account
-        } else if hasAuthenticatedAccountEmail {
-            if emailAddress.isEmpty {
-                emailAddress = AuthManager.shared.currentUser?.email ?? ""
-            }
-            currentStep = .profileDetails
-        } else {
-            currentStep = .account
+            return
         }
+        if hasAuthenticatedAccountEmail, emailAddress.isEmpty {
+            emailAddress = AuthManager.shared.currentUser?.email ?? ""
+        }
+        currentStep = .profileDetails
     }
 
 func advanceAfterHealthConfirmation() {
@@ -542,16 +540,7 @@ var trimmedEmailAddress: String {
         emailAddress.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-var canContinueEmailCapture: Bool {
-        let trimmed = trimmedEmailAddress
-        guard !trimmed.isEmpty else { return false }
-        let pattern = "^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
-        return trimmed.range(of: pattern, options: .regularExpression) != nil
-    }
-
-var canContinueAccountCreation: Bool {
-        canContinueEmailCapture
-    }
+var canContinueEmailCapture: Bool { RecoveryEmailPolicy.isValid(trimmedEmailAddress) }
 
 func updateSex(_ sex: BiologicalSex) {
         bodyScoreInput.sex = sex
@@ -637,51 +626,5 @@ func persistEmailCapture() {
                 "entry_context": entryContext.analyticsContext
             ]
         )
-    }
-
-func beginAccountCreation() {
-        guard canContinueAccountCreation else { return }
-        isCreatingAccount = true
-        accountCreationError = nil
-        accountCreationStage = .preparing
-        accountCreationStage = .creatingAccount
-}
-
-func completeAccountCreation(didSignIn: Bool) {
-        if didSignIn {
-            AppServicePorts.analyticsTracker.track(
-                event: "onboarding_account_created",
-                properties: [
-                    "entry_context": entryContext.analyticsContext,
-                    "method": "apple"
-                ]
-            )
-        }
-
-        accountCreationStage = .finalizing
-        accountCreationStage = .idle
-        isCreatingAccount = false
-        goToNextStep()
-}
-
-func cancelAccountCreation() {
-        accountCreationStage = .idle
-        isCreatingAccount = false
-}
-
-func failAccountCreation(_ error: Error) {
-        AppServicePorts.analyticsTracker.track(
-            event: "onboarding_account_creation_failed",
-            properties: [
-                "entry_context": entryContext.analyticsContext
-            ]
-        )
-        isCreatingAccount = false
-        accountCreationStage = .idle
-        accountCreationError = error.localizedDescription
-}
-
-var accountCreationStatusMessage: String? {
-        accountCreationStage.statusMessage
     }
 }

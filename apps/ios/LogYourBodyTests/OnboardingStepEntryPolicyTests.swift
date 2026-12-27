@@ -178,7 +178,8 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         }
 
         XCTAssertFalse(canContinue(.firstName, firstName: " "))
-        XCTAssertTrue(canContinue(.firstName))
+        XCTAssertTrue(canContinue(.firstName, lastName: ""), "The last name can stay empty")
+        XCTAssertFalse(canContinue(.firstName, yearsAgo: 15), "The birthday shares the name's screen")
         XCTAssertFalse(canContinue(.lastName, lastName: ""))
         XCTAssertTrue(canContinue(.lastName))
         XCTAssertTrue(canContinue(.dateOfBirth, lastName: ""), "The last name is never required")
@@ -212,7 +213,7 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         )
         XCTAssertEqual(
             OnboardingTerminalStepPolicy.durableSaveErrorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
         XCTAssertEqual(
             WorldClassScreen.firstProgressPhoto.accessibilityIdentifier,

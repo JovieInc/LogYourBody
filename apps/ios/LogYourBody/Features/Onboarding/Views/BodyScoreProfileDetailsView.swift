@@ -1,5 +1,28 @@
 import SwiftUI
 
+enum HeightEntryPolicy {
+    /// Only empty drafts can reuse an existing value. The legacy editor keeps
+    /// its 100 cm floor; representability prevents integer-conversion traps.
+    static func validatedCentimeters(for text: String, storedValue: Double? = nil) -> Double? {
+        let value = text.isEmpty ? storedValue : Double(text)
+        guard let value, value >= 100, isRepresentableCentimeters(value) else { return nil }
+        return value
+    }
+
+    static func isRepresentableCentimeters(_ value: Double) -> Bool {
+        value.isFinite && Int(exactly: value.rounded()) != nil &&
+            Int(exactly: (value / 2.54).rounded()) != nil
+    }
+
+    static func centimetersError(for text: String) -> String? {
+        guard !text.isEmpty else { return nil }
+        // Preserve the existing message for unparseable and below-floor drafts.
+        guard let numeric = Double(text) else { return "Enter at least 100 cm." }
+        guard isRepresentableCentimeters(numeric) else { return "Enter a valid number." }
+        return numeric < 100 ? "Enter at least 100 cm." : nil
+    }
+}
+
 enum ProfileDetailsValidationPolicy {
     /// The raw height fields as entered on the profile-details substep.
     struct ProfileHeightInput {
@@ -24,6 +47,16 @@ enum ProfileDetailsValidationPolicy {
             from: dateOfBirth, now: now, localCalendar: calendar
         ) else { return false }
         return age >= 16 && age <= 80
+    }
+
+    /// The birthdays that band covers, for the date wheels.
+    static func birthdays(now: Date = Date()) -> ClosedRange<Date> {
+        let calendar = ProfileBirthDatePolicy.calendar
+        let today = ProfileBirthDatePolicy.today(now: now)
+        let youngest = calendar.date(byAdding: .year, value: -16, to: today) ?? today
+        let tooOld = calendar.date(byAdding: .year, value: -81, to: today) ?? today
+        let oldest = calendar.date(byAdding: .day, value: 1, to: tooOld) ?? tooOld
+        return min(oldest, youngest)...youngest
     }
 
     /// Converts a height accepted by this form into centimeters.
@@ -61,7 +94,8 @@ enum ProfileDetailsValidationPolicy {
     ) -> Bool {
         switch substep {
         case .firstName:
-            return isNameValid(firstName)
+            // The name and the birthday share one screen.
+            return isNameValid(firstName) && isDateOfBirthWithinValidRange(dateOfBirth)
         case .lastName:
             return isNameValid(lastName)
         case .dateOfBirth:
@@ -75,8 +109,8 @@ enum ProfileDetailsValidationPolicy {
 }
 
 /// Which profile-details substeps to show. Answers already given earlier in
-/// onboarding (or by Apple Health) are not asked again, and the last name is
-/// never asked: nothing in the app needs it.
+/// onboarding (or by Apple Health) are not asked again. The name screen also
+/// holds the birthday, and its last name can stay empty.
 enum ProfileDetailsSubstepPlanPolicy {
     typealias Substep = OnboardingFlowViewModel.ProfileDetailsSubstep
 
@@ -87,8 +121,11 @@ enum ProfileDetailsSubstepPlanPolicy {
         askHeight: Bool
     ) -> [Substep] {
         var plan: [Substep] = []
-        if askFirstName { plan.append(.firstName) }
-        if askDateOfBirth { plan.append(.dateOfBirth) }
+        if askFirstName {
+            plan.append(.firstName)
+        } else if askDateOfBirth {
+            plan.append(.dateOfBirth)
+        }
         if askSex { plan.append(.sex) }
         if askHeight { plan.append(.height) }
         // The step still needs one screen that saves the profile.
@@ -97,391 +134,142 @@ enum ProfileDetailsSubstepPlanPolicy {
 
     /// The order used before a plan exists (for example a restored draft).
     static func fullOrder(askSex: Bool) -> [Substep] {
-        askSex ? [.firstName, .dateOfBirth, .sex, .height] : [.firstName, .dateOfBirth, .height]
+        askSex ? [.firstName, .sex, .height] : [.firstName, .height]
     }
 
     static func next(after substep: Substep, in plan: [Substep]) -> Substep? {
-        guard let index = plan.firstIndex(of: substep), index + 1 < plan.count else { return nil }
+        guard let index = index(of: substep, in: plan), index + 1 < plan.count else { return nil }
         return plan[index + 1]
     }
 
     static func previous(before substep: Substep, in plan: [Substep]) -> Substep? {
-        guard let index = plan.firstIndex(of: substep), index > 0 else { return nil }
+        guard let index = index(of: substep, in: plan), index > 0 else { return nil }
         return plan[index - 1]
+    }
+
+    /// A restored draft can sit on the birthday, which the name screen covers.
+    private static func index(of substep: Substep, in plan: [Substep]) -> Int? {
+        plan.firstIndex(of: substep)
+            ?? (substep == .dateOfBirth || substep == .lastName ? plan.firstIndex(of: .firstName) : nil)
     }
 }
 
 struct BodyScoreProfileDetailsView: View {
-    @Environment(\.theme)
-    private var theme
-
-    @Environment(\.accessibilityReduceMotion)
-    private var reduceMotion
-
     @EnvironmentObject var authManager: AuthManager
     @ObservedObject var viewModel: OnboardingFlowViewModel
 
-    @State private var isSaving: Bool = false
-    @State private var errorMessage: String?
-    @FocusState private var focusedNameField: NameField?
-    @FocusState private var heightFieldFocused: Bool
-    @AccessibilityFocusState private var saveErrorFocused: Bool
+    @State private var isSaving = false
+    @State private var didFailToSave = false
+    @State private var note: String?
+    @State private var height = SetupHeightEntry(unit: .localeDefault)
+    @State private var didPickBirthday = false
+    @State private var showsBirthday = false
+    @AccessibilityFocusState private var noteFocused: Bool
 
-    private var trimmedFirstName: String {
-        viewModel.profileFirstName.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var step: OnboardingFlowViewModel.ProfileDetailsSubstep { viewModel.profileDetailsActiveSubstep }
+
+    var body: some View {
+        SetupScreen(progress: viewModel.progress(for: .profileDetails), onBack: goBack, screen: .completeProfile) {
+            if step == .sex {
+                SetupBackdrop(picture: .formSide)
+            }
+        } content: {
+            VStack(spacing: 0) {
+                question
+                if let note {
+                    SetupNote(text: note)
+                        .accessibilityFocused($noteFocused)
+                        .padding(.top, HomeV2Tokens.Space.margin)
+                }
+            }
+        } footer: {
+            VStack(spacing: 0) {
+                if step == .height {
+                    CheckInKeypad(allowsDecimal: false, onPress: press)
+                }
+                SetupActionBar(main: mainAction)
+            }
+        }
+        .onAppear {
+            viewModel.hydrateProfileDetailsDraftIfNeeded(from: authManager.currentUser)
+            height = SetupHeightEntry(unit: startingHeightUnit, centimeters: knownHeight)
+        }
+        .task(id: height) { await showHeightProblem() }
+        .onChange(of: note) { _, text in noteFocused = text != nil }
+        .sheet(isPresented: $showsBirthday) {
+            SetupBirthdayDrawer(date: viewModel.profileDateOfBirth) { date in
+                viewModel.profileDateOfBirth = date
+                didPickBirthday = true
+                showsBirthday = false
+            }
+        }
     }
 
-    private var trimmedLastName: String {
-        viewModel.profileLastName.trimmingCharacters(in: .whitespacesAndNewlines)
+    @ViewBuilder private var question: some View {
+        switch step {
+        case .firstName, .lastName, .dateOfBirth:
+            SetupNameStep(
+                firstName: $viewModel.profileFirstName,
+                lastName: $viewModel.profileLastName,
+                asksName: step != .dateOfBirth,
+                birthday: hasBirthday ? ProfileBirthDatePolicy.formatted(viewModel.profileDateOfBirth) : nil,
+                onBirthday: { showsBirthday = true }
+            )
+        case .sex:
+            SetupChartStep(onChoose: chooseChart)
+                .disabled(isSaving)
+        case .height:
+            SetupHeightStep(
+                entry: height,
+                onUnit: { unit in editHeight { $0.change(to: unit) } },
+                onAdjust: { direction in editHeight { $0.nudge(direction) } }
+            )
+        }
     }
 
-    private var isFirstNameValid: Bool {
-        ProfileDetailsValidationPolicy.isNameValid(viewModel.profileFirstName)
-    }
-
-    private var isLastNameValid: Bool {
-        ProfileDetailsValidationPolicy.isNameValid(viewModel.profileLastName)
-    }
-
-    private var profileHeightInput: ProfileDetailsValidationPolicy.ProfileHeightInput {
-        ProfileDetailsValidationPolicy.ProfileHeightInput(
-            unit: viewModel.profileHeightUnit,
-            centimetersText: viewModel.profileHeightCentimetersText,
-            feet: viewModel.profileHeightFeet,
-            inches: viewModel.profileHeightInches
+    /// The chart is chosen by its rows, so that screen has a main button only
+    /// to save again.
+    private var mainAction: SetupAction? {
+        if step == .sex, !didFailToSave { return nil }
+        return SetupAction(
+            title: didFailToSave ? SetupCopy.tryAgain : SetupCopy.next,
+            isEnabled: canContinue && !isSaving,
+            identifier: "setup_profile_next_button",
+            action: advance
         )
     }
 
     private var canContinue: Bool {
-        ProfileDetailsValidationPolicy.canContinue(
-            substep: viewModel.profileDetailsActiveSubstep,
-            firstName: viewModel.profileFirstName,
-            lastName: viewModel.profileLastName,
-            dateOfBirth: viewModel.profileDateOfBirth,
-            biologicalSex: viewModel.profileBiologicalSex,
-            height: profileHeightInput
-        )
-    }
-
-    private var heightInCentimeters: Double? {
-        ProfileDetailsValidationPolicy.heightInCentimeters(profileHeightInput)
-    }
-
-    private var heightUnitStorageValue: String {
-        switch viewModel.profileHeightUnit {
-        case .centimeters:
-            return "cm"
-        case .inches:
-            return "in"
-        }
-    }
-
-    private var currentTitle: String {
-        switch viewModel.profileDetailsActiveSubstep {
-        case .firstName:
-            return "What's your first name?"
-        case .lastName:
-            return "And your last name?"
-        case .dateOfBirth:
-            return "Birthday"
-        case .sex:
-            return "Sex at birth"
-        case .height:
-            return "Height"
-        }
-    }
-
-    private var currentSubtitle: String {
-        switch viewModel.profileDetailsActiveSubstep {
-        case .firstName:
-            return "We'll use this to personalize your experience."
-        case .lastName:
-            return "We keep your name private and secure."
-        case .dateOfBirth:
-            return "Used for age-based insights."
-        case .sex:
-            return "Used only for body composition calculations."
-        case .height:
-            return "Used to compare your lean mass with your frame."
-        }
-    }
-
-    private var nextSubstep: OnboardingFlowViewModel.ProfileDetailsSubstep? {
-        ProfileDetailsSubstepPlanPolicy.next(
-            after: viewModel.profileDetailsActiveSubstep,
-            in: viewModel.profileDetailsSubsteps
-        )
-    }
-
-    private var primaryButtonTitle: String {
-        nextSubstep == nil ? "Finish setup" : "Continue"
-    }
-
-    var body: some View {
-        OnboardingPageTemplate(
-            title: currentTitle,
-            subtitle: currentSubtitle,
-            onBack: {
-                if let previous = ProfileDetailsSubstepPlanPolicy.previous(
-                    before: viewModel.profileDetailsActiveSubstep,
-                    in: viewModel.profileDetailsSubsteps
-                ) {
-                    transition(to: previous)
-                } else {
-                    viewModel.goBack()
-                }
-            },
-            progress: viewModel.progress(for: .profileDetails),
-            screen: .completeProfile,
-            content: {
-                VStack(spacing: JovieTokens.sectionGap) {
-                    switch viewModel.profileDetailsActiveSubstep {
-                    case .firstName, .lastName:
-                        nameSection
-                    case .dateOfBirth:
-                        dobSection
-                    case .sex:
-                        sexSection
-                    case .height:
-                        heightSection
-                    }
-                }
-            },
-            footer: {
-                VStack(spacing: 12) {
-                    Button(action: handlePrimaryAction) {
-                        if isSaving {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: theme.colors.background))
-                        } else {
-                            Text(primaryButtonTitle)
-                        }
-                    }
-                    .buttonStyle(OnboardingPrimaryButtonStyle())
-                    .disabled(!canContinue || isSaving)
-
-                    if let errorMessage {
-                        Text(errorMessage)
-                            .font(OnboardingTypography.caption)
-                            .foregroundStyle(theme.colors.error)
-                            .multilineTextAlignment(.center)
-                            .accessibilityFocused($saveErrorFocused)
-                    }
-                }
-            }
-        )
-        .onAppear {
-            viewModel.hydrateProfileDetailsDraftIfNeeded(from: authManager.currentUser)
-            DispatchQueue.main.async {
-                focusNameFieldIfNeeded()
-            }
-        }
-        .onChange(of: viewModel.profileDetailsActiveSubstep) { _, newValue in
-            DispatchQueue.main.async {
-                focusNameFieldIfNeeded(newValue)
-            }
-        }
-        .onChange(of: errorMessage) { _, error in
-            saveErrorFocused = error != nil
-        }
-        .toolbar {
-            ToolbarItem(placement: .keyboard) {
-                HStack {
-                    Spacer()
-                    Button("Done") {
-                        focusedNameField = nil
-                        heightFieldFocused = false
-                    }
-                }
-            }
-        }
-    }
-
-    private var nameSection: some View {
-        OnboardingFormSection(title: "Name", caption: "We use this to personalize your experience.") {
-            VStack(alignment: .leading, spacing: 16) {
-                switch viewModel.profileDetailsActiveSubstep {
-                case .firstName:
-                    Text("First name")
-                        .font(OnboardingTypography.caption)
-                        .foregroundStyle(theme.colors.textSecondary)
-
-                    TextField("First name", text: $viewModel.profileFirstName)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled(true)
-                        .submitLabel(.next)
-                        .focused($focusedNameField, equals: .firstName)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: JovieTokens.controlHeight)
-                        .systemBGlassSurface(
-                            cornerRadius: JovieTokens.controlHeight,
-                            tint: focusedNameField == .firstName ? theme.colors.primary : theme.colors.text,
-                            tintOpacity: focusedNameField == .firstName ? 0.07 : 0.03,
-                            borderColor: focusedNameField == .firstName ? theme.colors.primary : theme.colors.border,
-                            borderOpacity: focusedNameField == .firstName ? 0.9 : 0.65
-                        )
-                        .clipShape(Capsule(style: .continuous))
-                        .onSubmit {
-                            handlePrimaryAction()
-                        }
-
-                case .lastName:
-                    if isFirstNameValid {
-                        Text("Nice to meet you,")
-                            .font(OnboardingTypography.caption)
-                            .foregroundStyle(theme.colors.textSecondary)
-
-                        Text(trimmedFirstName)
-                            .font(theme.typography.headlineLarge)
-                            .foregroundStyle(theme.colors.text)
-                    }
-
-                    Text("What's your last name?")
-                        .font(OnboardingTypography.headline)
-                        .foregroundStyle(theme.colors.text)
-
-                    TextField("Last name", text: $viewModel.profileLastName)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled(true)
-                        .submitLabel(.next)
-                        .focused($focusedNameField, equals: .lastName)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: JovieTokens.controlHeight)
-                        .systemBGlassSurface(
-                            cornerRadius: JovieTokens.controlHeight,
-                            tint: focusedNameField == .lastName ? theme.colors.primary : theme.colors.text,
-                            tintOpacity: focusedNameField == .lastName ? 0.07 : 0.03,
-                            borderColor: focusedNameField == .lastName ? theme.colors.primary : theme.colors.border,
-                            borderOpacity: focusedNameField == .lastName ? 0.9 : 0.65
-                        )
-                        .clipShape(Capsule(style: .continuous))
-                        .onSubmit {
-                            handlePrimaryAction()
-                        }
-
-                case .dateOfBirth, .sex, .height:
-                    EmptyView()
-                }
-            }
-        }
-    }
-
-    private var dobSection: some View {
-        OnboardingFormSection(title: nil, caption: nil) {
-            DatePicker(
-                "Date of Birth",
-                selection: $viewModel.profileDateOfBirth,
-                displayedComponents: .date
+        switch step {
+        case .sex: return true
+        case .height: return height.centimeters != nil
+        case .firstName, .lastName, .dateOfBirth:
+            return hasBirthday && ProfileDetailsValidationPolicy.canContinue(
+                substep: step == .lastName ? .firstName : step,
+                firstName: viewModel.profileFirstName,
+                lastName: viewModel.profileLastName,
+                dateOfBirth: viewModel.profileDateOfBirth,
+                biologicalSex: viewModel.profileBiologicalSex,
+                height: height.input
             )
-            .datePickerStyle(.wheel)
-            .labelsHidden()
-            .environment(\.calendar, ProfileBirthDatePolicy.calendar)
-            .environment(\.timeZone, ProfileBirthDatePolicy.calendar.timeZone)
-
-            OnboardingCaptionText(
-                text: "You must be 16–80 years old to continue.",
-                alignment: .leading
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var sexSection: some View {
-        OnboardingFormSection(title: nil, caption: nil) {
-            VStack(spacing: 12) {
-                ForEach(BiologicalSex.allCases, id: \.self) { sex in
-                    OnboardingOptionButton(
-                        title: sex.description,
-                        subtitle: nil,
-                        isSelected: viewModel.profileBiologicalSex == sex,
-                        action: {
-                            viewModel.updateProfileBiologicalSex(sex)
-                            HapticManager.shared.selection()
-                        }
-                    )
-                }
-            }
-        }
-    }
-
-    private var heightSection: some View {
-        OnboardingFormSection(title: nil, caption: "You can update this later in Settings.") {
-            VStack(alignment: .leading, spacing: 20) {
-                OnboardingSegmentedControl(
-                    options: HeightUnit.allCases,
-                    selection: Binding(
-                        get: { viewModel.profileHeightUnit },
-                        set: { convertHeightFields(from: viewModel.profileHeightUnit, to: $0) }
-                    )
-                )
-
-                switch viewModel.profileHeightUnit {
-                case .centimeters:
-                    TextField("178", text: $viewModel.profileHeightCentimetersText)
-                        .keyboardType(.decimalPad)
-                        .font(theme.typography.headlineLarge)
-                        .multilineTextAlignment(.center)
-                        .focused($heightFieldFocused)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: JovieTokens.controlHeight)
-                        .systemBGlassSurface(
-                            cornerRadius: JovieTokens.controlHeight,
-                            tint: theme.colors.text,
-                            tintOpacity: 0.03,
-                            borderColor: theme.colors.border,
-                            borderOpacity: 0.65
-                        )
-                        .clipShape(Capsule(style: .continuous))
-                        .accessibilityLabel("Height in centimeters")
-                        .accessibilityHint("Enter a height between 100 and 250 centimeters.")
-
-                    Text("Enter a height from 100 to 250 cm.")
-                        .font(OnboardingTypography.caption)
-                        .foregroundStyle(
-                            !viewModel.profileHeightCentimetersText.isEmpty &&
-                                !ProfileDetailsValidationPolicy.isHeightValid(profileHeightInput)
-                                ? theme.colors.error : theme.colors.textSecondary
-                        )
-
-                case .inches:
-                    HStack(spacing: 12) {
-                        Picker("Feet", selection: $viewModel.profileHeightFeet) {
-                            ForEach(3...8, id: \.self) { feet in
-                                Text("\(feet) ft").tag(feet)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 150)
-                        .clipped()
-
-                        Picker("Inches", selection: $viewModel.profileHeightInches) {
-                            ForEach(0...11, id: \.self) { inches in
-                                Text("\(inches) in").tag(inches)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 150)
-                        .clipped()
-                    }
-
-                    Text("Enter a height from 4'0\" to 8'0\".")
-                        .font(OnboardingTypography.caption)
-                        .foregroundStyle(theme.colors.textSecondary)
-                }
-            }
-        }
+    /// The draft starts on a made-up date. It counts once something real
+    /// replaced it.
+    private var hasBirthday: Bool {
+        didPickBirthday || viewModel.profileDateOfBirth != defaultProfileDateOfBirth()
     }
 
     private func submit() {
         guard !isSaving else { return }
         isSaving = true
-        errorMessage = nil
+        note = nil
 
-        let trimmedFirst = trimmedFirstName
-        let trimmedLast = trimmedLastName
-        let fullName = "\(trimmedFirst) \(trimmedLast)".trimmingCharacters(in: .whitespacesAndNewlines)
+        let fullName = [viewModel.profileFirstName, viewModel.profileLastName]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
         let completesOnboardingNow = !viewModel.includesFirstPhotoStep ||
             OnboardingStateManager.shared.hasCompletedCurrentVersion(for: authManager.currentUser?.id)
 
@@ -543,82 +331,90 @@ struct BodyScoreProfileDetailsView: View {
             } catch {
                 await MainActor.run {
                     isSaving = false
-                    errorMessage = OnboardingTerminalStepPolicy.durableSaveErrorMessage
+                    note = OnboardingTerminalStepPolicy.durableSaveErrorMessage
+                    didFailToSave = true
                 }
             }
         }
     }
 }
 
-// MARK: - Substep Helpers
-
-extension BodyScoreProfileDetailsView {
-    func convertHeightFields(from oldUnit: HeightUnit, to newUnit: HeightUnit) {
-        guard oldUnit != newUnit else { return }
-
-        switch (oldUnit, newUnit) {
-        case (.centimeters, .inches):
-            if !viewModel.profileHeightCentimetersText.isEmpty {
-                guard let centimeters = ProfileDetailsValidationPolicy.heightInCentimeters(profileHeightInput),
-                      let totalInches = Int(exactly: (centimeters / 2.54).rounded()) else { return }
-                viewModel.profileHeightFeet = max(3, min(8, totalInches / 12))
-                viewModel.profileHeightInches = max(0, min(11, totalInches % 12))
-            }
-        case (.inches, .centimeters):
-            let totalInches = Double((viewModel.profileHeightFeet * 12) + viewModel.profileHeightInches)
-            viewModel.profileHeightCentimetersText = String(format: "%.0f", totalInches * 2.54)
-        default:
-            break
-        }
-        viewModel.profileHeightUnit = newUnit
-    }
-}
+// MARK: - Moving through the questions
 
 private extension BodyScoreProfileDetailsView {
-    func handlePrimaryAction() {
-        switch viewModel.profileDetailsActiveSubstep {
-        case .firstName:
-            guard isFirstNameValid else { return }
-            HapticManager.shared.selection()
-        case .lastName:
-            guard isLastNameValid else { return }
-            HapticManager.shared.selection()
-        case .dateOfBirth, .sex, .height:
-            break
-        }
-
-        if let nextSubstep {
-            transition(to: nextSubstep)
+    func advance() {
+        HapticManager.shared.selection()
+        if let next = ProfileDetailsSubstepPlanPolicy.next(after: step, in: viewModel.profileDetailsSubsteps) {
+            show(next)
         } else {
             submit()
         }
     }
 
-    func focusNameFieldIfNeeded(_ step: OnboardingFlowViewModel.ProfileDetailsSubstep? = nil) {
-        switch step ?? viewModel.profileDetailsActiveSubstep {
-        case .firstName:
-            focusedNameField = .firstName
-        case .lastName:
-            focusedNameField = .lastName
-        case .dateOfBirth, .sex, .height:
-            focusedNameField = nil
+    func goBack() {
+        if let previous = ProfileDetailsSubstepPlanPolicy.previous(before: step, in: viewModel.profileDetailsSubsteps) {
+            show(previous)
+        } else {
+            viewModel.goBack()
         }
     }
 
-    func transition(to substep: OnboardingFlowViewModel.ProfileDetailsSubstep) {
-        if reduceMotion {
-            viewModel.profileDetailsActiveSubstep = substep
+    func show(_ next: OnboardingFlowViewModel.ProfileDetailsSubstep) {
+        note = nil
+        didFailToSave = false
+        viewModel.profileDetailsActiveSubstep = next
+    }
+
+    func chooseChart(_ sex: BiologicalSex?) {
+        if let sex {
+            viewModel.updateProfileBiologicalSex(sex)
         } else {
-            withAnimation(theme.animation.springSmooth) {
-                viewModel.profileDetailsActiveSubstep = substep
-            }
+            viewModel.profileBiologicalSex = nil
         }
+        advance()
     }
 }
 
-// MARK: - Local Types
+// MARK: - Height
 
-private enum NameField: Hashable {
-    case firstName
-    case lastName
+private extension BodyScoreProfileDetailsView {
+    var knownHeight: Double? { ProfileDetailsValidationPolicy.heightInCentimeters(profileHeightInput) }
+
+    /// The unit they already use, until the profile holds a height of its own.
+    var startingHeightUnit: HeightUnit { knownHeight == nil ? viewModel.heightUnit : viewModel.profileHeightUnit }
+
+    var profileHeightInput: ProfileDetailsValidationPolicy.ProfileHeightInput {
+        ProfileDetailsValidationPolicy.ProfileHeightInput(
+            unit: viewModel.profileHeightUnit,
+            centimetersText: viewModel.profileHeightCentimetersText,
+            feet: viewModel.profileHeightFeet,
+            inches: viewModel.profileHeightInches
+        )
+    }
+
+    var heightInCentimeters: Double? { knownHeight }
+
+    var heightUnitStorageValue: String { viewModel.profileHeightUnit == .centimeters ? "cm" : "in" }
+
+    func press(_ key: CheckInKey) {
+        editHeight { $0.press(key) }
+    }
+
+    func editHeight(_ change: (inout SetupHeightEntry) -> Void) {
+        change(&height)
+        didFailToSave = false
+        note = nil
+        viewModel.profileHeightUnit = height.unit
+        viewModel.profileHeightCentimetersText = height.unit == .centimeters ? height.digits : ""
+        viewModel.profileHeightFeet = height.feet
+        viewModel.profileHeightInches = height.inches
+    }
+
+    /// Waits for a pause, so "5′ 1″" on the way to "5′ 10″" never flickers.
+    func showHeightProblem() async {
+        guard step == .height, let problem = height.problem else { return }
+        try? await Task.sleep(for: SetupNoteTiming.pause)
+        guard !Task.isCancelled else { return }
+        note = problem
+    }
 }

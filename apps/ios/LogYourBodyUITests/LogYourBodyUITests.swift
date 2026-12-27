@@ -4101,10 +4101,10 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func assertAndCaptureOnboardingFirstPhotoCTA(in app: XCUIApplication) throws {
-        XCTAssertTrue(app.staticTexts["Start a visual timeline?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Start with a photo"].waitForExistence(timeout: 10))
 
-        let addPhotoButton = app.buttons["Add first photo"]
-        let skipButton = app.buttons["Skip for now"]
+        let addPhotoButton = app.buttons["onboarding_first_photo_add_button"]
+        let skipButton = app.buttons["onboarding_first_photo_skip_button"]
         XCTAssertTrue(addPhotoButton.waitForExistence(timeout: 5))
         XCTAssertTrue(skipButton.waitForExistence(timeout: 5))
         XCTAssertTrue(addPhotoButton.isHittable)

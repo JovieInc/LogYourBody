@@ -8,25 +8,6 @@ func defaultProfileDateOfBirth() -> Date {
 
 @MainActor
 final class OnboardingFlowViewModel: ObservableObject {
-    enum AccountCreationStage {
-        case idle
-        case preparing
-        case creatingAccount
-        case finalizing
-
-        var statusMessage: String? {
-            switch self {
-            case .idle:
-                return nil
-            case .preparing:
-                return "Preparing secure connection…"
-            case .creatingAccount:
-                return "Creating your LogYourBody account…"
-            case .finalizing:
-                return "Finishing setup…"
-            }
-        }
-    }
     enum Step: String, Hashable, Codable {
         case hook
         case basics
@@ -153,9 +134,6 @@ final class OnboardingFlowViewModel: ObservableObject {
     @Published var emailAddress: String = "" {
         didSet { persistProgress() }
     }
-    @Published var isCreatingAccount: Bool = false
-    @Published var accountCreationError: String?
-    @Published var accountCreationStage: AccountCreationStage = .idle
     @Published var onboardingFirstPhotoMetric: BodyMetrics?
     @Published var isPreparingFirstPhotoMetric = false
     @Published var isCompletingOnboarding = false

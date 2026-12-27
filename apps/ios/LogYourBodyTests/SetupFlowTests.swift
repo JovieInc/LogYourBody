@@ -111,4 +111,74 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertNil(HealthConfirmationDisplayPolicy.shortHeight(centimeters: nil, system: .metric))
         XCTAssertNil(HealthConfirmationDisplayPolicy.shortHeight(centimeters: .infinity, system: .metric))
     }
+
+    // MARK: - Height
+
+    func testHeightReadsAsFeetThenInches() {
+        var entry = SetupHeightEntry(unit: .inches)
+        XCTAssertEqual(entry.text, "")
+        XCTAssertNil(entry.problem, "Nothing typed is not a mistake")
+
+        entry.press(.digit(5))
+        XCTAssertEqual(entry.text, "5′")
+        entry.press(.digit(1))
+        entry.press(.digit(0))
+        XCTAssertEqual(entry.text, "5′ 10″")
+        XCTAssertEqual(entry.centimeters ?? 0, 177.8, accuracy: 0.01)
+
+        entry.press(.digit(4))
+        XCTAssertEqual(entry.text, "5′ 10″", "There is no 104th inch")
+        entry.press(.delete)
+        entry.press(.digit(2))
+        XCTAssertEqual(entry.text, "5′ 1″", "Twelve inches is another foot")
+    }
+
+    func testHeightKeepsAnInchAfterAZero() {
+        var entry = SetupHeightEntry(unit: .inches)
+        [6, 0, 2].forEach { entry.press(.digit($0)) }
+        XCTAssertEqual(entry.text, "6′ 2″")
+    }
+
+    func testFinishedHeightCarriesOverToTheOtherUnit() {
+        var entry = SetupHeightEntry(unit: .centimeters, centimeters: 178)
+        entry.change(to: .inches)
+        XCTAssertEqual(entry.text, "5′ 10″")
+        entry.press(.digit(6))
+        XCTAssertEqual(entry.text, "6′", "The first key replaces a number that was already there")
+
+        entry.press(.delete)
+        entry.press(.digit(2))
+        XCTAssertEqual(entry.problem, "Enter 4′ 0″ to 8′ 0″")
+        entry.change(to: .centimeters)
+        XCTAssertEqual(entry.text, "", "A height that can't be right starts again")
+    }
+
+    func testHeightInCentimetersStaysInRange() {
+        var entry = SetupHeightEntry(unit: .centimeters)
+        [9, 9, 9, 9].forEach { entry.press(.digit($0)) }
+        XCTAssertEqual(entry.text, "999")
+        XCTAssertNil(entry.centimeters)
+        XCTAssertEqual(entry.problem, "Enter 100 to 250 cm")
+
+        entry = SetupHeightEntry(unit: .centimeters, centimeters: 250)
+        entry.nudge(1)
+        XCTAssertEqual(entry.text, "250")
+        entry.nudge(-1)
+        XCTAssertEqual(entry.text, "249")
+    }
+
+    func testBirthdayWheelsCoverTheAgesTheAppAccepts() {
+        let range = ProfileDetailsValidationPolicy.birthdays()
+        XCTAssertTrue(ProfileDetailsValidationPolicy.isDateOfBirthWithinValidRange(range.lowerBound))
+        XCTAssertTrue(ProfileDetailsValidationPolicy.isDateOfBirthWithinValidRange(range.upperBound))
+    }
+
+    // MARK: - First photo
+
+    func testPhotoStepSaysWhatDidNotSave() {
+        XCTAssertEqual(SetupPhotoFailure.photo.title, "Your photo didn’t save")
+        XCTAssertTrue(SetupPhotoFailure.photo.canSkip)
+        XCTAssertEqual(SetupPhotoFailure.finish.title, "That didn’t save")
+        XCTAssertFalse(SetupPhotoFailure.finish.canSkip, "Skipping is what didn't save")
+    }
 }

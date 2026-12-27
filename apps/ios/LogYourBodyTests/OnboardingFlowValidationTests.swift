@@ -151,42 +151,24 @@ final class OnboardingFlowValidationTests: XCTestCase {
         XCTAssertEqual(viewModel.emailAddress, "user@example.com")
     }
 
-    func testAccountCreationGateMirrorsEmailGate() {
-        let viewModel = OnboardingFlowViewModel()
-
-        viewModel.emailAddress = "not-an-email"
-        XCTAssertFalse(viewModel.canContinueAccountCreation)
-
+    func testRecoveryEmailGoesStraightToTheProfile() {
+        let viewModel = OnboardingFlowViewModel(entryContext: .authenticated)
+        viewModel.currentStep = .emailCapture
         viewModel.emailAddress = "user@example.com"
-        XCTAssertTrue(viewModel.canContinueAccountCreation)
+
+        viewModel.goToNextStep()
+
+        XCTAssertEqual(viewModel.currentStep, .profileDetails, "They already signed in, so nothing asks them to again")
     }
 
-    func testSharedAppleActionContinuesAuthenticatedAccountStep() {
-        let viewModel = OnboardingFlowViewModel(entryContext: .authenticated)
-        viewModel.currentStep = .account
-        viewModel.emailAddress = "user@example.com"
-
-        viewModel.beginAccountCreation()
-        XCTAssertTrue(viewModel.isCreatingAccount)
-        XCTAssertEqual(viewModel.accountCreationStage, .creatingAccount)
-
-        viewModel.completeAccountCreation(didSignIn: false)
-
-        XCTAssertFalse(viewModel.isCreatingAccount)
-        XCTAssertEqual(viewModel.currentStep, .profileDetails)
-        XCTAssertNil(viewModel.accountCreationError)
-    }
-
-    func testSharedAppleActionFailureRestoresAccountAction() {
-        let viewModel = OnboardingFlowViewModel(entryContext: .authenticated)
-        viewModel.emailAddress = "user@example.com"
-        viewModel.beginAccountCreation()
-
-        viewModel.failAccountCreation(NSError(domain: "Auth", code: 1, userInfo: nil))
-
-        XCTAssertFalse(viewModel.isCreatingAccount)
-        XCTAssertEqual(viewModel.accountCreationStage, .idle)
-        XCTAssertNotNil(viewModel.accountCreationError)
+    func testRecoveryEmailSaysWhatIsMissing() {
+        XCTAssertNil(RecoveryEmailPolicy.problem(for: ""))
+        XCTAssertNil(RecoveryEmailPolicy.problem(for: "alex@example.com"))
+        XCTAssertEqual(RecoveryEmailPolicy.problem(for: "alex@example"), "Add the ending, like .com")
+        XCTAssertEqual(RecoveryEmailPolicy.problem(for: "alex@example."), "Add the ending, like .com")
+        XCTAssertEqual(RecoveryEmailPolicy.problem(for: "alex"), "Add the rest, like @icloud.com")
+        XCTAssertEqual(RecoveryEmailPolicy.problem(for: "alex moreno@example.com"), "Take out the space")
+        XCTAssertEqual(RecoveryEmailPolicy.problem(for: "@example.com"), "Check the part before the @")
     }
 
     // MARK: - Entry persistence & formatting

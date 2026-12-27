@@ -455,7 +455,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         XCTAssertFalse(OnboardingStateManager.shared.hasCompletedCurrentVersion)
         XCTAssertEqual(
             viewModel.errorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
     }
 
@@ -510,7 +510,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         XCTAssertFalse(OnboardingStateManager.shared.hasCompletedCurrentVersion)
         XCTAssertEqual(
             viewModel.firstPhotoErrorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
     }
 
@@ -947,7 +947,18 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         )
         XCTAssertEqual(
             ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: true),
-            [.firstName, .dateOfBirth, .sex, .height]
+            [.firstName, .sex, .height]
+        )
+        XCTAssertEqual(
+            ProfileDetailsSubstepPlanPolicy.substeps(
+                askFirstName: true, askDateOfBirth: true, askSex: true, askHeight: false
+            ),
+            [.firstName, .sex],
+            "The name and the birthday share one screen"
+        )
+        XCTAssertEqual(
+            ProfileDetailsSubstepPlanPolicy.next(after: .dateOfBirth, in: [.firstName, .sex, .height]), .sex,
+            "A draft parked on the birthday carries on instead of finishing early"
         )
         XCTAssertFalse(ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: false).contains(.lastName))
     }

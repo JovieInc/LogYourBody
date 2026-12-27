@@ -65,7 +65,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(app.buttons["checkin_key_1"].waitForExistence(timeout: 5))
     }
 
-    func testProfileHeightInvalidDraftSurvivesUnitChangeAndCanRecover() throws {
+    func testHeightKeypadRefusesAnImpossibleHeightAndRecovers() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-lybUITestBodyScoreOnboardingFixture", "-lybUITestOnboardingScanImportFixture"]
         app.launch()
@@ -73,41 +73,36 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         app.buttons["body_score_onboarding_import_scan_button"].tap()
         waitForReveal(in: app)
         continueFromRevealToProfile(in: app)
+        attachScreenshot(named: "setup-profile-first", from: app)
+        chooseChartIfAsked(in: app)
 
-        let centimeters = app.buttons["CM"]
-        let feetAndInches = app.buttons["FT/IN"]
-        XCTAssertTrue(centimeters.waitForExistence(timeout: 5))
-        centimeters.tap()
-        let height = app.textFields["Height in centimeters"]
-        let finish = app.buttons["Finish setup"]
-        XCTAssertTrue(height.waitForExistence(timeout: 3))
-        XCTAssertTrue(finish.exists)
+        XCTAssertTrue(app.staticTexts["How tall are you?"].waitForExistence(timeout: 5))
+        app.buttons["setup_unit_cm"].tap()
+        let height = app.descendants(matching: .any)["setup_height_value"]
+        let next = app.buttons["setup_profile_next_button"]
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
 
-        // Hardware typing or paste can enter text unavailable on the decimal pad.
-        for draft in ["inf", "nan", "1e309", "999"] {
-            replaceHeightDraft(draft, in: height)
-            dismissKeyboardIfNeeded(in: app)
-            XCTAssertFalse(finish.isEnabled)
-            feetAndInches.tap()
-            XCTAssertEqual(app.state, .runningForeground, "Malformed height must not terminate the app")
-            XCTAssertTrue(height.waitForExistence(timeout: 3), "Invalid draft must remain in its original unit")
-            XCTAssertEqual(height.value as? String, draft)
-            XCTAssertEqual(centimeters.value as? String, "Selected")
-            XCTAssertFalse(finish.isEnabled)
-            XCTAssertTrue(app.staticTexts["Enter a height from 100 to 250 cm."].isHittable)
-            attachScreenshot(named: "profile-height-invalid-\(draft)-preserved", from: app)
-        }
+        press("999", in: app)
+        XCTAssertFalse(next.isEnabled)
+        XCTAssertTrue(app.staticTexts["Enter 100 to 250 cm"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "setup-height-out-of-range", from: app)
 
-        replaceHeightDraft("178", in: height)
-        dismissKeyboardIfNeeded(in: app)
-        XCTAssertTrue(finish.isEnabled)
-        feetAndInches.tap()
-        XCTAssertEqual(feetAndInches.value as? String, "Selected")
-        XCTAssertFalse(height.exists)
-        XCTAssertEqual(app.pickerWheels.element(boundBy: 0).value as? String, "5 ft")
-        XCTAssertEqual(app.pickerWheels.element(boundBy: 1).value as? String, "10 in")
-        XCTAssertTrue(finish.isEnabled)
-        attachScreenshot(named: "profile-height-valid-unit-conversion", from: app)
+        (0..<3).forEach { _ in app.buttons["checkin_key_delete"].tap() }
+        press("178", in: app)
+        XCTAssertEqual(height.value as? String, "178 centimeters")
+        XCTAssertTrue(next.isEnabled)
+        app.buttons["setup_unit_ft"].tap()
+        XCTAssertEqual(height.value as? String, "5 feet 10 inches")
+        XCTAssertTrue(next.isEnabled)
+        attachScreenshot(named: "setup-height", from: app)
+    }
+
+    /// The fixture's profile may already say which chart to use.
+    private func chooseChartIfAsked(in app: XCUIApplication) {
+        let male = app.buttons["setup_chart_male"]
+        guard male.waitForExistence(timeout: 2) else { return }
+        attachScreenshot(named: "setup-chart", from: app)
+        male.tap()
     }
 
     func testDataSourceActionsRemainReadableAndWorkAtLargestText() throws {
@@ -245,47 +240,6 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["See your body change, week by week"].waitForExistence(timeout: 5))
     }
 
-    private func completeBasicsStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["Which reference should we use?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_sexAtBirth"].exists)
-
-        let continueButton = app.buttons["body_score_onboarding_basics_continue_button"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 3))
-        XCTAssertFalse(continueButton.isEnabled, "Continue must stay gated until a sex is selected")
-
-        let maleOption = app.buttons["Male"]
-        XCTAssertTrue(maleOption.waitForExistence(timeout: 3))
-        maleOption.tap()
-
-        XCTAssertTrue(continueButton.isEnabled)
-        continueButton.tap()
-    }
-
-    private func completeHeightStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["How tall are you?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_height"].exists)
-
-        // The UI-test fixture forces imperial units; switch to centimeters so
-        // the height can be typed instead of spun in on picker wheels.
-        let centimetersSegment = app.buttons["CM"]
-        XCTAssertTrue(centimetersSegment.waitForExistence(timeout: 3))
-        centimetersSegment.tap()
-
-        let heightField = app.textFields["Height in centimeters"]
-        XCTAssertTrue(heightField.waitForExistence(timeout: 3))
-        heightField.tap()
-        clearText(in: heightField)
-        heightField.typeText("178")
-        XCTAssertEqual(heightField.value as? String, "178")
-
-        dismissKeyboardIfNeeded(in: app)
-
-        let continueButton = app.buttons["body_score_onboarding_height_continue_button"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(continueButton.isEnabled)
-        continueButton.tap()
-    }
-
     private func completeHealthConnectStep(in app: XCUIApplication) {
         XCTAssertTrue(app.staticTexts["Use what your iPhone knows"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_appleHealth"].exists)
@@ -387,7 +341,6 @@ final class OnboardingGoldenPathUITests: XCTestCase {
             add(screen)
         }
         XCTAssertTrue(profileAppeared)
-        XCTAssertFalse(app.textFields["Last name"].exists)
     }
 
     func testBugReportFormOpensAndCancelDismissesIt() throws {
@@ -433,38 +386,12 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 5))
     }
 
-    // MARK: - Field helpers
+    // MARK: - Pictures
 
     private func attachScreenshot(named name: String, from app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-
-    private func replaceHeightDraft(_ draft: String, in field: XCUIElement) {
-        // A center tap can place the caret inside the old value. Tap beyond its
-        // trailing edge before deleting, then verify setup before the unit tap.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        clearText(in: field)
-        let clearedValue = field.value as? String ?? ""
-        XCTAssertTrue(
-            clearedValue.isEmpty || clearedValue == field.placeholderValue,
-            "The previous height must be fully cleared before replacing it: \(clearedValue)"
-        )
-        field.typeText(draft)
-        XCTAssertEqual(field.value as? String, draft)
-    }
-
-    private func clearText(in field: XCUIElement) {
-        guard let currentValue = field.value as? String, !currentValue.isEmpty else { return }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentValue.count))
-    }
-
-    private func dismissKeyboardIfNeeded(in app: XCUIApplication) {
-        let doneButton = app.buttons["Done"]
-        if doneButton.waitForExistence(timeout: 2) {
-            doneButton.tap()
-        }
     }
 }

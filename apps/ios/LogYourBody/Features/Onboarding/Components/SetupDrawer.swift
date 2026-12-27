@@ -6,12 +6,13 @@ import SwiftUI
 
 /// A small drawer over a setup screen: what happened in the title, what to do
 /// under it, one wide button and an optional quiet choice.
-struct SetupDrawer: View {
+struct SetupDrawer<Extra: View>: View {
     let title: String
     var detail: String?
     var reasons: [SetupReason] = []
     let main: SetupAction
     var quiet: SetupAction?
+    @ViewBuilder let extra: () -> Extra
     @State private var height: CGFloat = 220
 
     var body: some View {
@@ -21,6 +22,7 @@ struct SetupDrawer: View {
                 if !reasons.isEmpty {
                     list
                 }
+                extra()
                 HomeV2WideButton(title: main.title, action: main.action)
                     .accessibilityIdentifier(main.identifier)
                     .padding(.top, HomeV2Tokens.Space.compact)
@@ -80,6 +82,15 @@ struct SetupDrawer: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, HomeV2Tokens.Space.row)
         .padding(.top, HomeV2Tokens.Space.compact)
+    }
+}
+
+extension SetupDrawer where Extra == EmptyView {
+    init(
+        title: String, detail: String? = nil, reasons: [SetupReason] = [],
+        main: SetupAction, quiet: SetupAction? = nil
+    ) {
+        self.init(title: title, detail: detail, reasons: reasons, main: main, quiet: quiet) { EmptyView() }
     }
 }
 

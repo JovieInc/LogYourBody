@@ -22,6 +22,12 @@ enum SetupLayout {
     static let unitHeight: CGFloat = 28
     static let noteWidth: CGFloat = 300
     static let noteInk: Double = 0.86
+    static let fieldTop: CGFloat = 32
+    static let fieldRadius: CGFloat = 14
+    static let photoHeight: CGFloat = 440
+    static let photoRadius: CGFloat = 22
+    /// The most of the screen a photo may take, so its words stay in view.
+    static let photoShare: CGFloat = 0.74
 }
 
 /// One setup screen: back and the step bars on top, the content, and the main
@@ -78,6 +84,7 @@ struct SetupBackdrop: View {
         case bench = "SetupBench"
         case formLow = "SetupFormLow"
         case formTall = "SetupFormTall"
+        case formSide = "SetupFormSide"
     }
 
     let picture: Picture
