@@ -231,56 +231,25 @@ final class OnboardingFlowValidationTests: XCTestCase {
         XCTAssertNil(viewModel.bodyScoreInput.weight.value)
     }
 
-    func testProfileHeightUnitChangeRejectsOutOfDomainDraftWithoutClampingIt() {
-        let viewModel = OnboardingFlowViewModel(entryContext: .preAuth)
-        let view = BodyScoreProfileDetailsView(viewModel: viewModel)
-        viewModel.profileHeightUnit = .centimeters
-        viewModel.profileHeightFeet = 5
-        viewModel.profileHeightInches = 10
-
-        for text in ["abc", "999", "-1"] {
-            viewModel.profileHeightCentimetersText = text
-            view.convertHeightFields(from: .centimeters, to: .inches)
-            XCTAssertEqual(viewModel.profileHeightCentimetersText, text)
-            XCTAssertEqual(viewModel.profileHeightUnit, .centimeters)
-            XCTAssertEqual(viewModel.profileHeightFeet, 5)
-            XCTAssertEqual(viewModel.profileHeightInches, 10)
+    /// The keypad only makes digits, so a stored height is the one way a number it can't show gets in.
+    func testProfileHeightEntryStartsEmptyOnAStoredHeightItCannotShow() {
+        for height in [Double.infinity, .nan, 1e308, 0, -1] {
+            for unit in [HeightUnit.centimeters, .inches] {
+                let entry = SetupHeightEntry(unit: unit, centimeters: height)
+                XCTAssertEqual(entry.digits, "")
+                XCTAssertNil(entry.centimeters)
+                XCTAssertNil(entry.problem, "Nothing typed yet, so there is nothing to correct")
+            }
         }
     }
 
-    func testProfileHeightUnitChangeSafelyPreservesNonfiniteDrafts() {
-        let viewModel = OnboardingFlowViewModel(entryContext: .preAuth)
-        let view = BodyScoreProfileDetailsView(viewModel: viewModel)
-        viewModel.profileHeightUnit = .centimeters
-        viewModel.profileHeightFeet = 5
-        viewModel.profileHeightInches = 10
-
-        for text in ["inf", "nan", "1e309", "1e308"] {
-            viewModel.profileHeightCentimetersText = text
-            view.convertHeightFields(from: .centimeters, to: .inches)
-            XCTAssertEqual(viewModel.profileHeightCentimetersText, text)
-            XCTAssertEqual(viewModel.profileHeightUnit, .centimeters)
-            XCTAssertEqual(viewModel.profileHeightFeet, 5)
-            XCTAssertEqual(viewModel.profileHeightInches, 10)
-        }
-    }
-
-    func testProfileHeightUnitChangeConvertsValidDraftAndAcceptsEmptyUnitChoice() {
-        let viewModel = OnboardingFlowViewModel(entryContext: .preAuth)
-        let view = BodyScoreProfileDetailsView(viewModel: viewModel)
-        viewModel.profileHeightUnit = .centimeters
-        viewModel.profileHeightCentimetersText = "178"
-        view.convertHeightFields(from: .centimeters, to: .inches)
-        XCTAssertEqual(viewModel.profileHeightUnit, .inches)
-        XCTAssertEqual(viewModel.profileHeightFeet, 5)
-        XCTAssertEqual(viewModel.profileHeightInches, 10)
-        view.convertHeightFields(from: .inches, to: .centimeters)
-        XCTAssertEqual(viewModel.profileHeightUnit, .centimeters)
-        XCTAssertEqual(viewModel.profileHeightCentimetersText, "178")
-
-        viewModel.profileHeightCentimetersText = ""
-        view.convertHeightFields(from: .centimeters, to: .inches)
-        XCTAssertEqual(viewModel.profileHeightUnit, .inches, "An empty field can still choose picker entry")
+    func testProfileHeightUnitChangeNeverClampsAnImpossibleHeight() {
+        var entry = SetupHeightEntry(unit: .centimeters, centimeters: 999)
+        XCTAssertNotNil(entry.problem)
+        entry.change(to: .inches)
+        XCTAssertEqual(entry.unit, .inches)
+        XCTAssertEqual(entry.digits, "", "An impossible height starts again instead of becoming a wrong one")
+        XCTAssertNil(entry.centimeters)
     }
 
     func testMeasurementSystemDoesNotPartiallySwitchWithInvalidWeightDraft() {
