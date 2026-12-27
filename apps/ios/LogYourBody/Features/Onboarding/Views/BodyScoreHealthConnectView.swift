@@ -5,7 +5,7 @@ struct BodyScoreHealthConnectView: View {
 
     var body: some View {
         if viewModel.isRequestingHealthImport {
-            SetupReadingScreen(
+            SetupReading(
                 title: SetupCopy.readingHealth,
                 picture: .bench,
                 progress: viewModel.progress(for: .healthConnect),

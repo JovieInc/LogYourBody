@@ -4,7 +4,7 @@ struct BodyScoreLoadingView: View {
     @ObservedObject var viewModel: OnboardingFlowViewModel
 
     var body: some View {
-        SetupReadingScreen(
+        SetupReading(
             title: viewModel.scanImport == nil ? SetupCopy.workingItOut : SetupCopy.readingScan,
             picture: .formTall,
             progress: viewModel.progress(for: .bodyScore),

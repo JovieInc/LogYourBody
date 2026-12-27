@@ -21,7 +21,7 @@ struct BodyScoreHookView: View {
     var body: some View {
         Group {
             if scan.phase == .reading {
-                SetupReadingScreen(
+                SetupReading(
                     title: SetupCopy.readingScan,
                     picture: .formTall,
                     progress: viewModel.progress(for: .bodyScore),

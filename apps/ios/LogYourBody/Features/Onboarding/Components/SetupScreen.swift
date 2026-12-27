@@ -212,7 +212,7 @@ struct SetupQuietButton: View {
 }
 
 /// A picture, a large headline and a thin bar while something is being read.
-struct SetupReadingScreen: View {
+struct SetupReading: View {
     let title: String
     let picture: SetupBackdrop.Picture
     var progress: OnboardingFlowViewModel.ProgressContext?
