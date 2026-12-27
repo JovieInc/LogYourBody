@@ -441,7 +441,7 @@ final class OnboardingFlowValidationTests: XCTestCase {
         skippedViewModel.currentStep = .bodyFatChoice
         skippedViewModel.updateBodyFatSource(.unspecified)
         skippedViewModel.goToNextStep()
-        XCTAssertEqual(skippedViewModel.currentStep, .bodyFatChoice)
+        XCTAssertNotEqual(skippedViewModel.currentStep, .bodyFatChoice)
     }
 
     func testFirstMissingInputStepAsksOnlyWhatTheRevealNeeds() {

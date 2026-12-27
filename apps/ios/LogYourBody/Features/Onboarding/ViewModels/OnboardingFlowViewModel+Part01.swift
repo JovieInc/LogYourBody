@@ -130,21 +130,25 @@ func goBack() {
         case .defaultHomeMode:
             currentStep = .bodyScore
         case .emailCapture:
-            currentStep = .bodyScore
+            currentStep = stepBeforeProfile
         case .account:
-            currentStep = hasAuthenticatedAccountEmail ? .bodyScore : .emailCapture
+            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .emailCapture
         case .profileDetails:
-            currentStep = hasAuthenticatedAccountEmail ? .bodyScore : .account
+            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .account
         case .firstPhoto: currentStep = .profileDetails
         case .paywall: currentStep = includesFirstPhotoStep ? .firstPhoto : .profileDetails
         }
     }
 
+/// The reveal, or the question they skipped, which left nothing to reveal.
+var stepBeforeProfile: Step { hasWeightEntry && !hasBodyFatEntry ? .bodyFatChoice : .bodyScore }
+
 func advanceFromBodyFatChoice() {
         switch bodyScoreInput.bodyFat.source {
         case .manualValue: currentStep = .bodyFatNumeric
         case .visualEstimate: currentStep = .bodyFatVisual
-        default: currentStep = hasBodyFatEntry ? .loading : .bodyFatChoice
+        default:
+            if hasBodyFatEntry { currentStep = .loading } else { advanceFromReveal() }
         }
     }
 
@@ -224,10 +228,6 @@ func noteImportSatisfiedManualAsk() {
 func firstMissingInputStep() -> Step {
         if bodyScoreInput.weight.inKilograms == nil {
             return healthKitManager.isAuthorized ? .healthConfirmation : .manualWeight
-        }
-
-        if bodyScoreInput.bodyFat.percentage == nil {
-            return .bodyFatChoice
         }
 
         return .bodyFatChoice

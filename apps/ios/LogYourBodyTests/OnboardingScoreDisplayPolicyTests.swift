@@ -318,4 +318,20 @@ final class OnboardingScoreDisplayPolicyTests: XCTestCase {
             XCTAssertEqual(HealthConfirmationDisplayPolicy.formattedHeight(centimeters: height, system: .metric), "—")
         }
     }
+
+    @MainActor
+    func testSkippingBodyFatMovesOnToTheProfileAndBackReturnsToTheQuestion() {
+        let viewModel = OnboardingFlowViewModel(healthKitManager: HealthKitManager())
+        viewModel.bodyScoreInput.weight = WeightValue(value: 150, unit: .pounds)
+        viewModel.currentStep = .bodyFatChoice
+
+        viewModel.updateBodyFatSource(.unspecified)
+        viewModel.goToNextStep()
+
+        XCTAssertTrue([.emailCapture, .profileDetails].contains(viewModel.currentStep), "\(viewModel.currentStep)")
+        XCTAssertNil(viewModel.bodyScoreResult, "Nothing is worked out without a number")
+
+        viewModel.goBack()
+        XCTAssertEqual(viewModel.currentStep, .bodyFatChoice)
+    }
 }

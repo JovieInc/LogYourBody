@@ -771,7 +771,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         XCTAssertNil(FatVsMuscleSummary(input: viewModel.bodyScoreInput), "Missing scan data must remain missing")
         viewModel.updateBodyFatSource(.unspecified)
         viewModel.advanceFromBodyFatChoice()
-        XCTAssertEqual(viewModel.currentStep, .bodyFatChoice, "Skipping must not calculate with the abandoned value")
+        XCTAssertNotEqual(viewModel.currentStep, .loading, "Skipping must not calculate with the abandoned value")
     }
 
     func testScanWithoutBodyFatAsksForBodyFatNext() {
