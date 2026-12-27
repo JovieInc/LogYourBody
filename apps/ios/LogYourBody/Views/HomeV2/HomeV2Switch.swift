@@ -7,8 +7,9 @@ import UIKit
 
 /// The approved switch: a light track with a dark knob when on, and a quiet
 /// dark track with a light knob when off. The visible switch is SwiftUI so it
-/// renders in ImageRenderer; a transparent UISwitch on top keeps the native
-/// switch role, label, value and UI-test identity.
+/// renders in ImageRenderer; a nearly transparent UISwitch on top keeps the
+/// native switch role, label, value and UI-test identity. Its opacity stays
+/// above UIKit's 0.01 hit-test floor so taps reach it.
 struct HomeV2Switch: View {
     @Binding var isOn: Bool
     let label: String
@@ -26,7 +27,7 @@ struct HomeV2Switch: View {
                 identifier: identifier,
                 accessibilityValue: accessibilityValue
             )
-            .opacity(0.001)
+            .opacity(0.02)
         }
         .frame(width: 51, height: 31)
     }
