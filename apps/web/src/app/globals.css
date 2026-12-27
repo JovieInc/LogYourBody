@@ -242,7 +242,7 @@
 
 .lyb-landing #landing-heading {
   max-width: none;
-  font-size: clamp(var(--text-xl), 7.25cqi, var(--text-5xl));
+  font-size: clamp(var(--text-lg), 6.9cqi, var(--text-5xl));
 }
 
 @media (width < 30rem) {
