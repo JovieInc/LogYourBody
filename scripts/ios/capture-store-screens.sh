@@ -13,12 +13,10 @@ SETTLE_LIMIT_SECONDS=60
 # name|simulator device type|expected pixels
 DEVICES=(
   "iphone-6.9|iPhone 17 Pro Max|1320x2868"
-  "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
 )
 
 # name|launch arguments
 SCREENS=(
-  "cold-launch|"
   "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
   "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
   "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
@@ -31,12 +29,15 @@ SCREENS=(
 
 # UI test|screenshots it attaches
 WALKS=(
+  "BuiltScreensCaptureTests/testProgressYear|today-year-a progress-body-fat-year progress-weight-year progress-ffmi-year progress-steps-year"
+  "BuiltScreensCaptureTests/testProgressRanges|progress-weight-1m progress-weight-6m progress-weight-all"
+  "LogYourBodyUITests/testPaywallPlansFixtureShowsMonthlyAnnualAndSavings|paywall-yearly paywall-monthly"
+  "LogYourBodyUITests/testPaywallFixtureShowsRestoreAndLogoutEscapePaths|paywall-your-page"
   "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
   "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
   "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
   "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
   "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
-  "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
 )
 
 mkdir -p "$OUT_DIR"

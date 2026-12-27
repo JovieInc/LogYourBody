@@ -42,3 +42,52 @@ extension XCUIApplication {
         )
     }
 }
+
+/// Capture branch only. Photographs built screens with made-up readings.
+final class BuiltScreensCaptureTests: XCTestCase {
+    @MainActor
+    func testProgressYear() {
+        let app = openProgress()
+        for tab in ["body_fat", "weight", "ffmi", "steps"] {
+            app.buttons["home_v2_progress_tab_\(tab)"].tap()
+            app.buttons["home_v2_range_1Y"].tap()
+            sleep(3)
+            keep(app, "progress-\(tab.replacingOccurrences(of: "_", with: "-"))-year")
+        }
+    }
+
+    @MainActor
+    func testProgressRanges() {
+        let app = openProgress()
+        app.buttons["home_v2_progress_tab_weight"].tap()
+        for range in ["1M", "6M", "All"] {
+            app.buttons["home_v2_range_\(range)"].tap()
+            sleep(3)
+            keep(app, "progress-weight-\(range.lowercased())")
+        }
+    }
+
+    @MainActor
+    private func openProgress() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2StepsFixture",
+            "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock", "-lybCaptureYear"
+        ]
+        app.launch()
+        let graphic = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(graphic.waitForExistence(timeout: 40))
+        sleep(3)
+        keep(app, "today-year-\(name.contains("Ranges") ? "b" : "a")")
+        graphic.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

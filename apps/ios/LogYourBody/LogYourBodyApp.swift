@@ -842,6 +842,22 @@ enum UITestFixtureIsolation {
     /// UI launches mint a new fixture user but reuse these ids. Production writes
     /// must still refuse a different account; remove only these DEBUG fixture ids.
     @discardableResult
+    /// Capture branch only: a made-up year of readings with a gap, so a chart has something to draw.
+    private static func captureYear(
+        _ arguments: [String]
+    ) -> [(daysAgo: Int, weight: Double, bodyFat: Double?, muscle: Double, notes: String, source: String)] {
+        guard arguments.contains("-lybCaptureYear") else { return [] }
+        var year: [(daysAgo: Int, weight: Double, bodyFat: Double?, muscle: Double, notes: String, source: String)] = []
+        for daysAgo in stride(from: 38, through: 350, by: 3) where !(130...205).contains(daysAgo) {
+            let age = Double(daysAgo)
+            let swing = sin(age / 9)
+            let weight: Double = 84.5 + age / 90 + swing * 0.7
+            let bodyFat: Double = 17.4 + age / 80 + swing * 0.3
+            year.append((daysAgo, weight, bodyFat, 65.4 - age / 200, "Made-up reading", "healthkit"))
+        }
+        return year
+    }
+
     static func seedDashboardMetrics(
         userId: String, photoURL: String?, now: Date,
         arguments: [String] = ProcessInfo.processInfo.arguments,
@@ -858,7 +874,7 @@ enum UITestFixtureIsolation {
             (14, 83.4, nil, 65.9, "Weight-only import", "healthkit"),
             (21, 84.0, 16.9, 65.7, "DEXA baseline", "bodyspec_dexa"),
             (35, 84.7, 17.4, 65.4, "Manual baseline", "manual")
-        ]
+        ] + captureYear(arguments)
 
         try await removeBodyMetrics(ids: entries.map { "\(metricIdPrefix)_\($0.daysAgo)" })
 
