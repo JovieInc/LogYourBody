@@ -113,10 +113,6 @@ test('public marketing heading budget', async ({ page }, info) => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      if (route === '/support' && width === 2560)
-        await page.locator('main h1').evaluate((el) => {
-          el.innerHTML = 'How <br>can <br>we help?';
-        });
       const headings = await inspect(page);
       for (const h of headings)
         for (const problem of h.problems)
