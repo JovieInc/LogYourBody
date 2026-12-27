@@ -101,6 +101,8 @@ final class MetricAccentContrastTests: XCTestCase {
         assertContrast(HomeV2Palette.tertiary, on: surfaces, minimum: 4.5, name: "Home V2 tertiary")
         assertContrast(HomeV2Tokens.Metric.weight, on: surfaces, minimum: 3, name: "Home V2 weight line")
         assertContrast(HomeV2Tokens.Metric.bodyFat, on: surfaces, minimum: 3, name: "Home V2 body fat line")
+        assertContrast(HomeV2Tokens.Metric.ffmi, on: surfaces, minimum: 3, name: "Home V2 FFMI line")
+        assertContrast(HomeV2Tokens.Metric.steps, on: surfaces, minimum: 3, name: "Home V2 steps bars")
         assertContrast(HomeV2Tokens.Metric.dose, on: surfaces, minimum: 3, name: "Home V2 dose bars")
     }
 

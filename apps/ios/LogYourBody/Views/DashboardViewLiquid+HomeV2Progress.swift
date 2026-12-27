@@ -66,9 +66,19 @@ struct ProgressInput {
         }
         let weights = HomeV2ProgressPolicy.supportedWeightPoints(weight, system: system)
         let fatReadings = HomeV2MetricEditorial.observedPoints(fat).filter { $0.date <= now && $0.value <= 100 }
+        // The stored series is rounded for reading, which draws a small change as a staircase.
+        let masses = MetricsInterpolationService.shared.makeWeightInterpolationContext(for: history)
+        let fats = MetricsInterpolationService.shared.makeBodyFatInterpolationContext(for: history)
+        let muscle = ffmi.map { point -> ProgressPoint in
+            guard let height, let kg = masses?.trendWeight(for: point.date)?.value,
+                  let percent = fats?.estimate(for: point.date)?.value,
+                  let exact = UnitConversion.calculateFFMI(weightKg: kg, bodyFatPercentage: percent, heightCm: height)
+            else { return point }
+            return ProgressPoint(date: point.date, value: exact, presence: point.presence)
+        }
         var periods = [HomeV2ProgressMetric: ProgressPeriod]()
         for (metric, data) in [(HomeV2ProgressMetric.weight, weights), (.bodyFat, fatReadings),
-                               (.steps, Array(days.values)), (.ffmi, ffmi)] {
+                               (.steps, Array(days.values)), (.ffmi, muscle)] {
             let unit = system == .imperial ? "lb" : "kg"
             var sources = [Date: String]()
             if metric == .weight || metric == .bodyFat {
@@ -85,9 +95,7 @@ struct ProgressInput {
                 period.composition = ProgressComposition.make(weights: summary.points, fat: fatReadings)
             }
             if metric == .ffmi, let height, height > 0, let date = summary.point?.date {
-                let service = MetricsInterpolationService.shared
-                if let kg = service.makeWeightInterpolationContext(for: history)?.trendWeight(for: date)?.value,
-                   let percent = service.makeBodyFatInterpolationContext(for: history)?.estimate(for: date)?.value {
+                if let kg = masses?.trendWeight(for: date)?.value, let percent = fats?.estimate(for: date)?.value {
                     let lean = kg * (1 - percent / 100)
                     period.lean = String(format: "%.1f", system == .imperial ? lean * 2.20462 : lean)
                 }
@@ -104,6 +112,10 @@ struct ProgressInput {
 struct ProgressComposition {
     let lean, fat: Int // Signed tenths. Assign the rounding residual once.
     let leanPath, fatPath: Path
+
+    func signed(_ tenths: Int) -> String {
+        String(format: "%+.1f", Double(tenths) / 10).replacingOccurrences(of: "-", with: "−")
+    }
 
     static func make(weights: [ProgressPoint], fat: [ProgressPoint], calendar: Calendar = .current) -> Self? {
         guard weights.count > 1, let first = weights.first, let last = weights.last else { return nil }
@@ -190,7 +202,10 @@ struct ProgressPeriod {
         }
         guard point.date > first.date else { return "First reading · \(point.date.formatted(.dateTime.month().day()))" }
         let range = summary.range
-        let delta = (10 * (point.value - first.value)).rounded() / 10
+        // FFMI is shown to a tenth on both ends, so its change is the difference between those two.
+        let delta = metric == .ffmi
+            ? ((10 * point.value).rounded() - (10 * first.value).rounded()) / 10
+            : (10 * (point.value - first.value)).rounded() / 10
         let change = HomeV2ProgressCopy.deltaSentence(delta: delta, unit: unit == "%" ? "points" : unit, range: range)
         if focus != nil || plot.sparse {
             return change.replacingOccurrences(of: HomeV2ProgressCopy.rangeLabel(range),
@@ -232,7 +247,6 @@ struct ProgressPlot {
     let points: [ProgressPoint]
     var positions: [CGPoint] = []
     var runs: [Run] = []
-    var dots = Path()
     var links = Path()
     var gaps: [ClosedRange<CGFloat>] = []
     var gapLabel: CGFloat?
@@ -300,11 +314,8 @@ struct ProgressPlot {
         var sum = 0.0
         var widest: CGFloat = 0
         for (i, reading) in data.enumerated() {
-            let center = positions[i]
-            let radius: CGFloat = sparse ? 4 : 1.6
-            dots.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
             guard !sparse else { continue }
-            var point = center
+            var point = positions[i]
             if metric == .weight {
                 let day = calendar.startOfDay(for: reading.date)
                 let cutoff = calendar.date(byAdding: .day, value: -6, to: day) ?? day
@@ -363,119 +374,5 @@ struct ProgressPlot {
             if positions[mid].x < x { lo = mid + 1 } else { hi = mid }
         }
         return lo > 0 && x - positions[lo - 1].x < positions[lo].x - x ? lo - 1 : lo
-    }
-}
-
-struct ProgressGraph: View {
-    let period: ProgressPeriod
-    @Binding var selection: Int?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drawn = false
-
-    private var plot: ProgressPlot { period.plot }
-    private var accent: Color { period.metric.accent }
-
-    var body: some View {
-        VStack(spacing: 4) {
-            GeometryReader { proxy in
-                let width = max(1, proxy.size.width - 24)
-                Canvas { context, _ in
-                    context.scaleBy(x: width / 369, y: 1)
-                    context.clip(to: Path(CGRect(x: 0, y: 0, width: 379, height: 206)))
-                    context.fill(plot.bars, with: .color(accent.opacity(0.4)))
-                    context.fill(plot.lastBar, with: .color(accent))
-                    context.stroke(plot.links, with: .color(.gray),
-                                   style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [0.5, 5]))
-                    for run in plot.runs {
-                        context.drawLayer { layer in
-                            layer.fill(run.fill, with: .linearGradient(Gradient(colors: [accent.opacity(0.2), .clear]),
-                                                                       startPoint: .zero, endPoint: CGPoint(x: 0, y: 206)))
-                            layer.blendMode = .destinationIn
-                            let fade = Gradient(colors: [.clear, .white, .white, .white, .clear])
-                            layer.fill(run.fill, with: .linearGradient(fade, startPoint: CGPoint(x: run.left, y: 0),
-                                                                       endPoint: CGPoint(x: run.right, y: 0)))
-                        }
-                        context.stroke(run.line, with: .color(accent), lineWidth: 2)
-                    }
-                    context.fill(plot.dots, with: .color(accent.opacity(plot.sparse ? 1 : 0.42)))
-                    if let last = plot.positions.last, period.metric != .steps || plot.sparse {
-                        marker(last, in: &context, active: selection == nil)
-                    }
-                    if let selection, plot.positions.indices.contains(selection) {
-                        marker(plot.positions[selection], in: &context, active: true)
-                    }
-                }
-                .mask(alignment: .leading) {
-                    Rectangle().frame(width: drawn || reduceMotion ? proxy.size.width : 0)
-                }
-                .onAppear {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { drawn = true }
-                }
-                .overlay {
-                    if !plot.sparse && period.metric != .steps {
-                        if let low = plot.low {
-                            annotation("Low \(period.value(low))", x: plot.lowX, width: width, y: 195)
-                        }
-                        if let gap = plot.gapLabel {
-                            annotation("No readings", x: gap, width: width, y: 174)
-                        }
-                    }
-                }
-                .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { event in
-                    selection = plot.selection(at: event.location.x * 369 / width)
-                }.onEnded { _ in selection = nil })
-            }
-            .frame(height: 206)
-            GeometryReader { proxy in
-                let width = max(1, proxy.size.width - 24)
-                ForEach(plot.ticks, id: \.x) { tick in
-                    tickLabel(tick.text, x: tick.x, width: width)
-                }
-            }
-            .frame(height: 22)
-        }
-        .font(.system(size: 12))
-        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier(plot.sparse ? "home_v2_progress_dots" : "home_v2_trend_chart")
-        .accessibilityLabel("\(period.metric.title) \(period.summary.range.accessibilityLabel). \(legend)\(plot.gapSpeech)")
-        .accessibilityValue(selection.map { describe($0) } ?? "")
-        .accessibilityAdjustableAction { direction in
-            let index = selection ?? (plot.points.count - 1)
-            let next = index + (direction == .increment ? 1 : -1)
-            selection = plot.points.indices.contains(next) ? next : nil
-        }
-    }
-
-    private var legend: String {
-        period.metric == .weight && !plot.sparse ? HomeV2TrendPolicy.sevenDayAverageLabel : plot.grouping
-    }
-
-    private func describe(_ index: Int) -> String {
-        let point = plot.points[index]
-        return "\(point.date.formatted()) \(period.value(point)) \(period.unit)"
-    }
-
-    /// Typed steps, because release builds time out inferring this as one expression.
-    private func tickLabel(_ text: String, x: CGFloat, width: CGFloat) -> some View {
-        let labelWidth: CGFloat = min(64, width / CGFloat(plot.ticks.count))
-        let scaled: CGFloat = width * x / 369
-        let center: CGFloat = min(width - 10, max(32, scaled))
-        return Text(text)
-            .lineLimit(1).minimumScaleFactor(0.5)
-            .frame(width: labelWidth)
-            .position(x: center, y: 11)
-    }
-
-    private func annotation(_ text: String, x: CGFloat, width: CGFloat, y: CGFloat) -> some View {
-        Text(text).lineLimit(1).minimumScaleFactor(0.6).frame(width: 104)
-            .position(x: min(width - 32, max(54, width * x / 369)), y: y)
-    }
-
-    private func marker(_ point: CGPoint, in context: inout GraphicsContext, active: Bool) {
-        let circle = Path(ellipseIn: CGRect(x: max(0, point.x - 5), y: point.y - 5, width: 10, height: 10))
-        context.stroke(circle, with: .color(HomeV2Tokens.Colors.canvas), lineWidth: 4)
-        context.fill(circle, with: .color(active ? .white : .gray))
     }
 }
