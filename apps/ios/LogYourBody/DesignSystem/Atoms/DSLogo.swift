@@ -4,6 +4,23 @@
 //
 import SwiftUI
 
+// MARK: - BrandName Atom
+
+/// The drawn LogYourBody name: one word, capital Y and B, never typed in a font.
+struct BrandName: View {
+    /// Height from the top of the capitals to the bottom of the g and y.
+    var height: CGFloat
+
+    var body: some View {
+        Image("BrandName")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("LogYourBody")
+    }
+}
+
 // MARK: - DSLogo Atom
 
 /// The app logo with customizable size and color
@@ -12,7 +29,6 @@ struct DSLogo: View {
     var color: Color = .white
     var showText: Bool = true
     var textSize: CGFloat = 28
-    var textWeight: Font.Weight = .semibold
     var spacing: CGFloat = 8
 
     var body: some View {
@@ -24,8 +40,7 @@ struct DSLogo: View {
                 .frame(width: size, height: size)
 
             if showText {
-                Text("LogYourBody")
-                    .font(.system(size: textSize, weight: textWeight))
+                BrandName(height: textSize * 0.72)
                     .foregroundColor(color)
             }
         }

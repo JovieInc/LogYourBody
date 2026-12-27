@@ -296,12 +296,8 @@ struct BodyScoreShareCardView: View {
             DSLogo(size: layout.logoSize, showText: false)
 
             VStack(alignment: .leading, spacing: layout.headerTextSpacing) {
-                Text("LogYourBody")
-                    .font(.system(size: layout.brandFontSize, weight: .semibold, design: .rounded))
+                BrandName(height: layout.brandFontSize * 0.72)
                     .foregroundColor(.white)
-                    .lineLimit(1)
-                    .allowsTightening(true)
-                    .minimumScaleFactor(0.78)
                     .accessibilityIdentifier("body_score_share_brand")
 
                 let badge = payload.visualBadgeText(includeVisual: options.includeVisual)
