@@ -255,6 +255,11 @@ export const endpoints = {
       reason: 'LYB-194 source for SDK stable identifiers and privacy disclosure review.',
     },
     {
+      value: 'https://www.swift.org/keys/all-keys.asc',
+      reason:
+        'Swift.org release signing keys fetched in CI when importing keys for swift-actions/setup-swift v3; not a runtime endpoint.',
+    },
+    {
       value: 'https://support.apple.com/en-in/guide/iphone/iphe3d379c32/ios',
       reason: 'LYB-179 primary reference teardown; documentation only, no integration.',
     },
@@ -637,6 +642,11 @@ export const endpoints = {
     {
       value: 'https://linear.app/jovie/issue/JOV-7237',
       reason: 'JOV-7237, Doppler to GitHub sync capacity work cited by the secrets policy.',
+    },
+    {
+      value: 'https://linear.app/jovie/issue/JOV-16988',
+      reason:
+        'JOV-16988, every-layer fix and first-attempt invariant contract cited in AGENTS.md and docs/agents/ci-and-checks.md.',
     },
     {
       value: 'https://itunes.apple.com',

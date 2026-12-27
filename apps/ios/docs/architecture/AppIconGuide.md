@@ -27,11 +27,9 @@ You need to generate the following icon sizes from your base 1024x1024 icon:
 3. Drag and drop the appropriate sized icons into each slot
 4. Make sure all required sizes are filled
 
-## Icon Design Guidelines:
-- Use the purple color (#5E6AD2) as the primary color
-- Keep the design simple and recognizable at small sizes
-- Avoid text in the icon
-- Use the fitness/strength training theme
-
-## Temporary Icon:
-The app currently has the apple-touch-icon.png (180x180) from the web app copied as a starting point.
+## The mark and the name
+- The icon is LYB in white on black. Draw nothing else on it: no gradient, bevel, ring or rounded corner, because iOS rounds the corners.
+- Icons at 40pt and under use a slightly heavier cut of the same letters.
+- The name is LogYourBody, one word, capital Y and B. Use the drawn name (`BrandName`), never a font.
+- LYB alone is the icon and LogYourBody alone is the logo. Don't stack one above the other.
+- The letters start from Mona Sans (SIL Open Font License), respaced, with a redrawn L and y.

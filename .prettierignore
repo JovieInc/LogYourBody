@@ -12,7 +12,11 @@ packages/jovie-ui/atoms/button-contract.ts
 packages/jovie-ui/atoms/input.tsx
 packages/jovie-ui/atoms/spinner.tsx
 packages/jovie-ui/lib/utils.ts
+packages/jovie-campaign/*.ts
 packages/design-tokens/web/jovie-colors.json
 
 # Exact upstream oracle fixture bytes, verified by the launch manifest tests.
 scripts/fixtures/lyb-certification/
+
+# Byte-identical Jovie heading helper, verified in marketing-headings.yml.
+apps/web/tests/e2e/utils/heading-line-limits.ts

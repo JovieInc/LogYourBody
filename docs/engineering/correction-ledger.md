@@ -105,7 +105,7 @@ Inspect and verify the ledger from the repository root:
 
 ```sh
 node scripts/correction-classifier.mjs
-node --test scripts/correction-classifier.test.mjs
+node --test scripts/correction-classifier*.test.mjs
 node packages/shared-lib/scripts/correction-coverage.mjs --base-ref origin/main
 node packages/shared-lib/scripts/guard-reference.mjs --base-ref origin/main
 node --test packages/shared-lib/scripts/correction-coverage.behavior.mjs

@@ -7,9 +7,9 @@
     "truthStatus": "real-app-capture",
     "width": 1320,
     "height": 2868,
-    "sourceSha256": "b72d35c313c8cd5a17214ef44e05868183adc18b06ef6147d9a294c02ccafb7e",
-    "outputSha256": "b72d35c313c8cd5a17214ef44e05868183adc18b06ef6147d9a294c02ccafb7e",
-    "capturedAt": "2026-10-20T19:28:23-07:00"
+    "sourceSha256": "b73416456214b7cb363622808da8fe3fa19a2ebed592c371010c5918dcf64d0b",
+    "outputSha256": "b73416456214b7cb363622808da8fe3fa19a2ebed592c371010c5918dcf64d0b",
+    "capturedAt": "2026-12-22T22:29:40Z"
   },
   "appIcon": {
     "source": "apps/ios/LogYourBody/Assets.xcassets/AppIcon.appiconset/lyb_icon-iOS-Dark-1024x1024@1x.png",
@@ -19,8 +19,8 @@
     "truthStatus": "canonical-brand-asset",
     "width": 1024,
     "height": 1024,
-    "sourceSha256": "c4d37d21f7decac5dbc0fe34f19e7295ef986c937f5e174fc7348076a6d37d31",
-    "outputSha256": "c4d37d21f7decac5dbc0fe34f19e7295ef986c937f5e174fc7348076a6d37d31",
-    "capturedAt": "2025-11-23T16:53:31-08:00"
+    "sourceSha256": "70cd92736d7c5f1b516213d1b1a1d4696915998077541af0560009a4368d4cdd",
+    "outputSha256": "70cd92736d7c5f1b516213d1b1a1d4696915998077541af0560009a4368d4cdd",
+    "capturedAt": "2026-12-27T00:59:45+00:00"
   }
 }

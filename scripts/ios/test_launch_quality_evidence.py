@@ -259,6 +259,7 @@ class EvidenceTests(unittest.TestCase):
             'OnboardingGoldenPathUITests/testBodyScoreOnboardingGoldenPathReachesReveal',
             'MesocycleCanvasUITests/testReducedMotionUsesStackedDayCards',
             'MesocycleCanvasUITests/testGoalThroughUndoKeepsTheCanvasAndReadbackTogether',
+            'HomeV2ShareRecoveryUITests/testOfflineWeightSaveFailureRetriesWithoutChangingTheDraft',
             'ChaosEdgeCaseUITests/testChaosLaunchForwardsActualXCTestConfiguration',
             'ChaosEdgeCaseUITests/testIntegrationDirectorySeparatesHealthAccessAndScanHistory',
             'ChaosEdgeCaseUITests/testAddEntryAccepts300CharacterNote',
@@ -274,8 +275,7 @@ class EvidenceTests(unittest.TestCase):
         )
         selected = [line.removeprefix('-only-testing:LogYourBodyUITests/')
                     for line in output if line.startswith('-only-testing:')]
-        expected = [output[index + 1] for index, line in enumerate(output)
-                    if line == '--expected-test']
+        expected = [output[index + 1] for index, line in enumerate(output) if line == '--expected-test']
         self.assertEqual(len(selected), len(set(selected)), 'A native case must be selected exactly once')
         self.assertCountEqual([identifier + '()' for identifier in selected], expected,
                               'Every selected native case must require its exact execution evidence')

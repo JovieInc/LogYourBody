@@ -80,110 +80,67 @@ extension PreferencesView {
         }
     }
 
+    var goalValues: PreferenceGoalValues {
+        get {
+            PreferenceGoalValues(
+                weightKilograms: customWeightGoalKilograms,
+                legacyWeight: legacyCustomWeightGoal,
+                bodyFat: customBodyFatGoal,
+                ffmi: customFFMIGoal
+            )
+        }
+        nonmutating set {
+            customWeightGoalKilograms = newValue.weightKilograms
+            legacyCustomWeightGoal = newValue.legacyWeight
+            customBodyFatGoal = newValue.bodyFat
+            customFFMIGoal = newValue.ffmi
+        }
+    }
+
     var currentBodyFatGoal: Double? {
-        AestheticGoalPolicy.resolvedGoal(explicitGoal: customBodyFatGoal)
+        goalValues.bodyFatGoal
     }
 
     var currentFFMIGoal: Double? {
-        AestheticGoalPolicy.resolvedGoal(explicitGoal: customFFMIGoal)
+        goalValues.ffmiGoal
     }
 
     private func resetToDefaults() {
-        customWeightGoalKilograms = nil
-        legacyCustomWeightGoal = nil
-        customBodyFatGoal = nil
-        customFFMIGoal = nil
+        goalValues.resetAll()
     }
 
     func goalValueText(for goal: PreferenceGoalKind) -> String {
-        switch goal {
-        case .weight:
-            return currentWeightGoal?.displayText(in: currentSystem) ?? "Not set"
-        case .bodyFat:
-            guard let currentBodyFatGoal else { return "Not set" }
-            return String(format: "%.1f%%", currentBodyFatGoal)
-        case .ffmi:
-            guard let currentFFMIGoal else { return "Not set" }
-            return String(format: "%.1f", currentFFMIGoal)
-        }
+        goalValues.valueText(for: goal, system: currentSystem)
     }
 
     func isGoalCustom(_ goal: PreferenceGoalKind) -> Bool {
-        switch goal {
-        case .weight:
-            return currentWeightGoal != nil
-        case .bodyFat:
-            return customBodyFatGoal != nil
-        case .ffmi:
-            return customFFMIGoal != nil
-        }
+        goalValues.isCustom(goal)
     }
 
     func resetGoal(_ goal: PreferenceGoalKind) {
-        switch goal {
-        case .weight:
-            customWeightGoalKilograms = nil
-            legacyCustomWeightGoal = nil
-        case .bodyFat:
-            customBodyFatGoal = nil
-        case .ffmi:
-            customFFMIGoal = nil
-        }
+        goalValues.reset(goal)
     }
 
     func initialGoalEditorText(for goal: PreferenceGoalKind) -> String {
-        switch goal {
-        case .weight:
-            return currentWeightGoal.map {
-                String(format: "%.1f", $0.displayValue(in: currentSystem))
-            } ?? ""
-        case .bodyFat:
-            return customBodyFatGoal.map { String(format: "%.1f", $0) } ?? ""
-        case .ffmi:
-            return customFFMIGoal.map { String(format: "%.1f", $0) } ?? ""
-        }
+        goalValues.initialEditorText(for: goal, system: currentSystem)
     }
 
     func goalUnitLabel(for goal: PreferenceGoalKind) -> String? {
-        switch goal {
-        case .weight:
-            return currentSystem.weightUnit
-        case .bodyFat:
-            return "%"
-        case .ffmi:
-            return nil
-        }
+        PreferenceGoalValues.unitLabel(for: goal, system: currentSystem)
     }
 
     func saveGoal(_ value: Double, for goal: PreferenceGoalKind) {
-        switch goal {
-        case .weight:
-            customWeightGoalKilograms = WeightGoal(
-                displayValue: value,
-                measurementSystem: currentSystem
-            )?.kilograms
-            legacyCustomWeightGoal = nil
-        case .bodyFat:
-            customBodyFatGoal = value
-        case .ffmi:
-            customFFMIGoal = value
-        }
+        goalValues.save(value, for: goal, system: currentSystem)
     }
 
     var currentWeightGoal: WeightGoal? {
-        WeightGoal(kilograms: customWeightGoalKilograms ?? -1)
+        goalValues.weightGoal
     }
 
     func migrateLegacyWeightGoalIfNeeded() {
-        guard customWeightGoalKilograms == nil,
-              let migrated = WeightGoal.migrateLegacy(
-                legacyCustomWeightGoal,
-                measurementSystem: currentSystem
-              ) else {
-            return
+        var values = goalValues
+        if values.migrateLegacyWeight(system: currentSystem) {
+            goalValues = values
         }
-
-        customWeightGoalKilograms = migrated.kilograms
-        legacyCustomWeightGoal = nil
     }
 }

@@ -57,6 +57,7 @@ struct ContentView: View {
     @State private var hasCompletedOnboarding = OnboardingStateManager.shared.hasCompletedCurrentVersion
     @State private var finishedOnboardingThisLaunch = false
     @State private var lastProfileCompletionSync: ProfileCompletionSyncKey?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isLoadingComplete = false
     @State private var isUnlocked = false
     @State private var showLegalConsent = false
@@ -159,7 +160,7 @@ struct ContentView: View {
             return
         }
 
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
             isLoadingComplete = true
         }
     }
@@ -387,12 +388,7 @@ struct ContentView: View {
 
     private var loginContent: some View {
         NavigationStack {
-            if HomeV2Policy.isOnboardingV2Enabled() {
-                HomeV2SignInView()
-                    .environmentObject(authManager)
-            } else {
-                LoginView()
-            }
+            LoginView()
         }
     }
 
@@ -418,7 +414,7 @@ struct ContentView: View {
 
     private var loadingOverlay: some View {
         Group {
-            if !isLoadingComplete && loadingManager.progress < 1.0 {
+            if !isLoadingComplete {
                 LoadingScreen(
                     progress: $loadingManager.progress,
                     loadingStatus: $loadingManager.loadingStatus,

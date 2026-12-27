@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { manifestRepo, env, resolver } from './resolve-repository-docs.test.mjs';
+import { manifestRepo, env, resolver } from './resolve-repository-docs-fixtures.test-support.mjs';
 
 test('Python merge proposes both independent functions and refuses conflicting replacements', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'lyb-python-merge-'));

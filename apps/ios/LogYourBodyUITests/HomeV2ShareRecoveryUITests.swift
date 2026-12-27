@@ -5,6 +5,42 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testOfflineWeightSaveFailureRetriesWithoutChangingTheDraft() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+            "-lybUITestHomeV2OfflineFixture", "-lybUITestFailFirstWeightSave",
+            "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock"
+        ]
+        app.forwardActualXCTestContext()
+        app.launch()
+
+        let logWeight = app.buttons["home_v2_log_weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 30))
+        logWeight.tap()
+        XCTAssertTrue(app.staticTexts["home_v2_log_sheet"].waitForExistence(timeout: 8))
+        app.selectCheckInTab("weight")
+        let draft = app.stepCheckInWeightUp()
+        let save = app.buttons["home_v2_log_sheet_save"]
+        save.tap()
+
+        let receipt = app.descendants(matching: .any)["home_v2_logged_sentence"]
+        let failure = app.staticTexts["Not saved yet. Your number is still here."]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5), "A failed save says so in place of the line")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "A failed save never interrupts with an alert")
+        XCTAssertFalse(receipt.exists)
+        capture(app, named: "weight-save-failed")
+        XCTAssertEqual(app.checkInText(), draft, "The number is still here")
+        XCTAssertEqual(save.label, "Try again")
+        XCTAssertTrue(save.isEnabled, "The same valid draft can be saved again")
+        save.tap()
+
+        XCTAssertTrue(receipt.waitForExistence(timeout: 10))
+        XCTAssertTrue(receipt.label.contains(draft))
+        XCTAssertTrue(app.buttons["home_v2_undo"].exists)
+        capture(app, named: "weight-save-retried")
+    }
+
     func testLaunchJourneyAtLargestTextKeepsMenuAndOutcomeEditorReachable() {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -17,7 +53,7 @@ final class HomeV2ShareRecoveryUITests: XCTestCase {
         let directive = app.descendants(matching: .any)["launch_directive_timeline"]
         XCTAssertTrue(directive.waitForExistence(timeout: 30))
         XCTAssertLessThanOrEqual(directive.frame.height, 161)
-        let menu = app.buttons["photo_timeline_root_menu"]
+        let menu = app.homeHeaderButton
         XCTAssertTrue(menu.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(menu.frame))
         let scroll = app.scrollViews["launch_directive_scroll"]

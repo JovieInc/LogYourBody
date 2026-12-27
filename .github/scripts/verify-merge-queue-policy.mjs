@@ -131,9 +131,12 @@ export function verifyCompanyGuards(ciWorkflow, companyGuardsWorkflow) {
       sharedPin && shared.includes(`      ci-ref: ${sharedPin}\n`),
     'Company Guards must expose the pinned company workflow through workflow_call',
   );
+  const summaryListsDetectChanges =
+    /\n    needs: \[detect-changes,/.test(summary) ||
+    /\n    needs:\s*\n\s*\[\s*\n\s*detect-changes,/.test(summary);
   assert(
     /\n    if: always\(\)\n/.test(summary) &&
-      /\n    needs: \[detect-changes,/.test(summary) &&
+      summaryListsDetectChanges &&
       !/\n(?: {4}continue-on-error:| {8}(?:if|continue-on-error):)/.test(summary) &&
       /\n            exit 1\n          fi\n/.test(summaryFailure) &&
       summary.includes('needs.detect-changes.result }}" != "success"'),

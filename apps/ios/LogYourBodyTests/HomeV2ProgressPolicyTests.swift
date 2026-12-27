@@ -214,3 +214,77 @@ final class HomeV2ProgressPolicyTests: XCTestCase {
         XCTAssertEqual(chart.accessibilitySummary, "Steps history. Your trend appears after 7 days")
     }
 }
+
+extension HomeV2ProgressPolicyTests {
+    private func reading(_ offset: Int, _ value: Double) -> MetricChartDataPoint {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: 800_000_000))
+        return MetricChartDataPoint(date: calendar.date(byAdding: .day, value: offset, to: day) ?? day, value: value)
+    }
+
+    func testProgressDatesStayAtElapsedTimeThroughToday() {
+        for days in [3, 30, 90, 180, 365, 900] {
+            let ticks = ProgressPlot.ticks(from: reading(-days, 0).date, to: reading(0, 0).date)
+            XCTAssertEqual(ticks.first?.x, 0)
+            XCTAssertEqual(ticks.last?.text, "Today")
+            XCTAssertEqual(ticks.last?.x, 369)
+            for (index, tick) in ticks.enumerated() {
+                XCTAssertFalse(tick.text.isEmpty)
+                XCTAssertEqual(tick.x, 369 * CGFloat(index) / CGFloat(ticks.count - 1), accuracy: 0.001)
+            }
+        }
+    }
+
+    func testProgressJoinsFourteenCalendarDaysButNeverSelectsTheLongerGap() throws {
+        let data = [-34, -33, -32, -18, -3, -2, -1, 0].map { reading($0, Double(50 + $0)) }
+        let plot = ProgressPlot(summary: MetricObservationSummary(points: data, range: .all, now: reading(0, 0).date),
+                                metric: .bodyFat)
+        XCTAssertEqual(plot.runs.count, 2)
+        XCTAssertEqual(plot.gaps.count, 1)
+        let gap = try XCTUnwrap(plot.gaps.first)
+        XCTAssertEqual(gap.lowerBound, plot.positions[3].x)
+        XCTAssertEqual(gap.upperBound, plot.positions[4].x)
+        XCTAssertNil(plot.selection(at: (gap.lowerBound + gap.upperBound) / 2))
+        XCTAssertEqual(plot.selection(at: gap.upperBound), 4)
+        XCTAssertTrue(plot.gapSpeech.contains("No readings from"))
+    }
+
+    func testProgressPlotContainsCurveFillAndBarsEvenAtExtremes() {
+        let data = (-30...0).map { reading($0, $0.isMultiple(of: 2) ? 0 : 9_999) }
+        let summary = MetricObservationSummary(points: data, range: .month1, now: reading(0, 0).date)
+        let bounds = CGRect(x: 0, y: 0, width: 369, height: 206)
+        for metric in HomeV2ProgressMetric.allCases {
+            let plot = ProgressPlot(summary: summary, metric: metric)
+            XCTAssertEqual(plot.positions.count, data.count)
+            for point in plot.positions {
+                XCTAssertTrue((0...369).contains(point.x))
+                XCTAssertTrue((0...206).contains(point.y))
+            }
+            if metric == .steps {
+                XCTAssertTrue(bounds.contains(plot.bars.boundingRect))
+                XCTAssertTrue(bounds.contains(plot.lastBar.boundingRect))
+            } else {
+                XCTAssertFalse(plot.runs.isEmpty)
+                for run in plot.runs {
+                    XCTAssertTrue(bounds.contains(run.line.boundingRect))
+                    XCTAssertTrue(bounds.contains(run.fill.boundingRect))
+                }
+            }
+        }
+    }
+
+    func testProgressCompositionAddsToDisplayedDeltaInTenths() throws {
+        let weights = [reading(-40, 168.73), reading(0, 175.09)]
+        let fat = [reading(-26, 18.4), reading(-14, 17.2)]
+        let result = try XCTUnwrap(ProgressComposition.make(weights: weights, fat: fat))
+        XCTAssertEqual(result.lean, 73)
+        XCTAssertEqual(result.lean + result.fat, 64)
+    }
+
+    func testProgressNeverGuessesMissingCompositionAtEitherEnd() {
+        let weights = [reading(-40, 167), reading(0, 175)]
+        for dates in [[], [-40], [0], [-25, 0], [-40, -15]] {
+            XCTAssertNil(ProgressComposition.make(weights: weights, fat: dates.map { reading($0, 20) }))
+        }
+    }
+}

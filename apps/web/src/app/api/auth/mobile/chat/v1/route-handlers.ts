@@ -1,3 +1,4 @@
+import { providerDiagnostics } from './provider-diagnostics';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { JovieUserInfo } from '@/lib/auth/jovie-oauth';
@@ -46,7 +47,10 @@ type ChatRouteDependencies = {
   createModel: () => ChatModelPort;
   modelName: string;
   createLeaseToken: () => string;
-  reportStreamOutcome?: (outcome: ChatStreamOutcome) => void;
+  reportStreamOutcome?: (
+    outcome: ChatStreamOutcome,
+    details?: ReturnType<typeof providerDiagnostics>,
+  ) => void;
   getTrainingOutput?: (subject: string) => Promise<NextWorkoutResult | null>;
 };
 
@@ -109,10 +113,13 @@ function replayResponse(input: {
 }
 
 export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
-  function reportStreamOutcome(outcome: ChatStreamOutcome) {
-    // Diagnostics receive only a fixed category, never messages, identity, or raw errors.
+  function reportStreamOutcome(
+    outcome: ChatStreamOutcome,
+    details?: ReturnType<typeof providerDiagnostics>,
+  ) {
     try {
-      dependencies.reportStreamOutcome?.(outcome);
+      if (details) dependencies.reportStreamOutcome?.(outcome, details);
+      else dependencies.reportStreamOutcome?.(outcome);
     } catch {
       // An unavailable diagnostic sink must not interrupt the answer lifecycle.
     }
@@ -306,6 +313,7 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 applied: false,
               }),
             );
+          const started = performance.now();
           let content = '';
           let inputTokens: number | null = null;
           let outputTokens: number | null = null;
@@ -320,7 +328,10 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
               abortController.signal.throwIfAborted();
               if (modelEvent.type === 'text_delta') {
                 content += modelEvent.text;
-                if (content.length > 12_000) throw new Error('CHAT_RESPONSE_TOO_LONG');
+                if (content.length > 12_000)
+                  throw Object.assign(new Error('CHAT_RESPONSE_TOO_LONG'), {
+                    code: 'response_too_long',
+                  });
                 if (!holdForReview) {
                   send(
                     event('delta', {
@@ -336,7 +347,8 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
             }
 
             abortController.signal.throwIfAborted();
-            if (!content.trim()) throw new Error('CHAT_EMPTY_RESPONSE');
+            if (!content.trim())
+              throw Object.assign(new Error('CHAT_EMPTY_RESPONSE'), { code: 'empty_response' });
             const trainingSafe =
               trainingTurn &&
               !trainingSteering &&
@@ -372,7 +384,7 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
               }),
             );
             reportStreamOutcome('completed');
-          } catch {
+          } catch (error) {
             if (phase === 'settled') return;
             const cancelled = abortController.signal.aborted;
             const failureCode =
@@ -381,7 +393,12 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 : cancelled
                   ? 'client_cancelled'
                   : 'provider_error';
-            reportStreamOutcome(failureCode);
+            reportStreamOutcome(
+              failureCode,
+              failureCode === 'provider_error'
+                ? providerDiagnostics(error, dependencies.modelName, started)
+                : undefined,
+            );
             const writeFailure = failTurnOnce(
               failureCode === 'client_cancelled' ? 'cancelled' : 'failed',
               failureCode,
@@ -391,7 +408,11 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 event('error', {
                   version: CHAT_PROTOCOL_VERSION,
                   code: failureCode,
-                  message: 'The answer could not be completed.',
+                  // beginTurn has committed the user message before streaming starts.
+                  message:
+                    failureCode === 'provider_error'
+                      ? 'Ask is down right now. Your message is saved, so try again in a few minutes.'
+                      : 'The answer could not be completed.',
                   retryable: true,
                 }),
               );

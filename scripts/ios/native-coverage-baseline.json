@@ -334,7 +334,6 @@
     "Services/HealthKitManager+Part01.swift",
     "Services/RevenueCatManager+Lifecycle.swift",
     "Services/CoreDataManager+Part04.swift",
-    "Views/HomeV2/HomeV2SidebarView.swift",
     "Views/HomeV2/HomeV2AskPolicy.swift",
     "Components/DashboardBodyScoreHeroCard.swift",
     "Components/FullMetricChartView+Part02.swift",

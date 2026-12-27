@@ -269,7 +269,7 @@ extension DashboardViewLiquid {
         let state = "event=\(event) context=\(isHomeV2ContextPresented) " +
             "item=\(homeV2EditingSession != nil) addEntry=\(showAddEntrySheet) " +
             "photoAttach=\(isProgressPhotoAttachPresented) viewer=\(isHomeV2ViewerPresented) " +
-            "allPhotos=\(isHomeV2AllPhotosPresented) menu=\(isShowingPhotoTimelineMenu) help=\(isHomeV2HelpPresented)"
+            "allPhotos=\(isHomeV2AllPhotosPresented) menu=\(isShowingPhotoTimelineMenu) you=\(isHomeV2SettingsPresented)"
         Logger(subsystem: "com.logyourbody.home-edit-transition-diagnostic", category: "fixture")
             .notice("\(state, privacy: .public)")
     }

@@ -182,16 +182,11 @@ final class LaunchSurfacePolicyTests: XCTestCase {
             ),
             .stats
         )
-        XCTAssertEqual(
-            HomeChatChromePolicy.swipeDestination(
-                translationX: -90,
-                translationY: 8,
-                startX: 180,
-                isOnStats: false,
-                isChatExpanded: false
-            ),
-            .menu
-        )
+        for (hasMenu, expected) in [(true, HomeSwipeDestination.menu), (false, .none)] {
+            XCTAssertEqual(HomeChatChromePolicy.swipeDestination(
+                translationX: -90, translationY: 8, startX: 180, isOnStats: false, isChatExpanded: false, hasMenu: hasMenu
+            ), expected, "A left swipe opens the menu only where there is one; Home v2 has none (LYB-433)")
+        }
         XCTAssertEqual(
             HomeChatChromePolicy.swipeDestination(
                 translationX: -90,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -101,32 +101,32 @@ test('repeated main merges retain every earlier receipt and reject one-sided res
   }
 });
 
-for (const [args, target] of commands.flatMap((args) =>
-  ['index', 'HEAD', 'MERGE_HEAD', 'ledger', 'ledger-write', 'index-write', 'HEAD-write']
-    .filter((target) => args[0] !== '--check-merge' || !target.endsWith('-write'))
-    .map((target) => [args, target]),
-)) {
-  test(`${args.join(' ')} refuses a changed ${target} and safely retries`, (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'lyb-classifier-concurrency-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const options = {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 5_000,
-      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-    };
-    const git = (...args) => execFileSync('git', args, options);
-    const ledger = join(root, 'packages/shared-lib/corrections.json');
-    mkdirSync(join(root, 'packages/shared-lib'), { recursive: true });
-    const rows = classifyLedger(
-      JSON.parse(
-        readFileSync(new URL('./fixtures/correction-classifier.json', import.meta.url)),
-      ).slice(0, 3),
-    );
+let conflictTemplate;
+// Every concurrency case starts from the same conflicted merge, so build it once and copy it.
+function conflictedRepository(t) {
+  const options = (cwd) => ({
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 5_000,
+    env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  const rows = classifyLedger(
+    JSON.parse(
+      readFileSync(new URL('./fixtures/correction-classifier.json', import.meta.url)),
+    ).slice(0, 3),
+  );
+  if (!conflictTemplate) {
+    conflictTemplate = mkdtempSync(join(tmpdir(), 'lyb-classifier-template-'));
+    process.once('exit', () => rmSync(conflictTemplate, { recursive: true, force: true }));
+    const git = (...args) => execFileSync('git', args, options(conflictTemplate));
+    const ledger = join(conflictTemplate, 'packages/shared-lib/corrections.json');
+    mkdirSync(join(conflictTemplate, 'packages/shared-lib'), { recursive: true });
     const writeLedger = (rows) => writeFileSync(ledger, `${JSON.stringify(rows, null, 2)}\n`);
-    for (const { guard } of rows) writeFileSync(join(root, guard.path), guard.anchor);
+    for (const { guard } of rows) writeFileSync(join(conflictTemplate, guard.path), guard.anchor);
     git('init', '--initial-branch=left');
+    // Background maintenance could remove its lock file while a case copies this repository.
+    git('config', 'maintenance.auto', 'false');
     git('config', 'user.name', 'Ledger fixture');
     git('config', 'user.email', 'fixture@example.test');
     writeLedger([rows[0]]);
@@ -139,7 +139,25 @@ for (const [args, target] of commands.flatMap((args) =>
     writeLedger([rows[2], rows[0]]);
     git('commit', '-am', 'test: main receipt');
     git('switch', 'left');
-    assert.equal(spawnSync('git', ['merge', '--no-commit', 'right'], options).status, 1);
+    assert.equal(
+      spawnSync('git', ['merge', '--no-commit', 'right'], options(conflictTemplate)).status,
+      1,
+    );
+  }
+  const root = mkdtempSync(join(tmpdir(), 'lyb-classifier-concurrency-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  cpSync(conflictTemplate, root, { recursive: true });
+  const git = (...args) => execFileSync('git', args, options(root));
+  return { root, git, rows, ledger: join(root, 'packages/shared-lib/corrections.json') };
+}
+
+for (const [args, target] of commands.flatMap((args) =>
+  ['index', 'HEAD', 'MERGE_HEAD', 'ledger', 'ledger-write', 'index-write', 'HEAD-write']
+    .filter((target) => args[0] !== '--check-merge' || !target.endsWith('-write'))
+    .map((target) => [args, target]),
+)) {
+  test(`${args.join(' ')} refuses a changed ${target} and safely retries`, (t) => {
+    const { root, git, rows, ledger } = conflictedRepository(t);
     const quiet = { log() {}, error: (message) => assert.fail(message) };
     if (args[0] === '--check-merge') {
       assert.equal(runClassifier(['--resolve-merge', root, '--stage'], quiet), 0);

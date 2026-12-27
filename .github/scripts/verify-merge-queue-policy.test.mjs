@@ -91,13 +91,16 @@ test('Company Guards must block detection and the required CI Summary', () => {
     ),
     ci.replace('uses: ./.github/workflows/company-guards.yml', 'uses: ./advisory.yml'),
     ci.replace('    name: CI Summary\n', '    name: CI Summary\n    continue-on-error: true\n'),
-    ci.replace('    if: always()\n    needs: [detect-changes,', '    needs: [detect-changes,'),
+    ci.replace(
+      '    if: always()\n    needs:\n      [\n        detect-changes,',
+      '    needs:\n      [\n        detect-changes,',
+    ).replace('    if: always()\n', ''),
     ci.replace('      - name: Check results\n', '      - name: Check results\n        if: false\n'),
     ci.replace(
       '      - name: Check results\n',
       '      - name: Check results\n        continue-on-error: true\n',
     ),
-    ci.replaceAll('needs: [detect-changes,', 'needs: ['),
+    ci.replace('        detect-changes,\n', ''),
     ci.replace('\n            exit 1\n', '\n            exit 0\n'),
     ci.replace('\n            exit 1\n', '\n'),
     ci.replace(

@@ -10,13 +10,14 @@ The claims scanner found the following 11 existing statements at base
 for these occurrences and blocks new, changed, moved or additional findings.
 Existing agent and storefront claims remain strict.
 
-| Source                                                      | Existing statements for copy-owner disposition                                                                                         | Count |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----: |
-| `apps/web/src/components/LandingPage.tsx`                   | “Know your genetic potential. Track lean muscle gains without the guesswork.”; “Start Free Trial”                                      |     2 |
-| `apps/web/src/components/LandingPageConversionSections.tsx` | “Start Free Trial”; `{APP_CONFIG.trialLengthDays} days free. Then $`; “3-Day Free Trial”; “Start 3-Day Free Trial”; “3-day free trial” |     5 |
-| `apps/web/src/components/Prefooter.tsx`                     | “Start Free Trial”                                                                                                                     |     1 |
-| `apps/web/src/constants/app.ts`                             | Trial-length text derived from `proPlan.trialDays`, ending in “-day free trial”                                                        |     1 |
-| `apps/web/src/app/settings/subscription/page.tsx`           | “Free Trial”; remaining-days sentence describing “your free trial”                                                                     |     2 |
+TIM-335 deleted `LandingPage.tsx`, `LandingPageConversionSections.tsx` and
+`Prefooter.tsx`, which no route rendered. Their eight statements and baseline
+allowances are gone, and the table lists only the remaining sources.
+
+| Source                                            | Existing statements for copy-owner disposition                                  | Count |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- | ----: |
+| `apps/web/src/constants/app.ts`                   | Trial-length text derived from `proPlan.trialDays`, ending in “-day free trial” |     1 |
+| `apps/web/src/app/settings/subscription/page.tsx` | “Free Trial”; remaining-days sentence describing “your free trial”              |     2 |
 
 LYB-230 also identifies “fitness journey” in `signup/page.tsx` and
 `signin/page.tsx`. Those phrases remain unchanged for the copy owner; they are

@@ -428,3 +428,36 @@ struct HomeV2RangePicker: View {
         .padding(.top, HomeV2Tokens.Space.tight)
     }
 }
+
+/// Progress owns its layout. Today's picker retains its existing spacing and scroll behavior.
+struct ProgressRanges: View {
+    @Binding var range: TimeRange
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        if size.isAccessibilitySize {
+            HomeV2RangePicker(range: $range, scrollsHorizontally: true)
+        } else {
+            HStack(spacing: 0) {
+                ForEach(HomeV2TrendPolicy.visibleRanges, id: \.self) { item in
+                    if item != .month1 { Spacer(minLength: 0) }
+                    Button {
+                        range = item
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.footnote.weight(item == range ? .semibold : .medium))
+                            .foregroundStyle(item == range ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(item.rawValue) range")
+                    .accessibilityAddTraits(item == range ? .isSelected : [])
+                    .accessibilityIdentifier("home_v2_range_\(item.rawValue)")
+                }
+            }
+            // A plain stack hands its identifier to its children, which would hide each range's own.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home_v2_range_selector")
+        }
+    }
+}

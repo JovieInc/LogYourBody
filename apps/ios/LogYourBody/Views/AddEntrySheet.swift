@@ -68,6 +68,10 @@ enum NativeSheetPresentationPolicy {
         surface == .camera || surface == .progressPhotoAttach
     }
 
+    static func canSubmitAddEntry(canSave: Bool, isSaving: Bool, isProcessing: Bool) -> Bool {
+        canSave && !isSaving && !isProcessing
+    }
+
     static func canDismissAddEntry(isSaving: Bool, isProcessing: Bool) -> Bool {
         PhotoUploadBatchPolicy.canDismiss(isSaving: isSaving, isProcessing: isProcessing)
     }
@@ -172,8 +176,6 @@ struct AddEntrySheet: View {
     @State var bodyFat: String = ""
     @State var bodyFatMethod: String?
     @State var bodyFatError: String?
-    @State var isBodyFatFieldEditing = false
-    @State var accessibleBodyFatDateExpanded = false
 
     // Photo entry
     @State var selectedPhotos: [AppPhotoAsset] = []
@@ -205,10 +207,30 @@ struct AddEntrySheet: View {
     @State var showError = false
     @State var errorMessage = ""
     @State var isSavingEntry = false
+    #if DEBUG
+    @State var failFirstWeightSave = ProcessInfo.processInfo.arguments.contains("-lybUITestFailFirstWeightSave")
+    #endif
     @State var showDeletePhotosPrompt = false
     @State var sheetDetent = NativeSheetPresentationPolicy.initialDetent(for: .addEntry)
     @AppStorage(Constants.deletePhotosAfterImportKey) var deletePhotosAfterImport = false
     @AppStorage(Constants.hasPromptedDeletePhotosKey) var hasPromptedDeletePhotos = false
+
+    // Check-in (LYB-433)
+    @State var checkInPanel = CheckInPanel.keypad
+    @State var checkInSaveFailed = false
+    @State var checkInHistory = CheckInHistoryStore()
+    @State var checkInMonth: CheckInCalendarMonth?
+    @State var weightIsPristine = true
+    @State var bodyFatIsPristine = true
+    @State var bodyFatMethodIsFromLastTime = false
+    @State var bodyFatMethodTouched = false
+    @State var glp1DoseIsPristine = true
+    @State var glp1TypesDose = false
+    @State var glp1ShowingMedicines = false
+    @State var glp1PendingMedicine: String?
+    /// A medicine chosen in the sheet and not written yet; Save writes it with the dose.
+    @State var glp1DraftMedication: Glp1Medication?
+    @State var glp1Derived = CheckInDoseDerived.empty
 
     // MARK: - Validation Functions
 

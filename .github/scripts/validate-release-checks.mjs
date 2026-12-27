@@ -76,7 +76,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [mode, sha, repository, releaseEvent, runsPath, requiredChecks] = process.argv.slice(2);
     const run = selectReleaseRun(JSON.parse(readFileSync(runsPath, 'utf8')), sha, repository, releaseEvent);
     if (mode === 'select') {
-      if (run) process.stdout.write(String(run.id));
+      if (run?.status === 'completed' && run.conclusion === 'success') process.stdout.write(String(run.id));
     } else if (mode === 'validate') {
       const result = validateReleaseRun(run, JSON.parse(readFileSync(0, 'utf8')), requiredChecks);
       console.log(result.detail);

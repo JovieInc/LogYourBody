@@ -232,7 +232,7 @@ extension DashboardViewLiquid {
             && !showAddEntrySheet && !showSyncDetails && !isProgressPhotoAttachPresented
             && !isPhotoTimelineSettingsPresented && !isHomeV2ViewerPresented
             && !isHomeV2ContextPresented && !isHomeV2EntriesPresented && !isHomeV2MetricProvenancePresented
-            && !isHomeV2SettingsPresented && !isHomeV2HelpPresented && !isHomeV2AllPhotosPresented
+            && !isHomeV2SettingsPresented && !isHomeV2AllPhotosPresented
             && !isShowingPhotoTimelineMenu && homeV2EditingSession == nil && !showsHomeV2UndoError
             && bodyScoreSharePayload == nil && !isHomeChatExpanded
     }

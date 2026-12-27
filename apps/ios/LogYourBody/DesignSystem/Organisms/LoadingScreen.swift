@@ -6,13 +6,31 @@ import SwiftUI
 
 // MARK: - LoadingScreen Organism
 
-/// Splash B (splash-b-everywhere-v1): a tiny centered cream mark on an empty
-/// night field. No type, no hero, no wordmark. Progress is a 2pt hairline the
-/// width of the mark so launch still reads as returning to data.
+/// LaunchScreen.storyboard uses the same square and 0.48 times the root view's centerY.
 enum SplashBGeometry {
-    static let markSize: CGFloat = 32
+    static let markSize: CGFloat = 72
     static let progressHeight: CGFloat = 2
     static let progressWidth: CGFloat = markSize
+
+    static func centerY(screenHeight: CGFloat) -> CGFloat {
+        screenHeight * 0.24
+    }
+
+    static func fits(centerY: CGFloat, availableHeight: CGFloat) -> Bool {
+        centerY >= markSize / 2 && centerY + markSize / 2 <= availableHeight
+    }
+}
+
+struct LaunchMark: View {
+    var body: some View {
+        Image("LaunchMark")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: SplashBGeometry.markSize, height: SplashBGeometry.markSize)
+            .foregroundStyle(Color.jovieCream)
+            .accessibilityHidden(true)
+    }
 }
 
 struct LoadingScreen: View {
@@ -28,18 +46,11 @@ struct LoadingScreen: View {
     }
 
     var body: some View {
-        ZStack {
-            backgroundColor
-                .ignoresSafeArea()
-
-            VStack(spacing: JovieTokens.tightGap) {
-                Image("LaunchLogo")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: SplashBGeometry.markSize, height: SplashBGeometry.markSize)
-                    .foregroundStyle(Color.jovieCream)
-                    .accessibilityHidden(true)
+        GeometryReader { proxy in
+            let center = SplashBGeometry.centerY(screenHeight: proxy.size.height)
+            ZStack {
+                LaunchMark()
+                    .position(x: proxy.size.width / 2, y: center)
 
                 DSProgressBar(
                     progress: clampedProgress,
@@ -49,11 +60,17 @@ struct LoadingScreen: View {
                     animationDuration: JovieTokens.cinematicDuration
                 )
                 .frame(width: SplashBGeometry.progressWidth)
+                .position(
+                    x: proxy.size.width / 2,
+                    y: center + SplashBGeometry.markSize / 2 + JovieTokens.tightGap + SplashBGeometry.progressHeight / 2
+                )
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Loading your latest data")
             .accessibilityValue(loadingStatus.isEmpty ? "Your last view is ready first. Sync continues quietly." : loadingStatus)
         }
+        .background(backgroundColor)
+        .ignoresSafeArea()
         .onAppear {
             checkCompletion()
         }

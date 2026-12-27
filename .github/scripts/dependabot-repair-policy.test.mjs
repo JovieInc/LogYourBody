@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { CONFLICT_EXIT } from './dependabot-pr-repair.mjs';
 import { assertDataOnlyConfig, repairEnvironment, trustedPin } from './dependabot-repair-policy.mjs';
 
 const source = resolve(import.meta.dirname, '../..');
@@ -148,6 +149,72 @@ test('push step scopes a synthetic masked header to Git environment without cred
   assert.deepEqual(captured.keys, ['credential.helper', 'http.extraheader', 'http.extraheader']);
   assert.deepEqual(captured.values, ['', '', `Authorization: Basic ${encoded}`]);
   assert.ok(result.stdout.includes(`::add-mask::${encoded}`));
+});
+
+test('push step leaves a queued branch to the merge queue and still fails on any other refusal', t => {
+  const workflow = readFileSync(join(source, '.github/workflows/dependabot-pr-repair.yml'), 'utf8');
+  const step = workflow.split('      - name: Push prepared repairs\n')[1].split('      - name: Fail loudly')[0];
+  const shell = step.split('        run: |\n')[1].split('\n').map(line => line.slice(10)).join('\n');
+  const push = refusals => {
+    const root = mkdtempSync(join(tmpdir(), 'lyb-push-queued-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const bin = join(root, 'bin'); mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), `#!${process.execPath}\nconst refusals = ${JSON.stringify(refusals)};\nconst n = process.argv.at(-1).split('/').at(-1);\nif (refusals[n]) { console.error(refusals[n]); process.exit(1); }\n`, { mode: 0o755 });
+    writeFileSync(join(root, 'ready.tsv'), ['1', '2'].map(n => `${n}\tdependabot/${n}\t${'a'.repeat(40)}\t${'b'.repeat(40)}\n`).join(''));
+    const result = spawnSync('bash', ['-c', shell], { cwd: root, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, TOKEN: 'owned-synthetic-token', GITHUB_REPOSITORY: 'JovieInc/fixture', GITHUB_STEP_SUMMARY: join(root, 'summary') } });
+    return { ...result, summary: readFileSync(join(root, 'summary'), 'utf8') };
+  };
+  const queued = 'remote: error: GH006: Protected branch update failed for refs/heads/dependabot/1.\nremote: - A pull request for this branch has been added to a merge queue. Branches that\nremote:   are queued for merging cannot be updated.';
+
+  const skipped = push({ 1: queued });
+  assert.equal(skipped.status, 0, skipped.stdout + skipped.stderr);
+  assert.match(skipped.stdout, /::notice::#1 is in the merge queue/);
+  assert.match(skipped.summary, /#1: skipped, in the merge queue\n#2: pushed/);
+
+  for (const refusal of ['remote: error: GH006: Protected branch update failed for refs/heads/dependabot/1.', '! [rejected] (non-fast-forward)']) {
+    const refused = push({ 1: refusal });
+    assert.equal(refused.status, 1);
+    assert.match(refused.stdout, /::error::#1: push of .* was refused/);
+    assert.ok(refused.stdout.includes(refusal));
+    assert.match(refused.summary, /#2: pushed/);
+  }
+});
+
+test('only a merge conflict on a draft is a warning; every other failure still fails the job', t => {
+  const workflow = readFileSync(join(source, '.github/workflows/dependabot-pr-repair.yml'), 'utf8');
+  const step = workflow.split('      - name: Prepare repairs\n')[1].split('      - name: Mint')[0];
+  const shell = step.split('        run: |\n')[1].split('\n').map(line => line.slice(10)).join('\n');
+  const sha = 'a'.repeat(40);
+  const prepare = (draft, code, message) => {
+    const root = mkdtempSync(join(tmpdir(), 'lyb-prepare-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const bin = join(root, 'bin'); mkdirSync(bin);
+    const stub = (name, body) => writeFileSync(join(bin, name), `#!${process.execPath}\n${body}\n`, { mode: 0o755 });
+    const pr = { draft, mergeable: false, mergeable_state: 'dirty', head: { ref: 'dependabot/fixture', sha } };
+    stub('gh', `console.log(process.argv.includes('--jq') ? '7' : ${JSON.stringify(JSON.stringify(pr))});`);
+    stub('git', `if (process.argv.includes('rev-parse')) console.log('${sha}');`);
+    stub('node', `console.error(${JSON.stringify(message)}); process.exit(${code});`);
+    const result = spawnSync('bash', ['-c', shell], { cwd: root, encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'JovieInc/fixture', GITHUB_OUTPUT: join(root, 'output'), GITHUB_STEP_SUMMARY: join(root, 'summary') } });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return { stdout: result.stdout, output: readFileSync(join(root, 'output'), 'utf8') };
+  };
+  const conflict = 'dependabot-pr-repair: conflicts need a lane: package.json, notes.md';
+
+  const draft = prepare(true, CONFLICT_EXIT, conflict);
+  assert.match(draft.stdout, /::warning::#7 is a draft and was skipped: .*package\.json, notes\.md/);
+  assert.doesNotMatch(draft.stdout, /::error::/);
+  assert.match(draft.output, /^failed=0$/m);
+
+  for (const [isDraft, code, message] of [
+    [false, CONFLICT_EXIT, conflict],
+    [true, 1, 'dependabot-pr-repair: repair reached files the PR never touched: notes.md'],
+    [true, 1, 'dependabot-pr-repair: repository_docs.py --write failed'],
+  ]) {
+    const failed = prepare(isDraft, code, message);
+    assert.ok(failed.stdout.includes(`::error::#7 (merge) needs a lane: ${message}`));
+    assert.doesNotMatch(failed.stdout, /::warning::/);
+    assert.match(failed.output, /^failed=1$/m);
+  }
 });
 
 test('required source CI provisions pinned Node and an isolated pnpm cache before real repair tests', () => {

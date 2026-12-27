@@ -16,8 +16,10 @@ it('composes the glass filmstrip inside the existing ruler and selection callbac
   expect(ruler).not.toMatch(/@State[^\n]*(?:selected|selection)/);
   expect(metricAxis).toContain('timeline.metrics.reversed().map(\\.photoUrl)');
   const states = read(`${home}HomeV2SystemStates.swift`);
-  expect(states).toContain('HomeV2StageReservation.size(');
-  expect(states).toContain('.homeV2ReservedStage(');
+  // Today's loading state (LYB-433) draws skeleton rows with no photo stage, so it
+  // can never size a stage of its own outside HomeV2StageReservation.
+  expect(states).toContain('struct HomeV2LoadingHome: View');
+  expect(states).not.toMatch(/photoAspectRatio|GeometryReader/);
   expect(states).not.toContain('height: geometry.size.width / HomeV2Tokens.photoAspectRatio');
   expect(
     homePhotoStageFindings(

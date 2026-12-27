@@ -28,6 +28,12 @@ updates:
         patterns:
           - 'react'
           - 'react-dom'
+      # The CLI (playwright) and the spec API (@playwright/test) must be one version, or
+      # specs register with a different runner and Nightly collects zero tests.
+      playwright:
+        patterns:
+          - 'playwright'
+          - '@playwright/test'
       # One weekly PR for every safe bump instead of one PR per package. Each bump rewrites
       # the same manifest fingerprints in docs/REPOSITORY_SOURCES.md, so separate PRs
       # conflict with each other as soon as one merges. Majors stay separate for the

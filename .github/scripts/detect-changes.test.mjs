@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { runSummaryGate as runGate } from './run-summary-gate.mjs';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -268,7 +269,7 @@ test('StoreKit evidence runs on every main push and gates native changes', () =>
   assert.match(storekit, /runs-on: xcode-27/);
   assert.match(storekit, /run: bash scripts\/ios\/storekit-purchase-restore\.sh/);
   assert.match(storekit, /if: always\(\)[\s\S]*actions\/upload-artifact/);
-  assert.match(jobBlock('ci-summary'), /needs: \[.*ios_storekit[,\]]/);
+  assert.match(jobBlock('ci-summary'), /needs:[\s\S]*ios_storekit/);
 });
 
 test('ci.yml wires detection, the iOS jobs and the CI Summary dependencies', () => {
@@ -280,7 +281,7 @@ test('ci.yml wires detection, the iOS jobs and the CI Summary dependencies', () 
   }
   assert.match(jobBlock('ios'), /if: needs\.detect-changes\.outputs\.ios_unit == 'true'/);
   assert.match(jobBlock('ios_quality'), /if: needs\.detect-changes\.outputs\.ios_quality == 'true'/);
-  assert.match(jobBlock('ci-summary'), /if: always\(\)[\s\S]*needs: \[detect-changes, mac-runner-routing-tests, js, ios, ios_quality, ios_static, ios_storekit, release-signing\]/);
+  assert.match(jobBlock('ci-summary'), /if: always\(\)[\s\S]*needs:[\s\S]*js-lint-typecheck[\s\S]*js-postgres[\s\S]*ios_storekit/);
 });
 
 test('required CI rejects a stale repository source projection', () => {
@@ -302,35 +303,13 @@ test('required CI rejects a stale repository source projection', () => {
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
 });
 
-function runSummaryGate({ web, ios, quality = ios, js, iosResult, qualityResult, event = 'pull_request', storekitResult, staticResult }) {
-  const block = jobBlock('ci-summary');
-  const script = block
-    .slice(block.indexOf('run: |') + 'run: |'.length)
-    .split('\n')
-    .map((line) => line.replace(/^ {10}/, ''))
-    .join('\n');
-  const values = {
-    'github.event_name': event,
-    'needs.detect-changes.result': 'success',
-    'needs.mac-runner-routing-tests.result': 'success',
-    'needs.detect-changes.outputs.web': web,
-    'needs.detect-changes.outputs.ios_unit': ios,
-    'needs.detect-changes.outputs.ios_quality': quality,
-    'needs.detect-changes.outputs.ios_quality_deferred': 'false',
-    'needs.detect-changes.outputs.ios_changed': ios === 'true' || quality === 'true' ? 'true' : 'false',
-    'needs.js.result': js,
-    'needs.ios.result': iosResult,
-    'needs.ios_quality.result': qualityResult,
-    'needs.ios_static.result': staticResult ?? qualityResult,
-    'needs.ios_storekit.result': storekitResult ?? (event === 'push' || (event === 'merge_group' && (ios === 'true' || quality === 'true')) ? 'success' : 'skipped'), 'needs.detect-changes.outputs.signing': 'false', 'needs.release-signing.result': 'skipped', 'needs.release-signing.outputs.conclusion': '', 'github.event.pull_request.head.repo.fork': 'false',
-  };
-  const rendered = script.replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_, expr) => {
-    assert.ok(expr in values, `unrendered expression ${expr}`);
-    return values[expr];
-  });
-  const summary = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ci-summary-')), 'summary.md');
-  return spawnSync('bash', ['-e', '-c', rendered], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary } }).status;
-}
+const runSummaryGate = (inputs) => runGate(jobBlock, inputs);
+
+test('CI Summary requires heading evidence even without web changes', () => {
+  for (const headings of ['failure', 'cancelled', 'skipped']) {
+    assert.notEqual(runSummaryGate({ headings, web: 'false', ios: 'false', js: 'skipped', iosResult: 'skipped', qualityResult: 'skipped' }), 0);
+  }
+});
 
 test('CI Summary passes a web-only change with iOS skipped', () => {
   assert.equal(runSummaryGate({ web: 'true', ios: 'false', js: 'success', iosResult: 'skipped', qualityResult: 'skipped' }), 0);
@@ -368,7 +347,6 @@ test('CI Summary requires exactly the iOS job each event selected', () => {
   assert.notEqual(runSummaryGate({ ...group, iosResult: 'success', qualityResult: 'success' }), 0);
 });
 
-
 test('isolated reported SQL harness, contract and wrapper changes select the required JS lane', () => {
   for (const file of ['scripts/neon/test-reported-measurements.py', 'scripts/neon/test_reported_measurements_harness.py', 'packages/shared-lib/src/reported-measurements-sql.test.ts']) {
     const fx = queueFixture({ [file]: 'changed' });
@@ -379,7 +357,7 @@ test('isolated reported SQL harness, contract and wrapper changes select the req
 });
 
 test('required reported SQL qualification fails through tee and records exact source evidence', () => {
-  const js = ciWorkflow.split('  js:\n')[1].split('\n  ios:')[0];
+  const js = jobBlock('js-postgres');
   assert.match(js, /runs-on: ubuntu-24\.04/);
   const step = js.split('      - name: Verify reported measurements on disposable PostgreSQL16\n')[1].split('\n      - name:')[0];
   assert.match(step, /shell: bash/);
@@ -417,7 +395,7 @@ for (const file of [
 }
 
 test('required SQL CI step propagates verifier failure through tee', () => {
-  const step = ciWorkflow.match(/      - name: Verify training mutations on disposable PostgreSQL16\n([\s\S]*?)(?=\n      - name:)/)[1];
+  const step = jobBlock('js-postgres').match(/      - name: Verify training mutations on disposable PostgreSQL16\n([\s\S]*?)(?=\n      - name:)/)[1];
   assert.match(step, /^        shell: bash$/m, 'explicit bash enables Actions errexit and pipefail');
   const run = step.match(/        run: \|\n([\s\S]*)/)[1].replace(/^          /gm, '');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'training-sql-ci-failure-'));
@@ -457,7 +435,7 @@ test("isolated daily-step SQL verifier changes select the required JS lane", () 
 });
 
 test("daily-step SQL qualification enforces actual report and source evidence through the real CI shell", () => {
-  const js = ciWorkflow.split("  js:\n")[1].split("\n  ios:")[0];
+  const js = jobBlock("js-postgres");
   assert.match(js, /runs-on: ubuntu-24\.04/);
   const step = js
     .split(

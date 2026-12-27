@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { env, resolver, sourceMapFixture } from './resolve-repository-docs.test.mjs';
+import { env, resolver, sourceMapFixture } from './resolve-repository-docs-fixtures.test-support.mjs';
 
 function mergedDependencyProjection(t) {
   const root = mkdtempSync(join(tmpdir(), 'lyb-merged-dependency-'));

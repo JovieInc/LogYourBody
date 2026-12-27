@@ -6,8 +6,6 @@ import CoreGraphics
 import Foundation
 
 enum PaidAppSurface: Equatable {
-    case weightLoggerMVP
-    case legacyFullDashboardBeta
     case photoTimelineHUD
 }
 
@@ -51,7 +49,8 @@ enum HomeChatChromePolicy {
         translationY: CGFloat,
         startX: CGFloat,
         isOnStats: Bool,
-        isChatExpanded: Bool
+        isChatExpanded: Bool,
+        hasMenu: Bool = true
     ) -> HomeSwipeDestination {
         guard abs(translationX) > swipeMinimumDistance,
               abs(translationX) > abs(translationY) else {
@@ -59,8 +58,9 @@ enum HomeChatChromePolicy {
         }
 
         // Founder IA contract (LYB-88): from Home, right opens Stats and left opens
-        // the sidebar. Stats reverses with a left swipe. Expanded chat keeps the
-        // right-swipe collapse gesture rather than navigating underneath the chat.
+        // the menu where there is one (Home v2 has none, LYB-433). Stats reverses
+        // with a left swipe. Expanded chat keeps the right-swipe collapse gesture
+        // rather than navigating underneath the chat.
         if translationX > 0, isChatExpanded {
             return .collapseChat
         }
@@ -73,7 +73,7 @@ enum HomeChatChromePolicy {
             return .home
         }
 
-        if translationX < 0, !isOnStats {
+        if translationX < 0, !isOnStats, hasMenu {
             return .menu
         }
 
@@ -189,44 +189,5 @@ enum ComposerLoggingPrototypePolicy {
         // Release cannot turn the hidden logging prototype back on.
         _ = isGateEnabled
         return false
-    }
-}
-
-enum PaidWeightLoggerMVPPolicy {
-    static func validationMessage(weightText: String, unit: String) -> String? {
-        let trimmed = weightText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        do {
-            _ = try ValidationService.shared.validateWeight(trimmed, unit: unit)
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    static func canSaveWeight(weightText: String, unit: String, isSaving: Bool) -> Bool {
-        let trimmed = weightText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isSaving else { return false }
-        return validationMessage(weightText: trimmed, unit: unit) == nil
-    }
-
-    static func syncStatusText(status: RealtimeSyncManager.SyncStatus, pendingCount: Int) -> String {
-        switch status {
-        case .syncing:
-            return "Syncing"
-        case .success:
-            return "Synced"
-        case .error:
-            return "Sync needs retry"
-        case .offline:
-            return pendingCount > 0 ? "Saved offline" : "Offline"
-        case .idle:
-            return pendingCount > 0 ? "Pending sync" : "Synced"
-        }
-    }
-
-    static func savedConfirmationText(isOnline: Bool) -> String {
-        isOnline ? "Saved locally. Pending sync." : "Saved locally. Will sync when online."
     }
 }

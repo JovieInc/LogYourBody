@@ -110,6 +110,7 @@ export const neonUserDirectory: UserDirectoryPort = {
       `update public.app_users
        set profile_data = profile_data || $2::jsonb,
            display_name = coalesce($3, display_name),
+           avatar_url = coalesce($8, avatar_url),
            onboarding_completed_at = case
              when $4::boolean then coalesce(onboarding_completed_at, now())
              else onboarding_completed_at
@@ -131,6 +132,7 @@ export const neonUserDirectory: UserDirectoryPort = {
         update.acceptLegal === true,
         update.termsVersion || null,
         update.privacyVersion || null,
+        update.avatarUrl || null,
       ],
     )) as AppUserRow[];
     if (!rows[0]) throw new Error('Product user does not exist');
