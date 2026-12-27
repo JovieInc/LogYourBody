@@ -53,7 +53,7 @@ final class ProfilePhotoUploader {
         guard ownsSession(ownership), let token = await accessTokenProvider(), ownsSession(ownership) else {
             throw ProfilePhotoUploadError.notAuthenticated
         }
-        guard let imageData = Self.prepareImageForUpload(image) else {
+        guard let imageData = await Self.prepareImageForUpload(image) else {
             throw ProfilePhotoUploadError.imageConversionFailed
         }
         let ticket = try await requestTicket(token: token, byteSize: imageData.count)
@@ -73,17 +73,13 @@ final class ProfilePhotoUploader {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "contentType": "image/jpeg",
-            "byteSize": byteSize
-        ])
+        request.httpBody = try await Self.ticketRequestBody(byteSize: byteSize)
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ProfilePhotoUploadError.invalidResponse }
         if http.statusCode == 401 { throw ProfilePhotoUploadError.notAuthenticated }
         if http.statusCode == 503 {
-            let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            if let message = object?["message"] as? String, !message.isEmpty {
+            if let message = await Self.storageUnavailableMessage(from: data) {
                 throw ProfilePhotoUploadError.uploadFailed(message)
             }
             throw ProfilePhotoUploadError.uploadFailed("Profile photo cloud storage is not available.")
@@ -93,7 +89,7 @@ final class ProfilePhotoUploader {
                 "The photo could not be uploaded. Check your connection and try again."
             )
         }
-        return try ProfilePhotoUploadTicket.parse(data)
+        return try await Self.parseTicket(data)
     }
 
     private func put(ticket: ProfilePhotoUploadTicket, imageData: Data) async throws {
@@ -133,29 +129,54 @@ final class ProfilePhotoUploader {
         }
     }
 
-    private static func prepareImageForUpload(_ image: UIImage) -> Data? {
-        let orientedImage = image.fixedOrientation()
-        let maxDimension: CGFloat = 2_048
-        let size = orientedImage.size
-        var targetSize = size
-        if size.width > maxDimension || size.height > maxDimension {
-            let scale = min(maxDimension / size.width, maxDimension / size.height)
-            targetSize = CGSize(width: size.width * scale, height: size.height * scale)
-        }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        if #available(iOS 12.0, *) {
-            format.preferredRange = .extended
-        }
-        let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
-        let resizedImage = renderer.image { _ in
-            orientedImage.draw(in: CGRect(origin: .zero, size: targetSize))
-        }
-        return resizedImage.jpegData(compressionQuality: 0.85)
+    nonisolated private static func ticketRequestBody(byteSize: Int) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            try JSONSerialization.data(withJSONObject: [
+                "contentType": "image/jpeg",
+                "byteSize": byteSize
+            ])
+        }.value
+    }
+
+    nonisolated private static func storageUnavailableMessage(from data: Data) async -> String? {
+        await Task.detached(priority: .userInitiated) {
+            let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            guard let message = object?["message"] as? String, !message.isEmpty else { return nil }
+            return message
+        }.value
+    }
+
+    nonisolated private static func parseTicket(_ data: Data) async throws -> ProfilePhotoUploadTicket {
+        try await Task.detached(priority: .userInitiated) {
+            try ProfilePhotoUploadTicket.parse(data)
+        }.value
+    }
+
+    nonisolated private static func prepareImageForUpload(_ image: UIImage) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            let orientedImage = image.fixedOrientation()
+            let maxDimension: CGFloat = 2_048
+            let size = orientedImage.size
+            var targetSize = size
+            if size.width > maxDimension || size.height > maxDimension {
+                let scale = min(maxDimension / size.width, maxDimension / size.height)
+                targetSize = CGSize(width: size.width * scale, height: size.height * scale)
+            }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1.0
+            if #available(iOS 12.0, *) {
+                format.preferredRange = .extended
+            }
+            let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+            let resizedImage = renderer.image { _ in
+                orientedImage.draw(in: CGRect(origin: .zero, size: targetSize))
+            }
+            return resizedImage.jpegData(compressionQuality: 0.85)
+        }.value
     }
 }
 
-private struct ProfilePhotoUploadTicket {
+private struct ProfilePhotoUploadTicket: Sendable {
     let uploadURL: URL
     let uploadMethod: String
     let uploadHeaders: [String: String]
