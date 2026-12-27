@@ -541,6 +541,10 @@ struct LogYourBodyApp: App {
         // the HomeV2 fixture arguments that force a particular rollout state.
         let usesEmptyHomeData = arguments.contains(HomeV2Policy.emptyFixtureArgument) ||
             arguments.contains("-lybUITestPhotoTimelineEmptyFixture")
+        // The plans sit over the person's own Today.
+        if usesPaywallPlansFixture {
+            await seedFullDashboardUITestFixtureData(userId: userId, photoURL: nil)
+        }
         if usesPhotoTimelineHUDFixture && !usesEmptyHomeData {
             let usesPhotoData = arguments.contains(HomeV2Policy.photoFixtureArgument) ||
                 arguments.contains("-lybUITestPhotoTimelinePhotoFixture")

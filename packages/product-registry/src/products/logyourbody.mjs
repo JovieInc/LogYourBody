@@ -436,8 +436,8 @@ export const logYourBody = {
       invalidEmail: 'Enter a valid email address.',
     },
     paywall: {
-      title: 'Keep the answer current.',
-      subtitle: 'Your first score is ready. Pro keeps it updated as new measurements and photos arrive.',
+      title: 'Keep this going',
+      subtitle: 'Every weigh-in, scan and photo in one place.',
       valueProposition: 'Track weight, body fat, FFMI, and honest visual change with one private history.',
     },
   },

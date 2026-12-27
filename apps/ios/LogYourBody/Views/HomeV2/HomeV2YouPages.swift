@@ -194,7 +194,6 @@ struct HomeV2YouPlanPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isShowingPaywall) {
             PaywallView()
-                .environmentObject(AuthManager.shared)
                 .environmentObject(SubscriptionManager.shared)
         }
         .accessibilityElement(children: .contain)

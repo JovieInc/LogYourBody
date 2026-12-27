@@ -30,4 +30,15 @@ extension XCUIApplication {
             "Close dismisses the You page", file: file, line: line
         )
     }
+
+    /// With no plan, Close on the plans leads to the You page.
+    func openYouPageFromPlans(file: StaticString = #filePath, line: UInt = #line) {
+        let close = buttons["paywall_close_button"]
+        XCTAssertTrue(close.waitForExistence(timeout: 15), "The plans have a Close control", file: file, line: line)
+        close.tap()
+        XCTAssertTrue(
+            descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8),
+            "Close opens the You page", file: file, line: line
+        )
+    }
 }

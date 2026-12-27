@@ -201,3 +201,143 @@ func periodTypeName(_ periodType: PeriodType) -> String {
         }
     }
 }
+
+struct PaywallPackageDisplay: Identifiable, Equatable {
+    let id: String
+    let packageIdentifier: String
+    let productIdentifier: String
+    let planTitle: String
+    let localizedPrice: String
+    let billingPeriod: String
+    let summaryText: String
+    /// Only when Apple returns a free trial and this person can still get it.
+    let trial: PaywallTrial?
+    let accessibilityIdentifierSuffix: String
+}
+
+/// A free trial as Apple returns it: three of `day`, one of `week`.
+struct PaywallTrial: Equatable, Sendable {
+    enum Unit: String, Sendable {
+        case day, week, month, year
+
+        var calendarComponent: Calendar.Component {
+            switch self {
+            case .day: .day
+            case .week: .weekOfYear
+            case .month: .month
+            case .year: .year
+            }
+        }
+    }
+
+    let count: Int
+    let unit: Unit
+
+    init?(count: Int, unit: Unit) {
+        guard count > 0 else { return nil }
+        self.count = count
+        self.unit = unit
+    }
+
+    init?(discount: StoreProductDiscount?) {
+        guard let discount, discount.paymentMode == .freeTrial else { return nil }
+        let unit: Unit
+        switch discount.subscriptionPeriod.unit {
+        case .day: unit = .day
+        case .week: unit = .week
+        case .month: unit = .month
+        case .year: unit = .year
+        @unknown default: return nil
+        }
+        self.init(count: discount.subscriptionPeriod.value * discount.numberOfPeriods, unit: unit)
+    }
+
+    /// "3 days free"
+    var text: String { "\(count) \(unit.rawValue)\(count == 1 ? "" : "s") free" }
+
+    func end(from start: Date, calendar: Calendar) -> Date? {
+        calendar.date(byAdding: unit.calendarComponent, value: count, to: start)
+    }
+}
+
+/// The words around a plan. Every price and trial in them comes from Apple.
+enum PaywallCopy {
+    static let endedTitle = "Your Pro plan has ended"
+    static let unavailableTitle = "Plans didn’t load"
+    static let unavailableDetail = "Check your connection, then try again. Everything you logged is safe."
+
+    static func endedDetail(loggedDays: Int?) -> String {
+        switch loggedDays {
+        case .some(let days) where days > 1: "Your \(days.formatted()) days are still here."
+        case .some(1): "Your first day is still here."
+        default: "Everything you logged is still here."
+        }
+    }
+
+    static func purchaseTitle(planTitle: String, trial: PaywallTrial?) -> String {
+        if let trial { return "Start \(trial.count)-\(trial.unit.rawValue) free trial" }
+        return "Subscribe \(planTitle.lowercased())"
+    }
+
+    static func terms(
+        price: String,
+        billingPeriod: String,
+        trial: PaywallTrial?,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        let renews = "Renews until you cancel."
+        guard !billingPeriod.isEmpty else { return "\(price). \(renews)" }
+        guard let end = trial?.end(from: now, calendar: calendar) else {
+            return "\(price) today, then every \(billingPeriod).\n\(renews)"
+        }
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let day = end.formatted(style.month(.abbreviated).day())
+        return "Free until \(day), then \(price) a \(billingPeriod).\n\(renews)"
+    }
+}
+
+enum PaywallSavingsPolicy {
+    static func monthlyEquivalent(annualPrice: Decimal) -> NSDecimalNumber? {
+        let annual = NSDecimalNumber(decimal: annualPrice)
+        guard annual.compare(NSDecimalNumber.zero) == .orderedDescending else {
+            return nil
+        }
+
+        return annual.dividing(by: NSDecimalNumber(value: 12))
+    }
+
+    static func savingsPercent(monthlyPrice: Decimal, annualPrice: Decimal) -> Int? {
+        let monthly = NSDecimalNumber(decimal: monthlyPrice)
+        let annual = NSDecimalNumber(decimal: annualPrice)
+
+        guard monthly.compare(NSDecimalNumber.zero) == .orderedDescending,
+              annual.compare(NSDecimalNumber.zero) == .orderedDescending else {
+            return nil
+        }
+
+        let fullYearAtMonthlyPrice = monthly.multiplying(by: NSDecimalNumber(value: 12))
+        guard fullYearAtMonthlyPrice.compare(annual) == .orderedDescending else {
+            return nil
+        }
+
+        let rawPercent = fullYearAtMonthlyPrice
+            .subtracting(annual)
+            .dividing(by: fullYearAtMonthlyPrice)
+            .multiplying(by: NSDecimalNumber(value: 100))
+
+        let roundedPercent = rawPercent.rounding(
+            accordingToBehavior: NSDecimalNumberHandler(
+                roundingMode: .plain,
+                scale: 0,
+                raiseOnExactness: false,
+                raiseOnOverflow: false,
+                raiseOnUnderflow: false,
+                raiseOnDivideByZero: false
+            )
+        )
+
+        return max(roundedPercent.intValue, 0)
+    }
+}

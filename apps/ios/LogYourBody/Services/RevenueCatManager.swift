@@ -33,65 +33,6 @@ struct CachedPaywallOfferingDisplay: Codable, Equatable {
     }
 }
 
-struct PaywallPackageDisplay: Identifiable, Equatable {
-    let id: String
-    let packageIdentifier: String
-    let productIdentifier: String
-    let planTitle: String
-    let localizedPrice: String
-    let billingPeriod: String
-    let billingPeriodSuffix: String
-    let summaryText: String
-    let trialText: String?
-    let savingsBadgeText: String?
-    let purchaseButtonTitle: String
-    let accessibilityIdentifierSuffix: String
-}
-
-enum PaywallSavingsPolicy {
-    static func monthlyEquivalent(annualPrice: Decimal) -> NSDecimalNumber? {
-        let annual = NSDecimalNumber(decimal: annualPrice)
-        guard annual.compare(NSDecimalNumber.zero) == .orderedDescending else {
-            return nil
-        }
-
-        return annual.dividing(by: NSDecimalNumber(value: 12))
-    }
-
-    static func savingsPercent(monthlyPrice: Decimal, annualPrice: Decimal) -> Int? {
-        let monthly = NSDecimalNumber(decimal: monthlyPrice)
-        let annual = NSDecimalNumber(decimal: annualPrice)
-
-        guard monthly.compare(NSDecimalNumber.zero) == .orderedDescending,
-              annual.compare(NSDecimalNumber.zero) == .orderedDescending else {
-            return nil
-        }
-
-        let fullYearAtMonthlyPrice = monthly.multiplying(by: NSDecimalNumber(value: 12))
-        guard fullYearAtMonthlyPrice.compare(annual) == .orderedDescending else {
-            return nil
-        }
-
-        let rawPercent = fullYearAtMonthlyPrice
-            .subtracting(annual)
-            .dividing(by: fullYearAtMonthlyPrice)
-            .multiplying(by: NSDecimalNumber(value: 100))
-
-        let roundedPercent = rawPercent.rounding(
-            accordingToBehavior: NSDecimalNumberHandler(
-                roundingMode: .plain,
-                scale: 0,
-                raiseOnExactness: false,
-                raiseOnOverflow: false,
-                raiseOnUnderflow: false,
-                raiseOnDivideByZero: false
-            )
-        )
-
-        return max(roundedPercent.intValue, 0)
-    }
-}
-
 enum RevenueCatSubscriptionAnalyticsPhase: String {
     case none
     case trial
@@ -223,12 +164,19 @@ protocol RevenueCatPurchasesProtocol: AnyObject {
     func logOut() async throws
     func customerInfo(entitlementID: String, read: RevenueCatCustomerInfoRead) async throws -> RevenueCatCustomerSnapshot
     func offerings() async throws -> Offerings
+    /// Products whose introductory offer this person can still get, per Apple.
+    func trialEligibleProductIDs(for products: [StoreProduct]) async -> Set<String>
     func purchase(
         package: Package,
         entitlementID: String,
         verifiesOutcome: Bool
     ) async throws -> RevenueCatCustomerSnapshot
     func restorePurchases(entitlementID: String) async throws -> RevenueCatCustomerSnapshot
+}
+
+extension RevenueCatPurchasesProtocol {
+    /// Without an answer from Apple, no trial is shown.
+    func trialEligibleProductIDs(for products: [StoreProduct]) async -> Set<String> { [] }
 }
 
 @MainActor
@@ -299,6 +247,15 @@ final class LiveRevenueCatPurchasesClient: RevenueCatPurchasesProtocol {
         try await Purchases.shared.offerings()
     }
 
+    func trialEligibleProductIDs(for products: [StoreProduct]) async -> Set<String> {
+        var eligible: Set<String> = []
+        for product in products where product.introductoryDiscount != nil {
+            let status = await Purchases.shared.checkTrialOrIntroDiscountEligibility(product: product)
+            if status == .eligible { eligible.insert(product.productIdentifier) }
+        }
+        return eligible
+    }
+
     func purchase(
         package: Package,
         entitlementID: String,
@@ -361,6 +318,9 @@ class RevenueCatManager: NSObject, ObservableObject {
 
     /// Available offerings (products) from RevenueCat
     @Published var currentOffering: Offering?
+
+    /// Set before `currentOffering`, whose change redraws the plans.
+    var trialEligibleProductIDs: Set<String> = []
 
     /// Loading state for purchases
     @Published var isPurchasing: Bool = false
@@ -484,6 +444,8 @@ class RevenueCatManager: NSObject, ObservableObject {
     #if DEBUG
     /// Keeps the paywall unavailable-state fixture deterministic without touching production purchase paths.
     var shouldForceOfferingsUnavailableForUITests = false
+    /// The trial the plans fixture shows; test products carry no offer.
+    var trialForUITests: PaywallTrial?
     #endif
 
     // MARK: - Initialization

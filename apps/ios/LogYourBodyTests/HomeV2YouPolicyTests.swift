@@ -39,6 +39,18 @@ final class HomeV2YouPolicyTests: XCTestCase {
         XCTAssertTrue(BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: 2, arguments: []))
     }
 
+    func testWithNoPlanThePageKeepsOnlyTheAccountRows() {
+        let accountOnly = HomeV2YouAvailability(showsPhotoImport: true, isAccountOnly: true)
+        let sections = HomeV2YouPolicy.visibleSections(availability: accountOnly)
+        XCTAssertEqual(sections.map(\.title), ["Plan", "Data", "Account"])
+        XCTAssertEqual(
+            sections.flatMap { HomeV2YouPolicy.rows(in: $0, availability: accountOnly) },
+            [.plan, .restorePurchases, .export, .activeSessions, .help, .legal, .deleteAccount]
+        )
+        let everything = HomeV2YouAvailability(showsPhotoImport: true)
+        XCTAssertEqual(HomeV2YouPolicy.visibleSections(availability: everything), HomeV2YouPolicy.sections)
+    }
+
     func testRowsKeepTheSettingsIdentifiersUITestsUse() {
         XCTAssertEqual(HomeV2YouRow.birthday.identifier, "settings_profile_date_of_birth_row")
         XCTAssertEqual(HomeV2YouRow.height.identifier, "settings_profile_height_row")
@@ -65,7 +77,7 @@ final class HomeV2YouPolicyTests: XCTestCase {
         let renewal = utc.date(from: DateComponents(year: 2_027, month: 12, day: 23, hour: 12))!
         let locale = Locale(identifier: "en_US")
         XCTAssertEqual(HomeV2YouPolicy.planTitle(isSubscribed: true), "Pro")
-        XCTAssertEqual(HomeV2YouPolicy.planTitle(isSubscribed: false), "Free")
+        XCTAssertEqual(HomeV2YouPolicy.planTitle(isSubscribed: false), "No plan")
         XCTAssertEqual(
             HomeV2YouPolicy.planDetail(isSubscribed: true, isTrial: false, willRenew: true, expiration: renewal,
                                        calendar: utc, locale: locale),

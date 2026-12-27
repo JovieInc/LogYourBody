@@ -122,6 +122,7 @@ extension RevenueCatManager {
             }
 
             updateSubscriptionStatus(customer: customer)
+            trialEligibleProductIDs = []
             isPurchasing = false
 
             if verifiesOutcome && !isSubscribed {

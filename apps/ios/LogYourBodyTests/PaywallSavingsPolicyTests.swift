@@ -134,4 +134,55 @@ final class PaywallSavingsPolicyTests: XCTestCase {
         XCTAssertFalse(NativeSheetPresentationPolicy.usesCustomGrabber(.paywallLegal))
         XCTAssertTrue(NativeSheetPresentationPolicy.usesNativeNavigationChrome(.paywallLegal))
     }
+
+    // MARK: - Words around a plan: what Apple returned, never a typed-in trial
+
+    private let locale = Locale(identifier: "en_US")
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return calendar
+    }
+
+    func testTrialNamesItsLengthAndTheDayItEnds() throws {
+        let now = Date(timeIntervalSince1970: 1_798_329_600) // Dec 27, 2026
+        let threeDays = try XCTUnwrap(PaywallTrial(count: 3, unit: .day))
+        let oneWeek = try XCTUnwrap(PaywallTrial(count: 1, unit: .week))
+
+        XCTAssertEqual(PaywallCopy.purchaseTitle(planTitle: "Yearly", trial: threeDays), "Start 3-day free trial")
+        XCTAssertEqual(PaywallCopy.purchaseTitle(planTitle: "Yearly", trial: oneWeek), "Start 1-week free trial")
+        XCTAssertEqual(threeDays.text, "3 days free")
+        XCTAssertEqual(oneWeek.text, "1 week free")
+        XCTAssertEqual(
+            PaywallCopy.terms(price: "$69.99", billingPeriod: "year", trial: threeDays, now: now, calendar: utc, locale: locale),
+            "Free until Dec 30, then $69.99 a year.\nRenews until you cancel."
+        )
+        XCTAssertEqual(
+            PaywallCopy.terms(price: "9,99 €", billingPeriod: "month", trial: oneWeek, now: now, calendar: utc, locale: locale),
+            "Free until Jan 3, then 9,99 € a month.\nRenews until you cancel."
+        )
+    }
+
+    func testWithNoTrialTheScreenNeverMentionsOne() {
+        XCTAssertNil(PaywallTrial(count: 0, unit: .day))
+        XCTAssertNil(PaywallTrial(discount: nil))
+        XCTAssertEqual(PaywallCopy.purchaseTitle(planTitle: "Yearly", trial: nil), "Subscribe yearly")
+        XCTAssertEqual(
+            PaywallCopy.terms(price: "$69.99", billingPeriod: "year", trial: nil),
+            "$69.99 today, then every year.\nRenews until you cancel."
+        )
+    }
+
+    func testAnEndedPlanCountsTheDaysLogged() {
+        XCTAssertEqual(PaywallCopy.endedDetail(loggedDays: 214), "Your 214 days are still here.")
+        XCTAssertEqual(PaywallCopy.endedDetail(loggedDays: 1), "Your first day is still here.")
+        XCTAssertEqual(PaywallCopy.endedDetail(loggedDays: nil), "Everything you logged is still here.")
+        XCTAssertEqual(PaywallCopy.endedDetail(loggedDays: 0), "Everything you logged is still here.")
+    }
+
+    func testBackdropWithNothingLoggedStaysEmpty() {
+        let backdrop = PaywallBackdrop.build(metrics: [], userID: "user", heightCm: nil, system: .imperial)
+        XCTAssertEqual(backdrop, PaywallBackdrop())
+        XCTAssertNil(backdrop.loggedDays)
+    }
 }
