@@ -54,6 +54,7 @@ export function isMarketingPath(pathname: string | null | undefined) {
   return [
     '/about',
     '/blog',
+    '/campaign',
     '/brand',
     '/careers',
     '/changelog',

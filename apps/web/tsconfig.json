@@ -31,7 +31,8 @@
       "@/constants/*": ["./src/constants/*"],
       "@/data/*": ["./src/data/*"],
       "@/generated/*": ["./src/generated/*"],
-      "@jovie/ui/*": ["../../packages/jovie-ui/*"]
+      "@jovie/ui/*": ["../../packages/jovie-ui/*"],
+      "@jovie/campaign": ["../../packages/jovie-campaign/index.ts"]
     },
     "incremental": true
   },
