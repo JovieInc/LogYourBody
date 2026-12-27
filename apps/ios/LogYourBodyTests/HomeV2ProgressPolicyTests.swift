@@ -287,4 +287,22 @@ extension HomeV2ProgressPolicyTests {
             XCTAssertNil(ProgressComposition.make(weights: weights, fat: dates.map { reading($0, 20) }))
         }
     }
+
+    func testProgressMuscleChangeMatchesTheTwoNumbersOnScreen() throws {
+        // 21.94 reads 21.9 and 22.06 reads 22.1. The change between them is 0.2, not the rounded 0.12.
+        let data = (0..<8).map { reading($0 - 7, $0 == 7 ? 22.06 : 21.94) }
+        let summary = MetricObservationSummary(points: data, range: .month1, now: reading(0, 0).date)
+        let period = ProgressPeriod(metric: .ffmi, summary: summary, sources: [:], weightUnit: "lb", truth: false)
+        XCTAssertEqual(period.value(try XCTUnwrap(period.points.first)), "21.9")
+        XCTAssertEqual(period.value(try XCTUnwrap(period.current)), "22.1")
+        XCTAssertEqual(period.comparison(nil), "Up 0.2 in 30 days")
+    }
+
+    func testProgressCompositionUsesARealMinusSign() throws {
+        let weights = [reading(-10, 180), reading(0, 178)]
+        let result = try XCTUnwrap(ProgressComposition.make(weights: weights, fat: [reading(-10, 20), reading(0, 20)]))
+        XCTAssertEqual(result.signed(-7), "−0.7")
+        XCTAssertEqual(result.signed(73), "+7.3")
+        XCTAssertEqual(result.signed(0), "+0.0")
+    }
 }

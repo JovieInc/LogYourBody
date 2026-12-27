@@ -434,6 +434,11 @@ struct ProgressRanges: View {
     @Binding var range: TimeRange
     @Environment(\.dynamicTypeSize) private var size
 
+    /// The first and last ranges sit on the page margins.
+    private func edge(_ item: TimeRange) -> Alignment {
+        item == .month1 ? .leading : item == .all ? .trailing : .center
+    }
+
     var body: some View {
         if size.isAccessibilitySize {
             HomeV2RangePicker(range: $range, scrollsHorizontally: true)
@@ -447,7 +452,8 @@ struct ProgressRanges: View {
                         Text(item.rawValue)
                             .font(.footnote.weight(item == range ? .semibold : .medium))
                             .foregroundStyle(item == range ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
-                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                            .frame(minWidth: 44, minHeight: 44, alignment: edge(item))
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(item.rawValue) range")

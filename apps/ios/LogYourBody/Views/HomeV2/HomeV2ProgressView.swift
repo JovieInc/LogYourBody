@@ -337,13 +337,14 @@ struct HomeV2ProgressView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(period.value(point))
-                    .font(.system(size: 84, weight: .medium))
-                    .tracking(-3).lineLimit(1).minimumScaleFactor(0.2)
+                    .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: 84).weight(.semibold))
+                    .kerning(-2.5).lineLimit(1).minimumScaleFactor(0.2)
                     .accessibilityHint("\(metric.title), \(period.summary.range.accessibilityLabel)")
                     .accessibilityIdentifier("home_v2_progress_value")
                 if !period.unit.isEmpty {
-                    Text(period.unit).font(.title2)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    Text(period.unit)
+                        .font(HomeV2Tokens.Editor.display(size: metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
+                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
                         .lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
@@ -413,8 +414,8 @@ struct HomeV2ProgressView: View {
         case .weight:
             if let composition = period.composition {
                 heading("What changed", hint: "Estimated")
-                row("Lean", String(format: "%+.1f", Double(composition.lean) / 10), unit: period.unit, path: composition.leanPath)
-                row("Fat", String(format: "%+.1f", Double(composition.fat) / 10), unit: period.unit, path: composition.fatPath)
+                row("Lean", composition.signed(composition.lean), unit: period.unit, path: composition.leanPath)
+                row("Fat", composition.signed(composition.fat), unit: period.unit, path: composition.fatPath)
             }
             readings(period)
         case .bodyFat:
