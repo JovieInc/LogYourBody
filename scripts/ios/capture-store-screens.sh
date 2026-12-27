@@ -31,7 +31,6 @@ SCREENS=(
 WALKS=(
   "BuiltScreensCaptureTests/testProgressYear|today-year-a progress-body-fat-year progress-weight-year progress-ffmi-year progress-steps-year"
   "BuiltScreensCaptureTests/testProgressRanges|progress-weight-1m progress-weight-6m progress-weight-all"
-  "BuiltScreensCaptureTests/testPlans|plans-yearly plans-monthly"
   "LogYourBodyUITests/testPaywallPlansFixtureShowsMonthlyAnnualAndSavings|paywall-yearly paywall-monthly"
   "LogYourBodyUITests/testPaywallFixtureShowsRestoreAndLogoutEscapePaths|paywall-your-page"
   "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-you-scrolled"

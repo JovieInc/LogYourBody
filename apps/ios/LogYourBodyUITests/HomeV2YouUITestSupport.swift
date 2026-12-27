@@ -68,22 +68,6 @@ final class BuiltScreensCaptureTests: XCTestCase {
     }
 
     @MainActor
-    func testPlans() {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-lybUITestPaywallPlansFixture", "-lybUITestOnboardingV2Fixture",
-            "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock"
-        ]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["paywall_title"].waitForExistence(timeout: 30))
-        sleep(3)
-        keep(app, "plans-yearly")
-        app.buttons["Monthly plan"].tap()
-        sleep(1)
-        keep(app, "plans-monthly")
-    }
-
-    @MainActor
     private func openProgress() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
