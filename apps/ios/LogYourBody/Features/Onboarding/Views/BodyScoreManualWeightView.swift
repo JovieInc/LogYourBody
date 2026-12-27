@@ -8,16 +8,16 @@ enum ManualWeightEntryPolicy {
         guard !text.isEmpty else { return nil }
 
         guard let numeric = Double(text), let poundsEquivalent = poundsEquivalent(numeric, unit: unit) else {
-            return "Enter a valid number."
+            return "Enter a number"
         }
 
         guard poundsEquivalent < 70 else { return nil }
 
         switch unit {
         case .kilograms:
-            return "Enter at least 32 kg (about 70 lbs)."
+            return "Enter 32 kg or more"
         case .pounds:
-            return "Enter at least 70 lbs (about 32 kg)."
+            return "Enter 70 lb or more"
         }
     }
 
@@ -58,231 +58,110 @@ enum ManualWeightEntryPolicy {
 }
 
 struct BodyScoreManualWeightView: View {
-    @Environment(\.theme)
-    private var theme
-
-    @Environment(\.accessibilityReduceMotion)
-    private var reduceMotion
-
     @ObservedObject var viewModel: OnboardingFlowViewModel
-    @FocusState private var weightFieldFocused: Bool
-    @AccessibilityFocusState private var weightErrorFocused: Bool
-    @State private var weightError: String?
-    @State private var showWhyWeAsk = false
+    @AccessibilityFocusState private var noteFocused: Bool
+    @State private var entry = CheckInNumberEntry(text: "", isPristine: true)
+    @State private var note: String?
+    @State private var showsReasons = false
 
     var body: some View {
-        OnboardingPageTemplate(
-            title: "What’s your current weight?",
-            subtitle: "A recent value is enough. You can refine it later.",
-            onBack: { viewModel.goBack() },
-            progress: viewModel.progress(for: .manualWeight),
-            screen: .weight,
-            content: {
-                VStack(spacing: JovieTokens.sectionGap) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        OnboardingSegmentedControl(options: WeightUnit.allCases, selection: weightUnitBinding)
-
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(viewModel.weightFieldTitle)
-                                .font(OnboardingTypography.caption)
-                                .foregroundStyle(theme.colors.textSecondary)
-
-                            TextField(viewModel.weightPlaceholder, text: Binding(
-                                get: { viewModel.manualWeightText },
-                                set: { viewModel.updateManualWeightText($0) }
-                            ))
-                            .keyboardType(.decimalPad)
-                            .focused($weightFieldFocused)
-                            .submitLabel(.done)
-                            .onSubmit {
-                                weightFieldFocused = false
-                            }
-                            .onChange(of: viewModel.manualWeightText) { _, newValue in
-                                validateWeight(newValue)
-                            }
-                            .padding(.horizontal, 20)
-                            .frame(minHeight: JovieTokens.controlHeight)
-                            .systemBGlassSurface(
-                                cornerRadius: JovieTokens.controlHeight,
-                                tint: weightFieldFocused ? theme.colors.primary : theme.colors.text,
-                                tintOpacity: weightFieldFocused ? 0.07 : 0.03,
-                                borderColor: weightFieldBorderColor,
-                                borderOpacity: 1
-                            )
-                            .clipShape(Capsule(style: .continuous))
-                            .overlay(
-                                HStack {
-                                    Spacer()
-                                    Text(viewModel.weightUnit == .kilograms ? "kg" : "lb")
-                                        .font(OnboardingTypography.caption)
-                                        .foregroundStyle(theme.colors.textSecondary)
-                                        .padding(.trailing, 20)
-                                }
-                            )
-                            .accessibilityLabel(viewModel.weightFieldTitle)
-                            .accessibilityHint("Enter your most recent weight.")
-
-                            HStack(spacing: 12) {
-                                Button {
-                                    nudgeWeight(by: -stepAmount)
-                                } label: {
-                                    Image(systemName: "minus")
-                                        .font(.system(.body, design: .default).weight(.medium))
-                                        .foregroundStyle(theme.colors.text)
-                                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                                        .systemBGlassSurface(
-                                            cornerRadius: JovieTokens.controlHeight,
-                                            tint: theme.colors.text,
-                                            tintOpacity: 0.03,
-                                            borderColor: theme.colors.border,
-                                            borderOpacity: 0.55
-                                        )
-                                        .clipShape(Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .jovieTouchTarget()
-                                .accessibilityLabel("Decrease weight by \(stepDescription)")
-
-                                Button {
-                                    nudgeWeight(by: stepAmount)
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.system(.body, design: .default).weight(.medium))
-                                        .foregroundStyle(theme.colors.text)
-                                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                                        .systemBGlassSurface(
-                                            cornerRadius: JovieTokens.controlHeight,
-                                            tint: theme.colors.text,
-                                            tintOpacity: 0.05,
-                                            borderColor: theme.colors.border,
-                                            borderOpacity: 0.65
-                                        )
-                                        .clipShape(Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .jovieTouchTarget()
-                                .accessibilityLabel("Increase weight by \(stepDescription)")
-                            }
-                        }
-
-                        if let error = weightError {
-                            Text(error)
-                                .font(OnboardingTypography.caption)
-                                .foregroundStyle(theme.colors.error)
-                                .accessibilityFocused($weightErrorFocused)
-                        }
-
-                        OnboardingDisclosureLink(
-                            title: "Why we ask",
-                            isExpanded: showWhyWeAsk,
-                            action: toggleWhyWeAsk
-                        )
-
-                        if showWhyWeAsk {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Your weight and body fat percentage are used to calculate fat and lean mass.")
-                                    .font(OnboardingTypography.body)
-                                    .foregroundStyle(theme.colors.textSecondary)
-
-                                FFMIInfoLink()
-                                    .padding(.top, 2)
-                            }
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-                    }
+        SetupScreen(
+            progress: viewModel.progress(for: .manualWeight), onBack: viewModel.goBack, screen: .weight
+        ) {
+            EmptyView()
+        } content: {
+            VStack(spacing: 0) {
+                SetupQuestion(title: SetupCopy.weightTitle)
+                SetupNumberField(
+                    model: SetupNumberModel(text: entry.text),
+                    label: "Weight",
+                    spokenValue: "\(entry.text.isEmpty ? "0" : entry.text) \(isMetric ? "kilograms" : "pounds")",
+                    identifier: "body_score_onboarding_weight_value",
+                    onAdjust: nudge
+                )
+                SetupUnitPicker(
+                    choices: [
+                        .init(unit: WeightUnit.pounds, title: "lb", spoken: "Pounds", identifier: "setup_unit_lb"),
+                        .init(unit: WeightUnit.kilograms, title: "kg", spoken: "Kilograms", identifier: "setup_unit_kg")
+                    ],
+                    selection: viewModel.weightUnit,
+                    onSelect: changeUnit
+                )
+                .padding(.top, HomeV2Tokens.Space.tight)
+                if let note {
+                    SetupNote(text: note)
+                        .accessibilityFocused($noteFocused)
+                        .padding(.top, HomeV2Tokens.Space.tight)
                 }
-            },
-            footer: {
-                VStack(spacing: JovieTokens.itemGap) {
-                    if weightFieldFocused {
-                        Button {
-                            weightFieldFocused = false
-                        } label: {
-                            Text("Done")
-                                .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("body_score_weight_keyboard_done_button")
-                    }
-                    Button {
-                        viewModel.persistManualWeightEntry()
+            }
+        } footer: {
+            VStack(spacing: 0) {
+                CheckInKeypad(onPress: press)
+                SetupActionBar(
+                    quiet: SetupAction(title: SetupCopy.whyWeAsk, identifier: "body_score_onboarding_why_button") {
+                        showsReasons = true
+                    },
+                    main: SetupAction(
+                        title: SetupCopy.next, isEnabled: viewModel.canContinueWeight,
+                        identifier: "body_score_onboarding_manual_weight_continue_button"
+                    ) {
+                        viewModel.commitWeightEntry()
                         viewModel.goToNextStep()
-                    } label: {
-                        Text("Continue")
                     }
-                    .accessibilityIdentifier("body_score_onboarding_manual_weight_continue_button")
-                    .buttonStyle(OnboardingPrimaryButtonStyle())
-                    .disabled(!viewModel.canContinueWeight)
+                )
+            }
+        }
+        .onAppear { entry = CheckInNumberEntry(text: viewModel.manualWeightText, isPristine: true) }
+        .task(id: entry.text) {
+            await showNote(ManualWeightEntryPolicy.validationError(for: typed, unit: viewModel.weightUnit))
+        }
+        .sheet(isPresented: $showsReasons) {
+            SetupDrawer(
+                title: SetupCopy.whyWeAsk,
+                reasons: SetupCopy.whyReasons,
+                main: SetupAction(title: SetupCopy.gotIt, identifier: "body_score_onboarding_why_done_button") {
+                    showsReasons = false
                 }
-            }
+            )
+        }
+    }
+
+    private var isMetric: Bool { viewModel.weightUnit == .kilograms }
+
+    /// "181." while the decimals are still coming is 181.
+    private var typed: String { entry.text.hasSuffix(".") ? String(entry.text.dropLast()) : entry.text }
+
+    private func press(_ key: CheckInKey) {
+        entry.press(key)
+        viewModel.updateManualWeightText(typed)
+    }
+
+    private func changeUnit(_ unit: WeightUnit) {
+        viewModel.setWeightUnit(unit)
+        entry = CheckInNumberEntry(text: viewModel.manualWeightText, isPristine: true)
+    }
+
+    private func nudge(_ direction: Int) {
+        let step = ManualWeightEntryPolicy.stepAmount(for: viewModel.weightUnit)
+        let text = ManualWeightEntryPolicy.nudgeText(
+            currentText: typed,
+            storedValue: isMetric ? viewModel.bodyScoreInput.weight.inKilograms : viewModel.bodyScoreInput.weight.inPounds,
+            amount: Double(direction) * step
         )
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                self.weightFieldFocused = true
-            }
+        entry = CheckInNumberEntry(text: text, isPristine: true)
+        viewModel.updateManualWeightText(text)
+    }
+
+    /// Waits for a pause, so "18" on the way to "182" never reads as a mistake.
+    private func showNote(_ message: String?) async {
+        guard message != nil else {
+            note = nil
+            return
         }
-        .onChange(of: weightError) { _, error in
-            weightErrorFocused = error != nil
-        }
-    }
-
-    private var weightUnitBinding: Binding<WeightUnit> {
-        Binding(
-            get: { viewModel.weightUnit },
-            set: { viewModel.setWeightUnit($0) }
-        )
-    }
-
-    private var stepAmount: Double {
-        ManualWeightEntryPolicy.stepAmount(for: viewModel.weightUnit)
-    }
-
-    private func validateWeight(_ value: String) {
-        weightError = ManualWeightEntryPolicy.validationError(for: value, unit: viewModel.weightUnit)
-    }
-
-    private var weightFieldBorderColor: Color {
-        if weightFieldFocused {
-            return theme.colors.primary
-        }
-        return theme.colors.border.opacity(0.65)
-    }
-
-    private var stepDescription: String {
-        "\(BodyScoreManualWeightView.format(stepAmount)) \(viewModel.weightUnit == .kilograms ? "kilograms" : "pounds")"
-    }
-
-    private func toggleWhyWeAsk() {
-        if reduceMotion {
-            showWhyWeAsk.toggle()
-        } else {
-            withAnimation(theme.animation.fast) {
-                showWhyWeAsk.toggle()
-            }
-        }
-    }
-
-    private static func format(_ value: Double) -> String {
-        value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
-    }
-
-    private func nudgeWeight(by amount: Double) {
-        let storedValue: Double?
-        if viewModel.weightUnit == .kilograms {
-            storedValue = viewModel.bodyScoreInput.weight.inKilograms
-        } else {
-            storedValue = viewModel.bodyScoreInput.weight.inPounds
-        }
-
-        let formatted = ManualWeightEntryPolicy.nudgeText(
-            currentText: viewModel.manualWeightText,
-            storedValue: storedValue,
-            amount: amount
-        )
-
-        viewModel.updateManualWeightText(formatted)
-        validateWeight(formatted)
+        try? await Task.sleep(for: SetupNoteTiming.pause)
+        guard !Task.isCancelled else { return }
+        note = message
+        noteFocused = true
     }
 }
 

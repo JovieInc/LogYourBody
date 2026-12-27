@@ -102,6 +102,14 @@ enum HealthConfirmationDisplayPolicy {
         }
     }
 
+    /// One height in the person's own unit: 5′ 10″ or 178 cm.
+    static func shortHeight(centimeters: Double?, system: MeasurementSystem) -> String? {
+        guard let centimeters, centimeters > 0, HeightEntryPolicy.isRepresentableCentimeters(centimeters),
+              let inches = Int(exactly: (centimeters / 2.54).rounded()),
+              let rounded = Int(exactly: centimeters.rounded()) else { return nil }
+        return system == .metric ? "\(rounded) cm" : "\(inches / 12)′ \(inches % 12)″"
+    }
+
     /// Whole-number weight display in the requested unit.
     static func formatWeight(value: Double, unit: WeightUnit) -> String {
         let rounded = value.rounded()
@@ -142,221 +150,109 @@ enum HealthConfirmationDisplayPolicy {
 }
 
 struct BodyScoreHealthConfirmationView: View {
-    @Environment(\.theme)
-    private var theme
-
     @ObservedObject var viewModel: OnboardingFlowViewModel
 
-    private struct Metric: Identifiable {
-        let id = UUID()
+    private struct Reading: Identifiable {
         let title: String
         let value: String
-        let subtitle: String
-        let icon: String
+        var unit: String?
+        var date: Date?
+        let id: String
     }
 
     var body: some View {
-        OnboardingPageTemplate(
-            title: "Here’s what we found.",
-            subtitle: "Review the measurements we’ll use for your body composition.",
-            onBack: { viewModel.goBack() },
+        if readings.isEmpty {
+            nothingCameIn
+        } else {
+            whatCameIn
+        }
+    }
+
+    private var whatCameIn: some View {
+        SetupScreen(
             progress: viewModel.progress(for: .healthConfirmation),
-            screen: .confirmImportedData,
-            content: {
-                VStack(spacing: JovieTokens.sectionGap) {
-                    OnboardingCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            if let status = viewModel.healthKitConnectionStatusText {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.system(.body, design: .default).weight(.semibold))
-                                        .foregroundStyle(theme.colors.success)
-
-                                    Text(status)
-                                        .font(OnboardingTypography.caption)
-                                        .foregroundStyle(theme.colors.textSecondary)
-
-                                    Spacer()
-                                }
-
-                                Divider()
-                                    .overlay(theme.colors.border.opacity(0.65))
-                            }
-
-                            ForEach(metrics) { metric in
-                                HStack(alignment: .top, spacing: 12) {
-                                    Image(systemName: metric.icon)
-                                        .font(.system(.title3, design: .rounded).weight(.semibold))
-                                        .foregroundStyle(theme.colors.primary)
-                                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(metric.title.uppercased())
-                                            .font(OnboardingTypography.caption)
-                                            .foregroundStyle(theme.colors.textSecondary)
-
-                                        Text(metric.value)
-                                            .font(theme.typography.headlineLarge)
-                                            .foregroundStyle(theme.colors.text)
-                                            .fixedSize(horizontal: false, vertical: true)
-
-                                        Text(metric.subtitle)
-                                            .font(OnboardingTypography.body)
-                                            .foregroundStyle(theme.colors.textSecondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-
-                                    Spacer()
-
-                                    if metric.title != "No data" {
-                                        Button {
-                                            edit(metric: metric)
-                                        } label: {
-                                            Image(systemName: "square.and.pencil")
-                                                .font(.system(.body, design: .default).weight(.medium))
-                                                .foregroundStyle(theme.colors.primary)
-                                                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityLabel("Edit \(metric.title)")
-                                    }
-                                }
-
-                                if metric.id != metrics.last?.id {
-                                    Divider()
-                                        .overlay(theme.colors.border.opacity(0.65))
-                                }
-                            }
-                        }
-                    }
-
-                    if let note = snapshotNote {
-                        OnboardingCaptionText(text: note, alignment: .leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            onBack: viewModel.goBack,
+            screen: .confirmImportedData
+        ) {
+            SetupBackdrop(picture: .formLow, isMirrored: true)
+        } content: {
+            VStack(spacing: 0) {
+                SetupQuestion(title: SetupCopy.importedTitle)
+                    .padding(.bottom, HomeV2Tokens.Space.margin)
+                ForEach(readings) { reading in
+                    SetupValueRow(
+                        title: reading.title, value: reading.value, unit: reading.unit, date: reading.date,
+                        identifier: reading.id
+                    )
                 }
-            },
-            footer: {
-                VStack(spacing: 12) {
-                    Button {
-                        viewModel.goToNextStep()
-                    } label: {
-                        Text("Continue")
-                    }
-                    .buttonStyle(OnboardingPrimaryButtonStyle())
-
-                    OnboardingTextButton(title: "Enter manually instead") {
-                        viewModel.skipHealthKit()
-                    }
+                if let steps = viewModel.healthKitManager.latestStepCount {
+                    SetupValueRow(
+                        title: "Steps", value: steps.formatted(), date: Date(), identifier: "setup_health_steps"
+                    )
                 }
             }
-        )
-    }
-
-    private var metrics: [Metric] {
-        var items: [Metric] = []
-
-        if let heightString = formattedHeight {
-            items.append(
-                Metric(
-                    title: "Height",
-                    value: heightString,
-                    subtitle: heightSubtitle,
-                    icon: "ruler"
+        } footer: {
+            SetupActionBar(
+                quiet: SetupAction(
+                    title: SetupCopy.fixSomething, identifier: "body_score_onboarding_fix_import_button",
+                    action: viewModel.changeNumbers
+                ),
+                main: SetupAction(
+                    title: SetupCopy.thatsMe, identifier: "body_score_onboarding_confirm_import_button",
+                    action: viewModel.goToNextStep
                 )
             )
         }
+    }
 
-        if let weight = HealthConfirmationDisplayPolicy.weight(
-            input: viewModel.bodyScoreInput, preferredUnit: preferredWeightUnit
+    private var nothingCameIn: some View {
+        SetupScreen(
+            progress: viewModel.progress(for: .healthConfirmation),
+            onBack: viewModel.goBack,
+            screen: .confirmImportedData,
+            contentAlignment: .bottom
         ) {
-            items.append(
-                Metric(
-                    title: "Weight",
-                    value: HealthConfirmationDisplayPolicy.formatWeight(
-                        value: weight.value, unit: preferredWeightUnit
-                    ),
-                    subtitle: HealthConfirmationDisplayPolicy.sourceText(for: weight),
-                    icon: "scalemass.fill"
+            SetupBackdrop(picture: .formTall, isMirrored: true)
+        } content: {
+            SetupHeadline(title: SetupCopy.importedEmpty)
+                .padding(.horizontal, SetupLayout.headlineInset)
+                .padding(.bottom, SetupLayout.headlineBottom)
+        } footer: {
+            SetupActionBar(
+                main: SetupAction(
+                    title: SetupCopy.typeNumbers, identifier: "body_score_onboarding_enter_manually_button",
+                    action: viewModel.skipHealthKit
                 )
             )
         }
+    }
 
-        if let bodyFat = HealthConfirmationDisplayPolicy.bodyFat(input: viewModel.bodyScoreInput) {
-            items.append(
-                Metric(
-                    title: "Body Fat",
-                    value: String(format: "%.1f%%", bodyFat.value),
-                    subtitle: HealthConfirmationDisplayPolicy.sourceText(for: bodyFat),
-                    icon: "percent"
-                )
-            )
+    private var readings: [Reading] {
+        let input = viewModel.bodyScoreInput
+        var readings: [Reading] = []
+        if let weight = HealthConfirmationDisplayPolicy.weight(input: input, preferredUnit: viewModel.weightUnit) {
+            readings.append(Reading(
+                title: "Weight", value: Self.oneDecimal(weight.value),
+                unit: viewModel.weightUnit == .kilograms ? "kg" : "lb", date: weight.date, id: "setup_health_weight"
+            ))
         }
-
-        if items.isEmpty {
-            items.append(
-                Metric(
-                    title: "No data",
-                    value: "We'll collect it manually",
-                    subtitle: "Apple Health didn't share anything this time.",
-                    icon: "exclamationmark.triangle"
-                )
-            )
+        if let bodyFat = HealthConfirmationDisplayPolicy.bodyFat(input: input) {
+            readings.append(Reading(
+                title: SetupCopy.bodyFat, value: Self.oneDecimal(bodyFat.value), unit: "%", date: bodyFat.date,
+                id: "setup_health_body_fat"
+            ))
         }
-
-        return items
-    }
-
-    private var formattedHeight: String? {
-        HealthConfirmationDisplayPolicy.preferredHeightString(
-            input: viewModel.bodyScoreInput,
-            system: preferredMeasurementSystem
-        )
-    }
-
-    private var snapshotNote: String? {
-        guard viewModel.bodyScoreInput.healthSnapshot.hasAnyValue else {
-            return nil
+        if let height = HealthConfirmationDisplayPolicy.shortHeight(
+            centimeters: input.healthSnapshot.heightCm ?? input.height.inCentimeters,
+            system: input.measurementPreference
+        ) {
+            readings.append(Reading(title: "Height", value: height, id: "setup_health_height"))
         }
-
-        return "We read only what you allow."
+        return readings
     }
 
-    private var preferredMeasurementSystem: MeasurementSystem {
-        viewModel.bodyScoreInput.measurementPreference
-    }
-
-    private var preferredWeightUnit: WeightUnit {
-        viewModel.weightUnit
-    }
-
-    private func edit(metric: Metric) {
-        switch metric.title {
-        case "Height":
-            viewModel.currentStep = .height
-        case "Weight":
-            viewModel.currentStep = .manualWeight
-        case "Body Fat":
-            viewModel.currentStep = .bodyFatChoice
-        default:
-            break
-        }
-    }
-
-    private func relativeDateString(from date: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: Date())
-    }
-
-    private var heightSubtitle: String {
-        if let date = viewModel.bodyScoreInput.healthSnapshot.heightDate {
-            return "Last measured \(relativeDateString(from: date))"
-        }
-        if viewModel.bodyScoreInput.healthSnapshot.heightCm != nil {
-            return "From Apple Health"
-        }
-        return "From your profile"
+    private static func oneDecimal(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)))
     }
 }
 

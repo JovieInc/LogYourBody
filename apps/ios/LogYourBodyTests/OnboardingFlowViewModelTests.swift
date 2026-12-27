@@ -835,8 +835,8 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         let visualBodyFat = try XCTUnwrap(viewModel.progress(for: .bodyFatVisual))
         let finalPhoto = try XCTUnwrap(viewModel.progress(for: .firstPhoto))
 
-        XCTAssertEqual(health.label, "Measurements")
-        XCTAssertEqual(health.currentIndex, manualWeight.currentIndex)
+        XCTAssertEqual(health.label, "Basics", "Apple Health is one bar before the numbers")
+        XCTAssertEqual(health.currentIndex + 1, manualWeight.currentIndex)
         XCTAssertEqual(manualWeight.currentIndex, visualBodyFat.currentIndex)
         XCTAssertEqual(health.totalCount, finalPhoto.totalCount)
         XCTAssertEqual(finalPhoto.currentIndex, finalPhoto.totalCount)

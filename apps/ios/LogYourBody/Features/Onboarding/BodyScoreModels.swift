@@ -346,3 +346,59 @@ enum ScanChangePolicy {
         return "\(amount) \(unit) \(change < 0 ? "less" : "more") \(noun)"
     }
 }
+
+/// The last scan beside the one before it, for "Fat and lean".
+struct ScanComparison: Equatable {
+    struct Bar: Equatable, Identifiable {
+        let date: String
+        let fat: String
+        /// Share of the longer bar, 0 to 1.
+        let share: Double
+        let isLatest: Bool
+
+        var id: Bool { isLatest }
+    }
+
+    let fatChange: String
+    let leanChange: String
+    let bars: [Bar]
+    let unit: String
+
+    init?(scanImport: OnboardingScanImport, system: MeasurementSystem) {
+        guard let previous = scanImport.previous,
+              let previousFat = previous.fatKg, let previousLean = previous.leanKg,
+              let latestFat = scanImport.latest.fatKg, let latestLean = scanImport.latest.leanKg else {
+            return nil
+        }
+        let factor = system == .metric ? 1 : 2.20462
+        unit = system == .metric ? "kg" : "lb"
+        fatChange = Self.change((latestFat - previousFat) * factor, unit: unit).map { "\($0) than your last scan" }
+            ?? "The same as your last scan"
+        leanChange = Self.change((latestLean - previousLean) * factor, unit: unit) ?? "About the same"
+        let longest = max(previousFat, latestFat)
+        bars = [(previous.date, previousFat, false), (scanImport.latest.date, latestFat, true)].map { date, fat, isLatest in
+            Bar(
+                date: Self.day(date), fat: Self.oneDecimal(fat * factor),
+                share: longest > 0 ? fat / longest : 0, isLatest: isLatest
+            )
+        }
+    }
+
+    /// "4.1 lb less", or nothing when the change rounds to zero.
+    private static func change(_ value: Double, unit: String) -> String? {
+        let rounded = (value * 10).rounded() / 10
+        guard rounded != 0 else { return nil }
+        return "\(oneDecimal(abs(rounded))) \(unit) \(rounded < 0 ? "less" : "more")"
+    }
+
+    private static func oneDecimal(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    /// Scan dates are whole days in GMT.
+    private static func day(_ date: Date) -> String {
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
+}

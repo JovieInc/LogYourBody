@@ -27,12 +27,8 @@ struct BodyScoreOnboardingFlowView: View {
                 BodyScoreHealthConfirmationView(viewModel: viewModel)
             case .manualWeight:
                 BodyScoreManualWeightView(viewModel: viewModel)
-            case .bodyFatChoice:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
-            case .bodyFatNumeric:
+            case .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual:
                 BodyScoreBodyFatNumericView(viewModel: viewModel)
-            case .bodyFatVisual:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
             case .loading:
                 BodyScoreLoadingView(viewModel: viewModel)
             case .bodyScore, .defaultHomeMode:

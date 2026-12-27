@@ -9,9 +9,9 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Manual path through the first run: "Enter my numbers" → weight → body
-    /// fat choice → body fat value → composition reveal → profile, which asks
-    /// what's still missing (no Home-mode question, no last name). The launch fixture
+    /// Manual path through the first run: "Type my numbers" → weight → body fat
+    /// → fat and lean → profile, which asks what's still missing (no Home-mode
+    /// question, no last name). The launch fixture
     /// provisions an authenticated, subscribed user with
     /// `onboardingCompleted: false`, so the app lands on the hook step with a
     /// fresh progress store (unique userId per launch).
@@ -33,15 +33,14 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         attachScreenshot(named: "body-score-onboarding-layout", from: app)
         app.buttons["body_score_onboarding_start_button"].tap()
         completeManualWeightStep(in: app)
-        completeBodyFatChoiceStep(in: app)
-        completeBodyFatNumericStep(in: app)
+        completeBodyFatStep(in: app)
         assertRevealStep(in: app)
         continueFromRevealToProfile(in: app)
     }
 
-    /// The "Why we ask" disclosure is a compact caption. Its effective target
-    /// must still be at least 44 points, including a tap at the top edge.
-    func testWhyWeAskDisclosureKeepsMinimumHitTarget() throws {
+    /// "Why we ask" is quiet text. Its target must still be at least 44 points,
+    /// including a tap at the top edge, and the drawer gives the number back.
+    func testWhyWeAskOpensFromItsWholeTargetAndCloses() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-lybUITestBodyScoreOnboardingFixture"]
         app.launch()
@@ -50,40 +49,20 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(startButton.waitForExistence(timeout: 10))
         startButton.tap()
 
-        let whyWeAsk = app.buttons["Why we ask"]
+        let whyWeAsk = app.buttons["body_score_onboarding_why_button"]
         XCTAssertTrue(whyWeAsk.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        let continueButton = app.buttons["body_score_onboarding_manual_weight_continue_button"]
-        XCTAssertTrue(continueButton.exists)
-
-        // Weight entry focuses the keyboard. Scroll the whole disclosure above
-        // the pinned CTA before testing its edge; hittable alone is insufficient.
-        for _ in 0..<3 where whyWeAsk.frame.maxY > continueButton.frame.minY {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-                .withOffset(CGVector(dx: 0, dy: continueButton.frame.minY - app.frame.minY - 24))
-            let end = start.withOffset(CGVector(dx: 0, dy: -120))
-            start.press(forDuration: 0.05, thenDragTo: end)
-        }
-        attachScreenshot(named: "manual-weight-disclosure-visible-before-edge-tap", from: app)
-        XCTAssertGreaterThanOrEqual(whyWeAsk.frame.minY, app.frame.minY)
-        XCTAssertLessThanOrEqual(
-            whyWeAsk.frame.maxY,
-            continueButton.frame.minY,
-            "The complete disclosure target must be visible above the pinned Continue button"
-        )
         XCTAssertGreaterThanOrEqual(whyWeAsk.frame.width, 44, "Why we ask width \(whyWeAsk.frame.width)")
         XCTAssertGreaterThanOrEqual(whyWeAsk.frame.height, 44, "Why we ask height \(whyWeAsk.frame.height)")
         XCTAssertTrue(whyWeAsk.isHittable)
-
         whyWeAsk.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
-        attachScreenshot(named: "manual-weight-disclosure-expanded-after-edge-tap", from: app)
-        XCTAssertEqual(whyWeAsk.value as? String, "Expanded", "The visible target's top edge must expand it")
 
         XCTAssertTrue(
-            app.staticTexts["Your weight and body fat percentage are used to calculate fat and lean mass."]
-                .waitForExistence(timeout: 3),
-            "A tap at the top of the 44-point target must expand the disclosure"
+            app.staticTexts["Together they split you into fat and everything else."].waitForExistence(timeout: 5),
+            "A tap at the top of the 44-point target must open the drawer"
         )
+        attachScreenshot(named: "setup-why-we-ask", from: app)
+        app.buttons["body_score_onboarding_why_done_button"].tap()
+        XCTAssertTrue(app.buttons["checkin_key_1"].waitForExistence(timeout: 5))
     }
 
     func testProfileHeightInvalidDraftSurvivesUnitChangeAndCanRecover() throws {
@@ -92,7 +71,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         app.launch()
         assertHookStep(in: app)
         app.buttons["body_score_onboarding_import_scan_button"].tap()
-        XCTAssertTrue(app.staticTexts["Here’s your fat vs lean mass."].waitForExistence(timeout: 15))
+        waitForReveal(in: app)
         continueFromRevealToProfile(in: app)
 
         let centimeters = app.buttons["CM"]
@@ -139,7 +118,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         ]
         app.launch()
 
-        let title = app.staticTexts["Your body-composition goal, planned around your next date."]
+        let title = app.staticTexts["See your body change, week by week"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         let footer = app.descendants(matching: .any)["body_score_onboarding_hook_footer"].firstMatch
         let scroll = app.scrollViews["onboarding_scaffold_scroll"]
@@ -154,7 +133,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
 
         let primary = app.buttons["body_score_onboarding_import_scan_button"]
         XCTAssertTrue(primary.isHittable)
-        XCTAssertTrue(primary.staticTexts["Import a DEXA or InBody scan"].exists)
+        XCTAssertEqual(primary.label, "Bring in a scan")
         let pinnedFrame = primary.frame
         XCTAssertGreaterThanOrEqual(pinnedFrame.minY, footer.frame.minY - 1)
         XCTAssertLessThanOrEqual(pinnedFrame.maxY, footer.frame.maxY + 1)
@@ -162,7 +141,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
 
         for (identifier, title) in [
             ("body_score_onboarding_use_health_button", "Use Apple Health"),
-            ("body_score_onboarding_start_button", "Enter my numbers")
+            ("body_score_onboarding_start_button", "Type my numbers")
         ] {
             let button = app.buttons[identifier]
             scrollHookActionIntoView(button, above: footer, in: app)
@@ -182,7 +161,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
             attachScreenshot(named: "first-run-\(identifier)-largest-text", from: app)
         }
         primary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
-        XCTAssertTrue(app.staticTexts["Here’s your fat vs lean mass."].waitForExistence(timeout: 15))
+        waitForReveal(in: app)
         attachScreenshot(named: "scan-reveal-largest-text", from: app)
     }
 
@@ -204,7 +183,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
     }
 
     private func assertHookStep(in app: XCUIApplication) {
-        let headline = app.staticTexts["Your body-composition goal, planned around your next date."]
+        let headline = app.staticTexts["See your body change, week by week"]
         XCTAssertTrue(headline.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_bodyScoreIntro"].exists)
 
@@ -218,8 +197,9 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(startButton.isHittable)
         let window = app.windows.firstMatch.frame
         XCTAssertTrue([headline, scan, startButton].allSatisfy { window.contains($0.frame) })
-        XCTAssertLessThanOrEqual(scan.frame.width, min(560, window.width))
-        XCTAssertEqual(scan.frame.midX, window.midX, accuracy: 2)
+        // The main button sits bottom right with a full-size touch area.
+        XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
+        XCTAssertEqual(scan.frame.maxX, window.maxX - 20, accuracy: 2)
     }
 
     /// Scan path: importing two DEXA scans goes straight to the reveal, which
@@ -233,14 +213,13 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         attachScreenshot(named: "first-run-your-data", from: app)
         app.buttons["body_score_onboarding_import_scan_button"].tap()
 
-        XCTAssertTrue(app.staticTexts["Here’s your fat vs lean mass."].waitForExistence(timeout: 15))
+        waitForReveal(in: app)
         let summary = app.descendants(matching: .any)["body_score_reveal_fat_vs_muscle"]
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
-        XCTAssertEqual(summary.label, "Fat 34 lb. Lean mass 146 lb. Body fat 19%. Body fat from your scan.")
-        let change = app.descendants(matching: .any)["body_score_reveal_scan_change"]
-        XCTAssertTrue(change.waitForExistence(timeout: 3))
-        XCTAssertTrue(
-            app.staticTexts["Since Jun 2, 2026: 7 lb less fat, 1 lb more lean mass."].exists,
+        XCTAssertEqual(
+            summary.label,
+            "Fat 34 lb. Lean mass 146 lb. Body fat 19%. Body fat from your scan. "
+                + "Since Jun 2, 2026: 7 lb less fat, 1 lb more lean mass.",
             "Two scans answer the question directly"
         )
         attachScreenshot(named: "first-run-scan-reveal", from: app)
@@ -257,13 +236,13 @@ final class OnboardingGoldenPathUITests: XCTestCase {
 
         assertHookStep(in: app)
         app.buttons["body_score_onboarding_use_health_button"].tap()
-        XCTAssertTrue(app.staticTexts["Use what your iPhone already knows."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Use what your iPhone knows"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["body_score_onboarding_enter_manually_button"].exists, "Health stays optional")
 
         let back = app.buttons["Back"]
         XCTAssertTrue(back.waitForExistence(timeout: 3))
         back.tap()
-        XCTAssertTrue(app.staticTexts["Your body-composition goal, planned around your next date."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["See your body change, week by week"].waitForExistence(timeout: 5))
     }
 
     private func completeBasicsStep(in app: XCUIApplication) {
@@ -308,7 +287,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
     }
 
     private func completeHealthConnectStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["Use what your iPhone already knows."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Use what your iPhone knows"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_appleHealth"].exists)
 
         // Synchronous path: skips the HealthKit permission sheet entirely.
@@ -319,70 +298,55 @@ final class OnboardingGoldenPathUITests: XCTestCase {
     }
 
     private func completeManualWeightStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["What’s your current weight?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["What do you weigh?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_weight"].exists)
 
-        // Switching the height step to centimeters also flips the preferred
-        // measurement system to metric; return the weight unit to pounds.
-        let poundsSegment = app.buttons["LBS"]
-        XCTAssertTrue(poundsSegment.waitForExistence(timeout: 3))
-        poundsSegment.tap()
+        let pounds = app.buttons["setup_unit_lb"]
+        XCTAssertTrue(pounds.waitForExistence(timeout: 3))
+        pounds.tap()
 
-        let weightField = app.textFields["Weight (lbs)"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 3))
-        weightField.tap()
-        clearText(in: weightField)
-        weightField.typeText("182")
-        XCTAssertEqual(weightField.value as? String, "182")
-
-        dismissKeyboardIfNeeded(in: app)
-
-        let continueButton = app.buttons["body_score_onboarding_manual_weight_continue_button"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(continueButton.isEnabled)
-        continueButton.tap()
+        let next = app.buttons["body_score_onboarding_manual_weight_continue_button"]
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        press("18", in: app)
+        XCTAssertFalse(next.isEnabled, "18 lb is under the floor")
+        XCTAssertTrue(app.staticTexts["Enter 70 lb or more"].waitForExistence(timeout: 5))
+        press("2", in: app)
+        let weight = app.descendants(matching: .any)["body_score_onboarding_weight_value"]
+        XCTAssertEqual(weight.value as? String, "182 pounds")
+        XCTAssertTrue(next.isEnabled)
+        attachScreenshot(named: "setup-weight", from: app)
+        next.tap()
     }
 
-    private func completeBodyFatChoiceStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["How do you know your body fat?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_bodyFatMethod"].exists)
-
-        // Selecting an option advances to the matching input step directly.
-        let manualButton = app.buttons["body_score_onboarding_body_fat_manual_button"]
-        XCTAssertTrue(manualButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(manualButton.isHittable)
-        manualButton.tap()
-    }
-
-    private func completeBodyFatNumericStep(in app: XCUIApplication) {
-        XCTAssertTrue(app.staticTexts["Enter your body fat."].waitForExistence(timeout: 5))
+    private func completeBodyFatStep(in app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts["And your body fat?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_bodyFatValue"].exists)
+        XCTAssertTrue(app.buttons["body_score_onboarding_body_fat_unknown_button"].isHittable, "It can be skipped")
 
-        let bodyFatField = app.textFields["Body fat percentage"]
-        XCTAssertTrue(bodyFatField.waitForExistence(timeout: 3))
-        bodyFatField.tap()
-        clearText(in: bodyFatField)
-        bodyFatField.typeText("18")
-        XCTAssertEqual(bodyFatField.value as? String, "18")
+        let next = app.buttons["body_score_onboarding_body_fat_numeric_continue_button"]
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertFalse(next.isEnabled, "Next waits for a number")
+        press("18", in: app)
+        let bodyFat = app.descendants(matching: .any)["body_score_onboarding_body_fat_value"]
+        XCTAssertEqual(bodyFat.value as? String, "18 percent")
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+    }
 
-        dismissKeyboardIfNeeded(in: app)
-
-        let continueButton = app.buttons["body_score_onboarding_body_fat_numeric_continue_button"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(continueButton.isEnabled)
-        continueButton.tap()
+    private func waitForReveal(in app: XCUIApplication) {
+        XCTAssertTrue(
+            app.descendants(matching: .any)["body_score_reveal_fat_vs_muscle"].waitForExistence(timeout: 15)
+        )
     }
 
     private func assertRevealStep(in app: XCUIApplication) {
         // The loading step runs a fully local calculation; waiting for the
         // reveal is the deterministic way to observe that transition.
-        XCTAssertTrue(app.staticTexts["Here’s your fat vs lean mass."].waitForExistence(timeout: 15))
+        waitForReveal(in: app)
         XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_bodyScoreReveal"].exists)
-        XCTAssertFalse(app.staticTexts["Calculating body composition"].exists)
 
         // 182 lb at 18% body fat: 33 lb fat, 149 lb lean, labeled as an entered value.
         let summary = app.descendants(matching: .any)["body_score_reveal_fat_vs_muscle"]
-        XCTAssertTrue(summary.waitForExistence(timeout: 5))
         XCTAssertEqual(summary.label, "Fat 33 lb. Lean mass 149 lb. Body fat 18%. Body fat you entered.")
         XCTAssertFalse(
             app.descendants(matching: .any)
@@ -392,6 +356,12 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         )
         XCTAssertFalse(app.buttons["Share my score"].exists, "One primary action")
         attachScreenshot(named: "first-run-manual-reveal", from: app)
+    }
+
+    private func press(_ digits: String, in app: XCUIApplication) {
+        for digit in digits {
+            app.buttons["checkin_key_\(digit)"].tap()
+        }
     }
 
     private func continueFromRevealToProfile(in app: XCUIApplication) {

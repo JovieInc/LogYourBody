@@ -486,7 +486,7 @@ func planProfileDetailsFromEarlierAnswers(knownDateOfBirth: Date?, knownHeightCe
             askDateOfBirth: !hasDateOfBirth ||
                 !ProfileDetailsValidationPolicy.isDateOfBirthWithinValidRange(profileDateOfBirth),
             askSex: profileShouldAskSex,
-            askHeight: !ProfileDetailsValidationPolicy.isHeightValid(heightInput)
+            askHeight: isFixingNumbers || !ProfileDetailsValidationPolicy.isHeightValid(heightInput)
         )
     }
 

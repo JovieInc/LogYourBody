@@ -261,7 +261,7 @@ struct PaywallView: View {
     }
 
     private func purchaseButton(package: PaywallPackageDisplay) -> some View {
-        PaywallWideButton(
+        HomeV2WideButton(
             title: PaywallCopy.purchaseTitle(planTitle: package.planTitle, trial: package.trial),
             isBusy: subscriptionManager.isPurchasing
         ) {
@@ -271,7 +271,7 @@ struct PaywallView: View {
     }
 
     private var retryButton: some View {
-        PaywallWideButton(title: "Try again") {
+        HomeV2WideButton(title: "Try again") {
             offeringsAttempt += 1
         }
         .accessibilityHint("Loads the subscription plans again.")
@@ -457,35 +457,6 @@ private struct PaywallPlanRow: View {
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
         }
-    }
-}
-
-/// The drawer's one main action: 32 high, as wide as the drawer allows.
-private struct PaywallWideButton: View {
-    let title: String
-    var isBusy = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .scaledSystemFont(
-                    size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline
-                )
-                .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
-                .opacity(isBusy ? 0 : 1)
-                .overlay {
-                    if isBusy { ProgressView().tint(HomeV2Tokens.Colors.ctaInk) }
-                }
-                .padding(.horizontal, HomeV2Tokens.Space.compact)
-                .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
-                .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
-        .padding(.horizontal, HomeV2Tokens.Space.row)
     }
 }
 

@@ -3258,7 +3258,7 @@ final class LogYourBodyUITests: XCTestCase {
 
         launch(app, with: ["-lybUITestBodyScoreOnboardingFixture", "-lybUITestOnboardingV2Fixture"])
         XCTAssertTrue(
-            app.staticTexts["Your body-composition goal, planned around your next date."].waitForExistence(timeout: 30),
+            app.staticTexts["See your body change, week by week"].waitForExistence(timeout: 30),
             "The gate no longer forks the first run: everyone starts at Your data"
         )
         XCTAssertFalse(app.descendants(matching: .any)["home_v2_first_run_health"].exists)
@@ -4075,7 +4075,7 @@ final class LogYourBodyUITests: XCTestCase {
     }
 
     private func assertAndCaptureOnboardingFixedCTA(in app: XCUIApplication) throws {
-        XCTAssertTrue(app.staticTexts["Your body-composition goal, planned around your next date."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["See your body change, week by week"].waitForExistence(timeout: 10))
 
         let footer = app.descendants(matching: .any)["body_score_onboarding_hook_footer"].firstMatch
         let primary = app.buttons["body_score_onboarding_import_scan_button"]
@@ -4337,80 +4337,6 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilExists(ffmiCard, in: app)
         XCTAssertTrue(ffmiCard.exists || ffmiCard.waitForExistence(timeout: 5))
         XCTAssertEqual(try ffmiValue(from: ffmiCard), homeFFMI, "Stats must use the same snapshot FFMI as Home")
-    }
-
-    func testBodyFatKeyboardDoneMeetsMinimumHitTarget() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-lybUITestBodyScoreOnboardingFixture",
-            "-lybUITestSuppressWhatsNew",
-            "-lybUITestDisableBiometricLock"
-        ]
-        app.forwardActualXCTestContext()
-        app.launch()
-        app.activateSystemAlertMonitor()
-
-        let start = app.buttons["body_score_onboarding_start_button"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        start.tap()
-        let male = app.buttons["Male"]
-        XCTAssertTrue(male.waitForExistence(timeout: 8))
-        male.tap()
-        app.buttons["body_score_onboarding_basics_continue_button"].tap()
-
-        XCTAssertTrue(app.staticTexts["How tall are you?"].waitForExistence(timeout: 8))
-        app.buttons["CM"].tap()
-        let heightField = app.textFields["Height in centimeters"]
-        XCTAssertTrue(heightField.waitForExistence(timeout: 5))
-        heightField.tap()
-        heightField.typeText("178")
-        let heightDone = app.buttons["Done"]
-        if heightDone.waitForExistence(timeout: 2) {
-            heightDone.tap()
-        }
-        app.buttons["body_score_onboarding_height_continue_button"].tap()
-
-        let manual = app.buttons["body_score_onboarding_enter_manually_button"]
-        XCTAssertTrue(manual.waitForExistence(timeout: 8))
-        manual.tap()
-        XCTAssertTrue(app.staticTexts["What’s your current weight?"].waitForExistence(timeout: 8))
-        app.buttons["LBS"].tap()
-        let weightField = app.textFields["Weight (lbs)"]
-        XCTAssertTrue(weightField.waitForExistence(timeout: 5))
-        weightField.tap()
-        weightField.typeText("182")
-        let weightDone = app.buttons["Done"]
-        if weightDone.waitForExistence(timeout: 2) {
-            weightDone.tap()
-        }
-        app.buttons["body_score_onboarding_manual_weight_continue_button"].tap()
-
-        XCTAssertTrue(app.staticTexts["How do you know your body fat?"].waitForExistence(timeout: 8))
-        app.buttons["body_score_onboarding_body_fat_manual_button"].tap()
-        XCTAssertTrue(app.staticTexts["Enter your body fat."].waitForExistence(timeout: 8))
-        let bodyFatField = app.textFields["Body fat percentage"]
-        XCTAssertTrue(bodyFatField.waitForExistence(timeout: 5))
-        bodyFatField.tap()
-        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5))
-
-        let window = app.windows.firstMatch.frame
-        let done = app.buttons.matching(identifier: "body_score_body_fat_keyboard_done_button").firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        XCTAssertTrue(window.contains(done.frame), "body fat Done \(done.frame) window \(window)")
-        XCTAssertGreaterThanOrEqual(done.frame.width, 44, "body fat Done \(done.frame)")
-        XCTAssertGreaterThanOrEqual(done.frame.height, 44, "body fat Done \(done.frame)")
-
-        let labeledDones = app.buttons.matching(NSPredicate(format: "label == 'Done'"))
-        for index in 0..<labeledDones.count {
-            let control = labeledDones.element(boundBy: index)
-            guard control.exists, control.frame.width > 1, control.frame.height > 1 else { continue }
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44, "body fat Done \(control.frame)")
-        }
-
-        done.tap()
-        XCTAssertTrue(app.keyboards.element.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Enter your body fat."].exists)
     }
 
     private func homeFFMIValue(in app: XCUIApplication) throws -> String {

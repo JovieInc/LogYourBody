@@ -103,7 +103,6 @@ final class OnboardingFlowViewModel: ObservableObject {
         }
     }
 
-
     @Published var currentStep: Step = .hook {
         didSet { persistProgress() }
     }
@@ -210,9 +209,10 @@ final class OnboardingFlowViewModel: ObservableObject {
     var hasMarkedOnboardingComplete = false
     var firstInsightImpression = FirstInsightImpression()
     var isOnboardingCompletionInFlight = false
+    /// Weight and body fat are both asked again, even though both are known.
+    var isFixingNumbers = false
     let progressStore = OnboardingProgressStore.shared
     var isRestoringProgress = false
-
 
     init(
         entryContext: EntryContext = .authenticated,
