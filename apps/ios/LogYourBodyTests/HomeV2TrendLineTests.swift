@@ -103,6 +103,34 @@ final class HomeV2TrendLineTests: XCTestCase {
         XCTAssertEqual(model.axisLabels.last?.position, 1)
     }
 
+    func testReadingPointsAreKeptForSmallCharts() {
+        let model = prepare([reading(daysAgo: 20, 17), reading(daysAgo: 10, 16), reading(daysAgo: 0, 15.8)])
+        XCTAssertEqual(model.readingPoints.count, 3)
+        XCTAssertEqual(model.readingPoints.first, model.start)
+        XCTAssertEqual(model.readingPoints.last, model.end)
+    }
+
+    func testGapsLongerThanSevenDaysAreFaint() {
+        let model = prepare([reading(daysAgo: 20, 17), reading(daysAgo: 15, 16.5), reading(daysAgo: 0, 15.8)])
+        XCTAssertEqual(model.segments.map(\.isFaint), [false, true])
+    }
+
+    func testAxisLabelsArePlacedInTheLinesCoordinates() {
+        let width: CGFloat = 300
+        XCTAssertEqual(HomeV2TrendAxisLayout.offset(position: 0, index: 0, count: 4, plotWidth: width), 0)
+        XCTAssertEqual(HomeV2TrendAxisLayout.offset(position: 1, index: 3, count: 4, plotWidth: width), 0)
+        XCTAssertEqual(
+            HomeV2TrendAxisLayout.offset(position: 1.0 / 3.0, index: 1, count: 4, plotWidth: width),
+            (1.0 / 3.0 - 0.5) * width,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            HomeV2TrendAxisLayout.offset(position: 2.0 / 3.0, index: 2, count: 4, plotWidth: width),
+            (2.0 / 3.0 - 0.5) * width,
+            accuracy: 0.001
+        )
+    }
+
     func testDateTileShowsDayOverShortMonthAndSpeaksTheDate() {
         let parts = HomeV2DateTileText.parts(for: now, calendar: calendar, locale: locale)
         XCTAssertEqual(parts.day, "24")

@@ -92,7 +92,7 @@ struct HomeV2TodayView: View {
                 composerArea
             }
         }
-        .background(HomeV2Tokens.Colors.canvas)
+        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .task(id: inputs) { await rebuild() }
     }
 
@@ -302,7 +302,8 @@ struct HomeV2TodayLoadedPage: View {
                     value: value,
                     unit: headline.unit,
                     size: size,
-                    spokenValue: scrubbed == nil ? headline.spoken : "\(caption ?? headline.caption) \(value) \(headline.unit)"
+                    spokenValue: scrubbed == nil ? headline.spoken : "\(caption ?? headline.caption) \(value) \(headline.unit)",
+                    usesTabularDigits: scrubbed != nil
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

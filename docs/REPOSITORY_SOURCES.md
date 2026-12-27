@@ -391,7 +391,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `608ef15b78f4a82a9a13eb7af100e1d4f4b358cd81973f6d0e0bf3ba816c1ae3`)
 - `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `abe2f8a72740ed3597399fca461e80a699c8013c418f71cf5c283cfd61ff4c10`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
-- `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `f61b0ff2d87e85b8ef792373dcb0d1b6f3e2c3aa878ccbc8b92778ff45923849`)
+- `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `76d328e28b698a357e397d0d917d9430f2447ad02dd1cda53ad89eda88a6b750`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
 - `apps/ios/Gemfile` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `5a2679a8a7d9d72b1b4c6aaf0d6d5e81b762e36abeea9a9bb1d486a20059c40b`)
 - `apps/ios/Gemfile.lock` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `8992f4f709e6a672968623357c688fb8e026560bba6041288c1b61eb08ec936d`)

@@ -593,11 +593,17 @@ struct DashboardViewLiquid: View {
     }
 
     private var dashboardBackground: some View {
-        LinearGradient(
-            colors: [theme.colors.background, theme.colors.backgroundSecondary],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        Group {
+            if HomeV2Policy.isEnabled() {
+                HomeV2Tokens.Colors.canvas
+            } else {
+                LinearGradient(
+                    colors: [theme.colors.background, theme.colors.backgroundSecondary],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
         .ignoresSafeArea()
     }
 

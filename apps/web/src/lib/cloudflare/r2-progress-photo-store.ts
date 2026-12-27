@@ -110,6 +110,17 @@ export function publicProgressPhotoUrl(config: R2PhotoStoreConfig, objectKey: st
   return `${config.publicBaseUrl}/${encodedKey}`;
 }
 
+export function profilePhotoObjectKey(input: {
+  userId: string;
+  ownerId: string;
+  contentType: ProgressPhotoContentType;
+  now?: Date;
+}): string {
+  const stamp = (input.now ?? new Date()).getTime();
+  const extension = CONTENT_TYPE_EXTENSION[input.contentType];
+  return `${progressPhotoAccountPrefix({ subject: input.userId, ownerId: input.ownerId })}profile/${stamp}.${extension}`;
+}
+
 export function createProgressPhotoUploadTicket(input: {
   config: R2PhotoStoreConfig;
   userId: string;
@@ -120,7 +131,6 @@ export function createProgressPhotoUploadTicket(input: {
   expiresIn?: number;
 }): ProgressPhotoUploadTicket {
   const now = input.now ?? new Date();
-  const expiresIn = input.expiresIn ?? PROGRESS_PHOTO_UPLOAD_TTL_SECONDS;
   const objectKey = progressPhotoObjectKey({
     userId: input.userId,
     ownerId: input.ownerId,
@@ -128,7 +138,68 @@ export function createProgressPhotoUploadTicket(input: {
     contentType: input.contentType,
     now,
   });
-  const canonicalUri = `/${uriEncode(input.config.bucket, false)}/${uriEncode(objectKey, false)}`;
+  return createUploadTicket({
+    config: input.config,
+    objectKey,
+    contentType: input.contentType,
+    now,
+    expiresIn: input.expiresIn,
+  });
+}
+
+export function createProfilePhotoUploadTicket(input: {
+  config: R2PhotoStoreConfig;
+  userId: string;
+  ownerId: string;
+  contentType: ProgressPhotoContentType;
+  now?: Date;
+  expiresIn?: number;
+}): ProgressPhotoUploadTicket {
+  const now = input.now ?? new Date();
+  const objectKey = profilePhotoObjectKey({
+    userId: input.userId,
+    ownerId: input.ownerId,
+    contentType: input.contentType,
+    now,
+  });
+  return createUploadTicket({
+    config: input.config,
+    objectKey,
+    contentType: input.contentType,
+    now,
+    expiresIn: input.expiresIn,
+  });
+}
+
+export function isOwnedProfilePhotoUrl(
+  config: R2PhotoStoreConfig,
+  scope: ProgressPhotoAccountScope,
+  rawUrl: string,
+): boolean {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (url.search || url.hash) return false;
+  const prefix = publicProgressPhotoUrl(config, `${progressPhotoAccountPrefix(scope)}profile/`);
+  const href = url.href;
+  if (!href.startsWith(prefix) || href.length <= prefix.length) {
+    return false;
+  }
+  return /^[A-Za-z0-9._-]+\.(jpg|png|webp)$/.test(href.slice(prefix.length));
+}
+
+function createUploadTicket(input: {
+  config: R2PhotoStoreConfig;
+  objectKey: string;
+  contentType: ProgressPhotoContentType;
+  now: Date;
+  expiresIn?: number;
+}): ProgressPhotoUploadTicket {
+  const expiresIn = input.expiresIn ?? PROGRESS_PHOTO_UPLOAD_TTL_SECONDS;
+  const canonicalUri = `/${uriEncode(input.config.bucket, false)}/${uriEncode(input.objectKey, false)}`;
   const signed = presignS3Request({
     method: 'PUT',
     host: input.config.apiHost,
@@ -137,15 +208,15 @@ export function createProgressPhotoUploadTicket(input: {
     secretAccessKey: input.config.secretAccessKey,
     headers: { 'content-type': input.contentType },
     expiresIn,
-    now,
+    now: input.now,
   });
   return {
     uploadUrl: signed.url,
     uploadMethod: 'PUT',
     uploadHeaders: signed.signedHeaders,
-    objectKey,
-    photoUrl: publicProgressPhotoUrl(input.config, objectKey),
-    storagePath: objectKey,
+    objectKey: input.objectKey,
+    photoUrl: publicProgressPhotoUrl(input.config, input.objectKey),
+    storagePath: input.objectKey,
     expiresIn,
   };
 }

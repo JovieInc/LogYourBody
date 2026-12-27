@@ -19,6 +19,7 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
         let control1: CGPoint
         let control2: CGPoint
         let end: CGPoint
+        let isFaint: Bool
     }
 
     struct AxisLabel: Equatable, Sendable {
@@ -31,8 +32,15 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
     /// A dotted run from the last reading to a goal, when one is set.
     let projection: CGPoint?
     let axisLabels: [AxisLabel]
+    /// Every reading's point, so the view can mark them when there are few.
+    let readingPoints: [CGPoint]
 
-    static let empty = HomeV2TrendLineModel(start: nil, segments: [], projection: nil, axisLabels: [])
+    static let empty = HomeV2TrendLineModel(
+        start: nil, segments: [], projection: nil, axisLabels: [], readingPoints: []
+    )
+
+    /// A gap longer than this between readings is drawn fainter.
+    static let faintGap: TimeInterval = 7 * 86_400
 
     var isEmpty: Bool { start == nil }
 
@@ -79,11 +87,21 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
             spanning: first.date...endDate, count: axisLabelCount,
             todayLabel: todayLabel, now: now, calendar: calendar, locale: locale
         )
+        let segments = monotoneSegments(points).enumerated().map { index, segment in
+            let gap = ordered[index + 1].date.timeIntervalSince(ordered[index].date)
+            return Segment(
+                control1: segment.control1,
+                control2: segment.control2,
+                end: segment.end,
+                isFaint: gap > Self.faintGap
+            )
+        }
         return HomeV2TrendLineModel(
             start: points.first,
-            segments: monotoneSegments(points),
+            segments: segments,
             projection: goal.map { CGPoint(x: x($0.date), y: y($0.value)) },
-            axisLabels: labels
+            axisLabels: labels,
+            readingPoints: points
         )
     }
 
@@ -133,7 +151,8 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
             return Segment(
                 control1: CGPoint(x: start.x + third, y: start.y + tangents[index] * third),
                 control2: CGPoint(x: end.x - third, y: end.y - tangents[index + 1] * third),
-                end: end
+                end: end,
+                isFaint: false
             )
         }
     }
@@ -180,8 +199,7 @@ struct HomeV2TrendLine: View {
             plot
                 .frame(height: height)
             if showsAxis, !model.axisLabels.isEmpty {
-                HomeV2TrendAxis(labels: model.axisLabels)
-                    .padding(.horizontal, HomeV2Tokens.Space.inset)
+                HomeV2TrendAxis(labels: model.axisLabels, trailingInset: trailingInset)
                     .accessibilityHidden(true)
             }
         }
@@ -219,11 +237,37 @@ struct HomeV2TrendLine: View {
                     endPoint: CGPoint(x: frame.midX, y: frame.maxY)
                 )
             )
-            context.stroke(
-                line,
-                with: .color(accent),
-                style: StrokeStyle(lineWidth: HomeV2TrendLineStyle.lineWidth, lineCap: .round, lineJoin: .round)
-            )
+            var current = start
+            for segment in model.segments {
+                var path = Path()
+                path.move(to: point(current, frame))
+                path.addCurve(
+                    to: point(segment.end, frame),
+                    control1: point(segment.control1, frame),
+                    control2: point(segment.control2, frame)
+                )
+                context.stroke(
+                    path,
+                    with: .color(accent.opacity(segment.isFaint ? HomeV2TrendLineStyle.faintOpacity : 1)),
+                    style: StrokeStyle(lineWidth: HomeV2TrendLineStyle.lineWidth, lineCap: .round, lineJoin: .round)
+                )
+                current = segment.end
+            }
+        }
+
+        if model.readingPoints.count <= HomeV2TrendLineStyle.maxReadingDots {
+            let readingRadius = HomeV2TrendLineStyle.readingDotDiameter / 2
+            for unit in model.readingPoints.dropLast() {
+                let center = point(unit, frame)
+                let dot = CGRect(
+                    x: center.x - readingRadius, y: center.y - readingRadius,
+                    width: readingRadius * 2, height: readingRadius * 2
+                )
+                context.fill(
+                    Path(ellipseIn: dot),
+                    with: .color(isDimmed ? HomeV2Tokens.Colors.tertiary : HomeV2Tokens.Colors.ink)
+                )
+            }
         }
 
         let dotCenter = point(end, frame)
@@ -273,6 +317,9 @@ enum HomeV2TrendLineStyle {
     static let lineWidth: CGFloat = 2.2
     static let fadeOpacity: Double = 0.16
     static let dotDiameter: CGFloat = 9
+    static let readingDotDiameter: CGFloat = 5
+    static let maxReadingDots = 14
+    static let faintOpacity: Double = 0.35
     static let dimmedOpacity: Double = 0.4
     static let sparklineSize = CGSize(width: 56, height: 20)
 
@@ -297,22 +344,43 @@ enum HomeV2TrendLineStyle {
 
 private struct HomeV2TrendAxis: View {
     let labels: [HomeV2TrendLineModel.AxisLabel]
+    let trailingInset: CGFloat
+    @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 16
 
     var body: some View {
-        HStack(spacing: HomeV2Tokens.Space.tight) {
-            ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
-                Text(label.text)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: alignment(index))
+        GeometryReader { geometry in
+            let plotWidth = max(geometry.size.width - trailingInset, 0)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                    Text(label.text)
+                        .lineLimit(1)
+                        .frame(
+                            width: plotWidth,
+                            alignment: HomeV2TrendAxisLayout.alignment(index: index, count: labels.count)
+                        )
+                        .offset(
+                            x: HomeV2TrendAxisLayout.offset(
+                                position: label.position, index: index, count: labels.count, plotWidth: plotWidth
+                            )
+                        )
+                }
             }
         }
+        .frame(height: height)
         .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
         .foregroundStyle(HomeV2Tokens.Colors.tertiary)
     }
+}
 
-    private func alignment(_ index: Int) -> Alignment {
+enum HomeV2TrendAxisLayout {
+    static func alignment(index: Int, count: Int) -> Alignment {
         if index == 0 { return .leading }
-        if index == labels.count - 1 { return .trailing }
+        if index == count - 1 { return .trailing }
         return .center
+    }
+
+    static func offset(position: CGFloat, index: Int, count: Int, plotWidth: CGFloat) -> CGFloat {
+        if index == 0 || index == count - 1 { return 0 }
+        return (position - 0.5) * plotWidth
     }
 }

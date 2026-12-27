@@ -152,14 +152,21 @@ struct HomeV2YouToggleRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Toggle(isOn: $isOn) {
-                Text(row.title)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: HomeV2Tokens.Space.row) {
+                Button {
+                    isOn.toggle()
+                } label: {
+                    Text(row.title)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                        .foregroundStyle(HomeV2Tokens.Colors.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+                HomeV2Switch(isOn: $isOn, label: row.title, identifier: row.identifier)
             }
-            .toggleStyle(.switch)
-            .accessibilityIdentifier(row.identifier)
             if let note {
                 HomeV2YouNoteLine(note: note)
             }
@@ -281,13 +288,15 @@ struct HomeV2YouReminderRow: View {
             DatePicker("Reminder time", selection: pickedTime, displayedComponents: .hourAndMinute)
                 .labelsHidden()
                 .datePickerStyle(.compact)
+                .tint(HomeV2Tokens.Colors.ink)
                 .accessibilityIdentifier("settings_daily_weigh_in_reminder_time_picker")
         }
-        Toggle(HomeV2YouRow.dailyWeighIn.title, isOn: $isOn)
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .accessibilityValue(isOn ? "On, \(time.formatted(date: .omitted, time: .shortened))" : "Off")
-            .accessibilityIdentifier(HomeV2YouRow.dailyWeighIn.identifier)
+        HomeV2Switch(
+            isOn: $isOn,
+            label: HomeV2YouRow.dailyWeighIn.title,
+            identifier: HomeV2YouRow.dailyWeighIn.identifier,
+            accessibilityValue: isOn ? "On, \(time.formatted(date: .omitted, time: .shortened))" : "Off"
+        )
     }
 
     private var pickedTime: Binding<Date> {

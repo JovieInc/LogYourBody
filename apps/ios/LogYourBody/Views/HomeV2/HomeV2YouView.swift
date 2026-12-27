@@ -107,7 +107,6 @@ struct HomeV2YouView: View {
         .onChange(of: snapshot.reminderDate) { _, newValue in
             reminderDate = newValue
         }
-        .tint(HomeV2Tokens.Colors.ink)
         .preferredColorScheme(.dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_v2_you")

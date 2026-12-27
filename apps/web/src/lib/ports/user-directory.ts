@@ -17,6 +17,7 @@ export type ProductUserRecord = ProductUserIdentity & {
 export type ProductProfileUpdate = {
   profileData: Record<string, unknown>;
   displayName?: string | null;
+  avatarUrl?: string | null;
   onboardingCompleted?: boolean;
   acceptLegal?: boolean;
   termsVersion?: string;

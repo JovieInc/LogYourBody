@@ -47,9 +47,14 @@ extension DashboardViewLiquid {
     /// Every place the side menu held now has a way in from Today (LYB-433):
     /// the photo opens your page, then Photos and Entries.
     func homeV2TodayHeader(onSwipe: @escaping (DragGesture.Value) -> Void) -> some View {
-        HomeV2TodayHeader(
+        let name = HomeV2YouPolicy.displayName(
+            fullName: authManager.currentUser?.profile?.fullName,
+            name: authManager.currentUser?.name,
+            email: authManager.currentUser?.email
+        )
+        return HomeV2TodayHeader(
             avatarURL: avatarURL,
-            initials: String(userFirstName.prefix(1)).uppercased(),
+            initials: HomeV2YouPolicy.initials(for: name),
             isOffline: homeV2SystemState == .offline,
             onProfile: {
                 HapticManager.shared.selection()
