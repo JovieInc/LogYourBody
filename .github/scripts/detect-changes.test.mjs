@@ -302,7 +302,7 @@ test('required CI rejects a stale repository source projection', () => {
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
 });
 
-function runSummaryGate({ web, ios, quality = ios, js, iosResult, qualityResult, event = 'pull_request', storekitResult, staticResult }) {
+function runSummaryGate({ headings = "success", web, ios, quality = ios, js, iosResult, qualityResult, event = 'pull_request', storekitResult, staticResult }) {
   const block = jobBlock('ci-summary');
   const script = block
     .slice(block.indexOf('run: |') + 'run: |'.length)
@@ -312,6 +312,7 @@ function runSummaryGate({ web, ios, quality = ios, js, iosResult, qualityResult,
   const values = {
     'github.event_name': event,
     'needs.detect-changes.result': 'success',
+    'needs.marketing-headings.result': headings,
     'needs.mac-runner-routing-tests.result': 'success',
     'needs.detect-changes.outputs.web': web,
     'needs.detect-changes.outputs.ios_unit': ios,
@@ -331,6 +332,12 @@ function runSummaryGate({ web, ios, quality = ios, js, iosResult, qualityResult,
   const summary = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ci-summary-')), 'summary.md');
   return spawnSync('bash', ['-e', '-c', rendered], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary } }).status;
 }
+
+test('CI Summary requires heading evidence even without web changes', () => {
+  for (const headings of ['failure', 'cancelled', 'skipped']) {
+    assert.notEqual(runSummaryGate({ headings, web: 'false', ios: 'false', js: 'skipped', iosResult: 'skipped', qualityResult: 'skipped' }), 0);
+  }
+});
 
 test('CI Summary passes a web-only change with iOS skipped', () => {
   assert.equal(runSummaryGate({ web: 'true', ios: 'false', js: 'success', iosResult: 'skipped', qualityResult: 'skipped' }), 0);
