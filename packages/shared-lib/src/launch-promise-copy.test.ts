@@ -22,6 +22,7 @@ const launchSources = [
   'Views/PaywallView.swift',
   'Services/LaunchJourney.swift',
   'Services/LaunchJourneyUI.swift',
+  'Features/Onboarding/Components/SetupParts.swift',
   ...readdirSync(new URL('Features/Onboarding/Views/', app))
     .filter((name) => name.endsWith('.swift'))
     .map((name) => `Features/Onboarding/Views/${name}`),
@@ -78,10 +79,14 @@ describe('LYB-286 approved date-driven launch promise', () => {
     expect(source('Views/HomeV2/HomeV2OnboardingViews.swift')).not.toContain('LaunchPromiseCopy');
   });
 
-  it('uses the table on the first data screen and date editor while Ask opens empty', () => {
+  // The redrawn first data screen (2026-12-27) opens on what the app shows, not on the plan promise.
+  // The date editor keeps the promise, and the no-result-promise check below covers the setup words too.
+  it('opens the first data screen on its own headline and keeps the table on the date editor', () => {
     const firstData = source('Features/Onboarding/Views/BodyScoreHookView.swift');
-    expect(firstData).toMatch(/title:\s*LaunchPromiseCopy\.nativeHeadline\s*,/);
-    expect(firstData).toMatch(/subtitle:\s*LaunchPromiseCopy\.explanation\s*[,\n]/);
+    expect(source('Features/Onboarding/Components/SetupParts.swift')).toContain(
+      'static let startTitle = "See your body change, week by week"',
+    );
+    expect(firstData).toContain('SetupHeadline(title: SetupCopy.startTitle');
     expect(source('Features/Onboarding/Views/BodyScoreHookView.swift')).toMatch(
       /title:\s*showsSavedOutcome\s*\?\s*"Your outcome and date"\s*:\s*LaunchPromiseCopy\.datedOutcomePromise/,
     );

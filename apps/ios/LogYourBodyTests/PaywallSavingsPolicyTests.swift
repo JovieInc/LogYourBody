@@ -182,7 +182,24 @@ final class PaywallSavingsPolicyTests: XCTestCase {
 
     func testBackdropWithNothingLoggedStaysEmpty() {
         let backdrop = PaywallBackdrop.build(metrics: [], userID: "user", heightCm: nil, system: .imperial)
-        XCTAssertEqual(backdrop, PaywallBackdrop())
+        XCTAssertEqual(backdrop, PaywallBackdrop(loggedDays: 0), "Counted, and there are none")
         XCTAssertNil(backdrop.loggedDays)
+    }
+
+    func testPurchaseProblemsSayHowToFixThem() {
+        XCTAssertNil(PaywallProblem.purchase(.purchaseCancelled, isOnline: true), "Changing your mind isn't a problem")
+        XCTAssertEqual(PaywallProblem.purchase(.storeProblem, isOnline: true), .payment)
+        XCTAssertEqual(PaywallProblem.purchase(.unexpected("x"), isOnline: false), .offline)
+        XCTAssertEqual(PaywallProblem.purchase(.purchaseNotAllowed, isOnline: true), .notAllowed)
+
+        XCTAssertEqual(PaywallProblem.payment.fix, .buyAgain, "The plans stay up to try again")
+        XCTAssertEqual(PaywallProblem.notActive.fix, .restore, "Buying twice would charge twice")
+        XCTAssertEqual(PaywallProblem.nothingToRestore.fix, .seePlans)
+        for problem in [
+            PaywallProblem.payment, .offline, .notAllowed, .notActive, .nothingToRestore, .restoreOffline
+        ] {
+            XCTAssertFalse(problem.title.isEmpty)
+            XCTAssertTrue(problem.detail.hasSuffix("."), problem.detail)
+        }
     }
 }

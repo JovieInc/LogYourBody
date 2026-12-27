@@ -8,158 +8,100 @@ enum BodyFatEntryPolicy {
         guard !text.isEmpty else { return nil }
 
         guard let numeric = Double(text) else {
-            return "Enter a valid percentage."
+            return "Enter a number from 4 to 60"
         }
 
         if numeric < 4 || numeric > 60 {
-            return "Enter a body fat between 4–60%."
+            return "Enter a number from 4 to 60"
         }
         return nil
     }
 }
 
+/// Body fat in one screen: type it, or say it isn't known and move on.
 struct BodyScoreBodyFatNumericView: View {
-    @Environment(\.theme)
-    private var theme
-
-    @Environment(\.accessibilityReduceMotion)
-    private var reduceMotion
-
     @ObservedObject var viewModel: OnboardingFlowViewModel
-    @FocusState private var percentageFieldFocused: Bool
-    @AccessibilityFocusState private var bodyFatErrorFocused: Bool
-    @State private var bodyFatError: String?
-    @State private var showHelp = false
+    @AccessibilityFocusState private var noteFocused: Bool
+    @State private var entry = CheckInNumberEntry(text: "", isPristine: true, integerDigits: 2)
+    @State private var note: String?
 
     var body: some View {
-        OnboardingPageTemplate(
-            title: "Enter your body fat.",
-            subtitle: "Use the latest reading from your chosen method.",
-            onBack: { viewModel.goBack() },
-            progress: viewModel.progress(for: .bodyFatNumeric),
-            screen: .bodyFatValue,
-            content: {
-                VStack(spacing: 24) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("Body fat %")
-                            .font(OnboardingTypography.caption)
-                            .foregroundStyle(theme.colors.textSecondary)
-
-                        TextField("14.5", text: Binding(
-                            get: { viewModel.bodyFatPercentageText },
-                            set: { viewModel.bodyFatPercentageText = $0 }
-                        ))
-                        .keyboardType(.decimalPad)
-                        .focused($percentageFieldFocused)
-                        .submitLabel(.done)
-                        .onSubmit {
-                            percentageFieldFocused = false
-                        }
-                        .onChange(of: viewModel.bodyFatPercentageText) { _, newValue in
-                            validateBodyFat(newValue)
-                        }
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: JovieTokens.controlHeight)
-                        .systemBGlassSurface(
-                            cornerRadius: JovieTokens.controlHeight,
-                            tint: percentageFieldFocused ? theme.colors.primary : theme.colors.text,
-                            tintOpacity: percentageFieldFocused ? 0.07 : 0.03,
-                            borderColor: percentageFieldStrokeColor,
-                            borderOpacity: 1
-                        )
-                        .clipShape(Capsule(style: .continuous))
-                        .accessibilityLabel("Body fat percentage")
-                        .accessibilityHint("Enter a value between 4 and 60 percent.")
-
-                        if let error = bodyFatError {
-                            Text(error)
-                                .font(OnboardingTypography.caption)
-                                .foregroundStyle(theme.colors.error)
-                                .accessibilityFocused($bodyFatErrorFocused)
-                        } else {
-                            OnboardingCaptionText(
-                                text: "Most people fall between 4–60% body fat.",
-                                alignment: .leading
-                            )
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        OnboardingDisclosureLink(
-                            title: "Need an estimate?",
-                            isExpanded: showHelp,
-                            action: toggleHelp
-                        )
-
-                        if showHelp {
-                            Text("Go back to choose an estimated percentage instead.")
-                                .font(OnboardingTypography.body)
-                                .foregroundStyle(theme.colors.textSecondary)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-                    }
+        SetupScreen(
+            progress: viewModel.progress(for: .bodyFatNumeric), onBack: viewModel.goBack, screen: .bodyFatValue
+        ) {
+            EmptyView()
+        } content: {
+            VStack(spacing: 0) {
+                SetupQuestion(title: SetupCopy.bodyFatTitle)
+                SetupNumberField(
+                    model: SetupNumberModel(text: entry.text, unit: "%"),
+                    label: SetupCopy.bodyFat,
+                    spokenValue: "\(entry.text.isEmpty ? "0" : entry.text) percent",
+                    identifier: "body_score_onboarding_body_fat_value",
+                    onAdjust: nudge
+                )
+                if let note = note ?? viewModel.errorMessage {
+                    SetupNote(text: note)
+                        .accessibilityFocused($noteFocused)
+                        .padding(.top, HomeV2Tokens.Space.compact)
                 }
-            },
-            footer: {
-                VStack(spacing: JovieTokens.itemGap) {
-                    if percentageFieldFocused {
-                        Button {
-                            percentageFieldFocused = false
-                        } label: {
-                            Text("Done")
-                                .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("body_score_body_fat_keyboard_done_button")
-                    }
-                    Button {
-                        viewModel.persistBodyFatPercentageEntry()
+            }
+        } footer: {
+            VStack(spacing: 0) {
+                CheckInKeypad(onPress: press)
+                SetupActionBar(
+                    quiet: SetupAction(
+                        title: SetupCopy.bodyFatUnknown, identifier: "body_score_onboarding_body_fat_unknown_button",
+                        action: viewModel.skipBodyFat
+                    ),
+                    main: SetupAction(
+                        title: SetupCopy.next, isEnabled: viewModel.canContinueBodyFatNumeric,
+                        identifier: "body_score_onboarding_body_fat_numeric_continue_button"
+                    ) {
+                        viewModel.commitBodyFatEntry()
                         viewModel.goToNextStep()
-                    } label: {
-                        Text("Continue")
                     }
-                    .accessibilityIdentifier("body_score_onboarding_body_fat_numeric_continue_button")
-                    .buttonStyle(OnboardingPrimaryButtonStyle())
-                    .disabled(!viewModel.canContinueBodyFatNumeric)
-                }
+                )
             }
-        )
+        }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                self.percentageFieldFocused = true
-            }
+            viewModel.seedBodyFatText()
+            entry.text = viewModel.bodyFatPercentageText
+            entry.isPristine = true
         }
-        .onChange(of: bodyFatError) { _, error in
-            bodyFatErrorFocused = error != nil
+        .task(id: entry.text) {
+            await showNote(BodyFatEntryPolicy.validationError(for: typed))
         }
+    }
+
+    private var typed: String { entry.text.hasSuffix(".") ? String(entry.text.dropLast()) : entry.text }
+
+    private func press(_ key: CheckInKey) {
+        entry.press(key)
+        viewModel.bodyFatPercentageText = typed
+    }
+
+    private func nudge(_ direction: Int) {
+        let text = ManualWeightEntryPolicy.nudgeText(currentText: typed, storedValue: nil, amount: Double(direction))
+        entry.text = text
+        entry.isPristine = true
+        viewModel.bodyFatPercentageText = text
+    }
+
+    /// Waits for a pause, so "2" on the way to "22" never reads as a mistake.
+    private func showNote(_ message: String?) async {
+        guard message != nil else {
+            note = nil
+            return
+        }
+        try? await Task.sleep(for: SetupNoteTiming.pause)
+        guard !Task.isCancelled else { return }
+        note = message
+        noteFocused = true
     }
 }
 
 #Preview {
     BodyScoreBodyFatNumericView(viewModel: OnboardingFlowViewModel())
         .preferredColorScheme(.dark)
-}
-
-private extension BodyScoreBodyFatNumericView {
-    var percentageFieldStrokeColor: Color {
-        if percentageFieldFocused {
-            return theme.colors.primary
-        }
-        return theme.colors.border.opacity(0.65)
-    }
-
-    private func toggleHelp() {
-        if reduceMotion {
-            showHelp.toggle()
-        } else {
-            withAnimation(theme.animation.fast) {
-                showHelp.toggle()
-            }
-        }
-    }
-
-    private func validateBodyFat(_ value: String) {
-        bodyFatError = BodyFatEntryPolicy.validationError(for: value)
-    }
 }

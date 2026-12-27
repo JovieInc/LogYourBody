@@ -146,6 +146,7 @@ describe('TestFlight distribution guard', () => {
       [
         'app_identifier = -> { "com.logyourbody.app" }',
         'app_store_app_id = -> { "6755209876" }',
+        'verify_ipa_sdk = ->(ipa) { ipa }',
         helper,
         ...lanes,
       ].join('\n'),

@@ -198,6 +198,7 @@ struct HomeV2SmallButton: View {
     }
 
     let title: String
+    var systemImage: String?
     var style: Style = .primary
     var size: Size = .regular
     var isEnabled = true
@@ -206,7 +207,7 @@ struct HomeV2SmallButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            words
                 .scaledSystemFont(
                     size: HomeV2Tokens.TypeSize.body,
                     weight: JovieTokens.actionLabelWeight,
@@ -224,6 +225,17 @@ struct HomeV2SmallButton: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder private var words: some View {
+        if let systemImage {
+            HStack(spacing: HomeV2Tokens.Space.tight) {
+                Image(systemName: systemImage).accessibilityHidden(true)
+                Text(title)
+            }
+        } else {
+            Text(title)
+        }
     }
 
     private var fill: Color {

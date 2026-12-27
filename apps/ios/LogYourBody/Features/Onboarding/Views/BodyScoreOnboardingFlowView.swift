@@ -15,33 +15,23 @@ struct BodyScoreOnboardingFlowView: View {
     var body: some View {
         Group {
             switch viewModel.currentStep {
-            case .hook:
+            case .hook, .basics, .height:
+                // The chart and the height moved to the profile; a draft parked on them starts over.
                 BodyScoreHookView(viewModel: viewModel)
-            case .basics:
-                BodyScoreBasicsView(viewModel: viewModel)
-            case .height:
-                BodyScoreHeightView(viewModel: viewModel)
             case .healthConnect:
                 BodyScoreHealthConnectView(viewModel: viewModel)
             case .healthConfirmation:
                 BodyScoreHealthConfirmationView(viewModel: viewModel)
             case .manualWeight:
                 BodyScoreManualWeightView(viewModel: viewModel)
-            case .bodyFatChoice:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
-            case .bodyFatNumeric:
+            case .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual:
                 BodyScoreBodyFatNumericView(viewModel: viewModel)
-            case .bodyFatVisual:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
             case .loading:
                 BodyScoreLoadingView(viewModel: viewModel)
             case .bodyScore, .defaultHomeMode:
                 BodyScoreRevealView(viewModel: viewModel)
-            case .emailCapture:
+            case .emailCapture, .account:
                 BodyScoreEmailCaptureView(viewModel: viewModel)
-            case .account:
-                BodyScoreAccountCreationView(viewModel: viewModel)
-                    .environmentObject(authManager)
             case .profileDetails:
                 BodyScoreProfileDetailsView(viewModel: viewModel)
                     .environmentObject(authManager)
@@ -56,6 +46,26 @@ struct BodyScoreOnboardingFlowView: View {
         }
         .environmentObject(authManager)
         .onAppear {
+            switch CaptureState.name {
+            case "health": viewModel.currentStep = .healthConnect
+            case "health-reading":
+                viewModel.currentStep = .healthConnect
+                viewModel.isRequestingHealthImport = true
+            case "health-found":
+                viewModel.bodyScoreInput.healthSnapshot.weightKg = 82.6
+                viewModel.bodyScoreInput.healthSnapshot.weightDate = Date()
+                viewModel.bodyScoreInput.healthSnapshot.bodyFatPercentage = 18.4
+                viewModel.bodyScoreInput.healthSnapshot.bodyFatDate = Date().addingTimeInterval(-86_400 * 9)
+                viewModel.healthKitManager.latestStepCount = 8_412
+                viewModel.currentStep = .healthConfirmation
+            case "health-empty":
+                viewModel.healthKitManager.latestStepCount = nil
+                viewModel.currentStep = .healthConfirmation
+            case "body-fat": viewModel.currentStep = .bodyFatNumeric
+            case "weight": viewModel.currentStep = .manualWeight
+            case "email": viewModel.currentStep = .emailCapture
+            default: break
+            }
             guard !hasTrackedOnboardingStart else { return }
             hasTrackedOnboardingStart = true
             AppServicePorts.analyticsTracker.track(

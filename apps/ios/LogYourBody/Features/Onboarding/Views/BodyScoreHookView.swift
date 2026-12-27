@@ -8,9 +8,9 @@ struct BodyScoreHookView: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var scan = SetupScanReader()
     @State private var isSelectingScan = false
-    @State private var selectedScan: DexaPDFFileSelection?
-    @State private var scanPickerError: String?
+    @State private var picksAgain = false
 
     static let scanImportFixtureArgument = "-lybUITestOnboardingScanImportFixture"
 
@@ -19,41 +19,18 @@ struct BodyScoreHookView: View {
     }
 
     var body: some View {
-        OnboardingPageTemplate(
-            title: LaunchPromiseCopy.nativeHeadline,
-            subtitle: LaunchPromiseCopy.explanation,
-            showsBackButton: false,
-            progress: viewModel.progress(for: .hook),
-            screen: .bodyScoreIntro
-        ) {
-            VStack(spacing: 16) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    BodyScoreContourField()
-                        .frame(height: 170)
-                }
-
-                if let scanPickerError {
-                    Text(scanPickerError)
-                        .font(OnboardingTypography.caption)
-                        .foregroundStyle(Color.appError)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("body_score_onboarding_scan_error")
-                }
-
-                if dynamicTypeSize.isAccessibilitySize {
-                    alternativeActions
-                }
+        Group {
+            if scan.phase == .reading {
+                SetupReading(
+                    title: SetupCopy.readingScan,
+                    picture: .formTall,
+                    progress: viewModel.progress(for: .bodyScore),
+                    onBack: { scan.reset() },
+                    screen: .calculation
+                )
+            } else {
+                start
             }
-        } footer: {
-            VStack(spacing: 12) {
-                primaryAction
-
-                if !dynamicTypeSize.isAccessibilitySize {
-                    alternativeActions
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("body_score_onboarding_hook_footer")
         }
         .fileImporter(
             isPresented: $isSelectingScan,
@@ -63,66 +40,110 @@ struct BodyScoreHookView: View {
             switch result {
             case .success(let urls):
                 if let url = urls.first {
-                    selectedScan = DexaPDFFileSelection(url: url)
+                    scan.read(url, auth: authManager, onScans: viewModel.applyImportedScans)
                 }
             case .failure:
-                scanPickerError = "Choose a readable DEXA or InBody PDF and try again."
+                scan.fail(.unreadable)
             }
         }
-        .sheet(item: $selectedScan) { selection in
-            DexaPDFImportSheet(fileURL: selection.url) { scans in
-                viewModel.applyImportedScans(scans)
-            }
-            .environmentObject(authManager)
-        }
+        .sheet(item: scanFailure, onDismiss: pickAgainIfAsked, content: failureDrawer)
     }
 
-    @ViewBuilder
-    private var primaryAction: some View {
-        if offersScanImport {
-            Button(action: startScanImport) {
-                Label("Import a DEXA or InBody scan", systemImage: "doc.text.viewfinder")
-            }
-            .accessibilityIdentifier("body_score_onboarding_import_scan_button")
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-        } else {
-            Button {
-                viewModel.chooseHealthPath()
-            } label: {
-                Label("Use Apple Health", systemImage: "heart.fill")
-            }
-            .accessibilityIdentifier("body_score_onboarding_use_health_button")
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-        }
-    }
-
-    private var alternativeActions: some View {
-        VStack(spacing: 12) {
-            if offersScanImport {
-                Button {
-                    viewModel.chooseHealthPath()
-                } label: {
-                    Label("Use Apple Health", systemImage: "heart.fill")
+    private var start: some View {
+        SetupScreen(screen: .bodyScoreIntro) {
+            EmptyView()
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if viewModel.entryContext == .preAuth {
+                    SetupQuietButton(action: SetupAction(
+                        title: SetupCopy.haveAccount, identifier: "body_score_onboarding_have_account_button"
+                    ) { dismiss() })
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, HomeV2Tokens.Space.inset)
                 }
-                .accessibilityIdentifier("body_score_onboarding_use_health_button")
-                .buttonStyle(OnboardingSecondaryButtonStyle())
+                if !dynamicTypeSize.isAccessibilitySize {
+                    SetupSampleTrend()
+                        .padding(.top, HomeV2Tokens.Space.margin)
+                }
+                Spacer(minLength: HomeV2Tokens.Space.margin)
+                SetupHeadline(title: SetupCopy.startTitle, size: SetupLayout.startHeadlineSize)
+                    .padding(.horizontal, HomeV2Tokens.Space.inset)
+                    .padding(.bottom, HomeV2Tokens.Space.row)
+                otherWays
             }
+        } footer: {
+            SetupActionBar(main: mainAction)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("body_score_onboarding_hook_footer")
+        }
+    }
 
-            OnboardingTextButton(title: "Enter my numbers") {
+    private var mainAction: SetupAction {
+        guard offersScanImport else {
+            return SetupAction(
+                title: SetupCopy.useHealth, systemImage: "heart",
+                identifier: "body_score_onboarding_use_health_button", action: viewModel.chooseHealthPath
+            )
+        }
+        return SetupAction(
+            title: SetupCopy.bringScan, systemImage: "doc.viewfinder",
+            identifier: "body_score_onboarding_import_scan_button", action: startScanImport
+        )
+    }
+
+    private var otherWays: some View {
+        VStack(spacing: 0) {
+            if offersScanImport {
+                SetupChoiceRow(
+                    title: SetupCopy.useHealth, systemImage: "heart",
+                    identifier: "body_score_onboarding_use_health_button", action: viewModel.chooseHealthPath
+                )
+            }
+            SetupChoiceRow(
+                title: SetupCopy.typeNumbers, systemImage: "pencil",
+                identifier: "body_score_onboarding_start_button", action: viewModel.chooseManualPath
+            )
+        }
+    }
+
+    // MARK: - Scan
+
+    private var scanFailure: Binding<SetupScanFailure?> {
+        Binding(
+            get: { scan.failure },
+            set: { if $0 == nil, scan.failure != nil { scan.reset() } }
+        )
+    }
+
+    private func failureDrawer(_ failure: SetupScanFailure) -> some View {
+        SetupDrawer(
+            title: failure.title,
+            detail: failure.detail,
+            main: SetupAction(title: failure.mainTitle, identifier: "body_score_onboarding_scan_again_button") {
+                if failure.retriesSameFile {
+                    scan.retry(auth: authManager, onScans: viewModel.applyImportedScans)
+                } else {
+                    picksAgain = true
+                    scan.reset()
+                }
+            },
+            quiet: SetupAction(
+                title: SetupCopy.typeNumbers, identifier: "body_score_onboarding_scan_type_button"
+            ) {
+                scan.reset()
                 viewModel.chooseManualPath()
             }
-            .accessibilityIdentifier("body_score_onboarding_start_button")
+        )
+    }
 
-            if viewModel.entryContext == .preAuth {
-                OnboardingTextButton(title: "I already have an account") {
-                    dismiss()
-                }
-            }
-        }
+    /// The Files picker can only open once the drawer has finished closing.
+    private func pickAgainIfAsked() {
+        guard picksAgain else { return }
+        picksAgain = false
+        isSelectingScan = true
     }
 
     private func startScanImport() {
-        scanPickerError = nil
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains(Self.scanImportFixtureArgument) {
             viewModel.applyImportedScans(Self.fixtureScans)
@@ -146,6 +167,35 @@ struct BodyScoreHookView: View {
         )
     ]
     #endif
+}
+
+/// A sample of the chart that fills in week by week. It is decoration, so
+/// VoiceOver skips it.
+private struct SetupSampleTrend: View {
+    private static let values = [
+        17.0, 17.05, 16.95, 16.7, 16.62, 16.66, 16.6, 16.35, 16.2, 16.18, 16.22, 16.05, 15.9, 15.86, 15.8
+    ]
+    private static let model = HomeV2TrendLineModel.prepare(
+        readings: values.enumerated().map { index, value in
+            HomeV2TrendReading(date: Date(timeIntervalSinceReferenceDate: Double(index) * 86_400), value: value)
+        },
+        axisLabelCount: 0
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(SetupCopy.bodyFat)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+            SetupBigNumber(model: SetupNumberModel(text: "15.8", unit: "%"))
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+            HomeV2TrendLine(
+                model: Self.model, accent: HomeV2Tokens.Metric.bodyFat, showsAxis: false, accessibilityLabel: ""
+            )
+        }
+        .accessibilityHidden(true)
+    }
 }
 
 /// The gated first run collects the dated constraint before any measurement or
@@ -270,44 +320,6 @@ struct DatedOutcomeLaunchView: View {
     private func complete() {
         guard auth.ownsAccountSession(owner) else { return }
         onCompleted()
-    }
-}
-
-private struct BodyScoreContourField: View {
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width * 0.5, y: size.height * 0.52)
-            let maximum = min(size.width, size.height) * 0.82
-
-            for ring in 0..<9 {
-                let progress = CGFloat(ring) / 8
-                let width = maximum * (0.2 + progress * 0.8)
-                let height = width * (0.58 + progress * 0.18)
-                let rect = CGRect(
-                    x: center.x - width / 2,
-                    y: center.y - height / 2,
-                    width: width,
-                    height: height
-                )
-                let color = ring.isMultiple(of: 2) ? theme.colors.info : theme.colors.accentPink
-                context.stroke(
-                    Path(ellipseIn: rect),
-                    with: .color(color.opacity(0.14 + Double(8 - ring) * 0.016)),
-                    lineWidth: ring == 0 ? 1.5 : 1
-                )
-            }
-        }
-        .background {
-            RadialGradient(
-                colors: [theme.colors.info.opacity(JovieTokens.ambientAccentOpacity), .clear],
-                center: .center,
-                startRadius: 4,
-                endRadius: 150
-            )
-        }
-        .accessibilityHidden(true)
     }
 }
 

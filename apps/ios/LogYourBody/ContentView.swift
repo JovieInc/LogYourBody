@@ -353,7 +353,7 @@ struct ContentView: View {
                 }
             } else if shouldShowProfileCompletion {
                 ProfileCompletionGateView()
-            } else if !subscriptionManager.isSubscribed {
+            } else if !subscriptionManager.isSubscribed || PlanReturn.shared.isShowing {
                 SubscriptionGateView()
                     .environmentObject(authManager)
                     .environmentObject(subscriptionManager)

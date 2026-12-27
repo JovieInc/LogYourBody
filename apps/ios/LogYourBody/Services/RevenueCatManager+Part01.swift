@@ -118,6 +118,7 @@ var currentSubscriptionProductIdentifier: String? {
     }
 
 var paywallPackages: [PaywallPackageDisplay] {
+    if CaptureState.name == "plans-loading" { return [] }
         let packages = primaryPaywallPackages
         let monthlyPackage = packages.first { billingPeriodLabel(for: $0) == "month" }
 

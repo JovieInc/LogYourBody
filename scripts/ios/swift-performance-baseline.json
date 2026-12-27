@@ -9,7 +9,6 @@
     "swiftui.no_per_render_uuid_identity|apps/ios/LogYourBody/Components/MetricChartView.swift": 1,
     "swiftui.no_per_render_uuid_identity|apps/ios/LogYourBody/DesignSystem/Components/StandardHeader.swift": 1,
     "swiftui.no_per_render_uuid_identity|apps/ios/LogYourBody/DesignSystem/Organisms/SettingsSectionGroup.swift": 1,
-    "swiftui.no_per_render_uuid_identity|apps/ios/LogYourBody/Features/Onboarding/Views/BodyScoreHealthConfirmationView.swift": 1,
     "swiftui.no_per_render_uuid_identity|apps/ios/LogYourBody/Views/DexaPDFImportSheet.swift": 1
   },
   "kind": "lyb.swift-performance-baseline",

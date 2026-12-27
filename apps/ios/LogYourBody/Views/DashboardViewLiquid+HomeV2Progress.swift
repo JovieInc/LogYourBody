@@ -287,8 +287,10 @@ struct ProgressPlot {
             min(369, max(0, date.timeIntervalSince(domain.lowerBound) / duration * 369))
         }
         func y(_ value: Double) -> CGFloat {
-            let span = best.value - low.value
-            return span > 0 ? 14 + 139 * min(1, max(0, (best.value - value) / span)) : 85
+            // FFMI moves by hundredths from day to day. Less than a point never fills the plot.
+            let span = max(best.value - low.value, metric == .ffmi ? 1 : 0)
+            let top = (best.value + low.value + span) / 2
+            return span > 0 ? 14 + 139 * min(1, max(0, (top - value) / span)) : 85
         }
         lowX = x(low.date)
         positions = data.map { CGPoint(x: x($0.date), y: y($0.value)) }

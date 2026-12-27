@@ -20,6 +20,7 @@ LANES = {}
 MATCH_CALLS = []
 SIGNING = []
 BUILDS = []
+UPLOAD_EVENTS = []
 cases = 0
 
 module UI
@@ -72,13 +73,18 @@ def sigh(**)
   lane_context[SharedValues::SIGH_UUID] = 'SIGH-UUID'
   'sigh-profile'
 end
-def upload_to_testflight(**) = nil
+def upload_to_testflight(**options) = UPLOAD_EVENTS << [:upload, options.fetch(:ipa)]
 def clean_build_artifacts(*) = nil
 def increment_build_number(**) = nil
 def increment_version_number(**) = nil
 def get_version_number(**) = '1.2.0'
 def get_build_number(**) = '100'
-def sh(*) = raise('unexpected shell call')
+def sh(*args)
+  verify = File.join(ROOT, 'scripts/ios/app-store-sdk.py')
+  raise('unexpected shell call') unless args[0, 4] == ['python3', '-I', verify, 'ipa']
+  UPLOAD_EVENTS << [:verify, args.fetch(4)]
+  raise('fixture SDK rejected') if File.basename(args.fetch(4)) == 'obsolete.ipa'
+end
 
 # cert/lib/cert/runner.rb maps this flag to the portal certificate type.
 # The strings are the identities Xcode's CODE_SIGN_IDENTITY matches.
@@ -98,6 +104,7 @@ def reset_records
   MATCH_CALLS.clear
   SIGNING.clear
   BUILDS.clear
+  UPLOAD_EVENTS.clear
   lane_context.clear
 end
 
@@ -259,6 +266,20 @@ begin
   check(alpha_identities.uniq == [RELEASE_IDENTITY], "alpha signs with #{alpha_identities.inspect}")
   check(alpha_identities.all? { |identity| identity == renewal_identity },
         'alpha identity differs from the certificate renewal creates')
+  checked_ipa = UPLOAD_EVENTS.fetch(0).fetch(1)
+  check(UPLOAD_EVENTS == [[:verify, checked_ipa], [:upload, checked_ipa]],
+        'alpha must check the exact IPA it uploads')
+  cases += 1
+
+  reset_records
+  begin
+    upload_testflight(ipa_path: 'obsolete.ipa')
+    raise 'obsolete IPA passed the upload gate'
+  rescue RuntimeError => e
+    check(e.message == 'fixture SDK rejected', "unexpected failure: #{e.message}")
+    check(UPLOAD_EVENTS == [[:verify, File.join(ROOT, 'apps/ios/obsolete.ipa')]],
+          'a rejected IPA must never reach Pilot')
+  end
   cases += 1
 
   project_identities = original_project.scan(/"?CODE_SIGN_IDENTITY(?:\[sdk=iphoneos\*\])?"?\s*=\s*"([^"]+)"/).flatten
