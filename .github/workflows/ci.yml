@@ -55,6 +55,11 @@ jobs:
           bashcov --command-name mac-runner-routing -- -c 'python3 -m pytest -p no:cacheprovider scripts/tests/test_runner_routing.py -q'
           python3 scripts/tests/test_runner_routing.py
 
+      - name: Test App Store SDK floor and Fastlane upload ordering
+        run: |
+          python3 -B scripts/tests/test_app_store_sdk.py
+          ruby scripts/ios/test_distribution_cert_identity.rb
+
       - name: Test Launch Quality input and receipt contract
         run: python3 -m pytest -p no:cacheprovider scripts/tests/test_launch_quality_inputs.py scripts/tests/test_launch_quality_receipt.py -q
 
