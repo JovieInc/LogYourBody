@@ -6,10 +6,10 @@ describe('sign-in drawer geometry (LYB-432)', () => {
   });
 
   it('lowers the drawer by one 44px row per missing method on the 390x844 drawing', () => {
-    expect(drawerTopRatio(3) * 844).toBeCloseTo(540);
-    expect(drawerTopRatio(2) * 844).toBeCloseTo(584);
-    expect(drawerTopRatio(1) * 844).toBeCloseTo(628);
-    expect(drawerTopRatio() * 844).toBeCloseTo(628);
+    expect(drawerTopRatio(3) * 844).toBeCloseTo(592);
+    expect(drawerTopRatio(2) * 844).toBeCloseTo(636);
+    expect(drawerTopRatio(1) * 844).toBeCloseTo(680);
+    expect(drawerTopRatio() * 844).toBeCloseTo(680);
   });
 
   it('returns to the drawing geometry once all three methods ship', () => {

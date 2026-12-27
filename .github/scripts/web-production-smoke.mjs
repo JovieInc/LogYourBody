@@ -8,7 +8,7 @@ export const PUBLIC_ROUTES = Object.freeze([
   '/delete-account', '/download/ios',
 ]);
 // Noindex auth pages render a document (no canonical, so no public metadata
-// check). The smoke pins the visible heading and the noindex directive (LYB-432).
+// check). The smoke pins the page heading and the noindex directive (LYB-432).
 export const AUTH_PAGES = Object.freeze({
   '/signin': 'Log in to LogYourBody',
 });
