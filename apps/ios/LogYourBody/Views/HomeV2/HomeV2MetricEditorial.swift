@@ -396,7 +396,7 @@ struct HomeV2MetricCanvasRequest {
 /// Hero copy for Steps, Weight, Body fat, FFMI, and the home timeline.
 enum HomeV2MetricEditorial {
     static let stepsDisplayUnit = "steps"
-    static let healthKitChip = "Apple Health"
+    static let healthKitChip = "HealthKit"
 
     struct Canvas: Equatable {
         let value: String

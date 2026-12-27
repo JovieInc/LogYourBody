@@ -298,6 +298,16 @@ extension HomeV2ProgressPolicyTests {
         XCTAssertEqual(period.comparison(nil), "Up 0.2 in 30 days")
     }
 
+    func testProgressDrawsAnUnchangedMuscleNumberAsNearlyFlat() throws {
+        let data = (0..<8).map { reading($0 - 7, $0.isMultiple(of: 2) ? 21.96 : 22.04) }
+        let summary = MetricObservationSummary(points: data, range: .month1, now: reading(0, 0).date)
+        let heights = ProgressPlot(summary: summary, metric: .ffmi).positions.map(\.y)
+        let highest = try XCTUnwrap(heights.min())
+        let lowest = try XCTUnwrap(heights.max())
+        XCTAssertLessThan(lowest - highest, 14)
+        XCTAssertEqual((lowest + highest) / 2, 83.5, accuracy: 0.01)
+    }
+
     func testProgressCompositionUsesARealMinusSign() throws {
         let weights = [reading(-10, 180), reading(0, 178)]
         let result = try XCTUnwrap(ProgressComposition.make(weights: weights, fat: [reading(-10, 20), reading(0, 20)]))
