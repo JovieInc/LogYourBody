@@ -31,12 +31,12 @@ SCREENS=(
 WALKS=(
   "BuiltScreensCaptureTests/testProgressYear|today-year-a progress-body-fat-year progress-weight-year progress-ffmi-year progress-steps-year"
   "BuiltScreensCaptureTests/testProgressRanges|progress-weight-1m progress-weight-6m progress-weight-all"
+  "BuiltScreensCaptureTests/testPlans|plans-yearly plans-monthly"
   "LogYourBodyUITests/testPaywallPlansFixtureShowsMonthlyAnnualAndSavings|paywall-yearly paywall-monthly"
   "LogYourBodyUITests/testPaywallFixtureShowsRestoreAndLogoutEscapePaths|paywall-your-page"
-  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
+  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-you-scrolled"
   "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
   "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
   "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
 )
 
