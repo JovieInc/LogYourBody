@@ -136,10 +136,9 @@ enum HomeV2Palette {
     static let borderStrong = Color(hex: "#A8B0C3").opacity(0.20)
     static let ion = Color(hex: "#2EA8FF")
     static let ultra = Color(hex: "#A67BFF")
-    static let mint = Color(hex: "#3FFA8B")
-    static let orange = Color(hex: "#FF7800")
+    static let peri = Color(hex: "#7381FF")
     static let red = Color(hex: "#F72A36")
-    static let dose = Color(hex: "#F06AB4")
+    static let pulse = Color(hex: "#F06AB4")
     static let composer = Color(hex: "#17181C")
     /// Third gray for units, placeholders and axis dates on `canvas` and `composer`.
     static let tertiary = Color(hex: "#7E828B")

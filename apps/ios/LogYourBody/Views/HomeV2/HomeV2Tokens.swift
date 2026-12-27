@@ -20,9 +20,9 @@ enum HomeV2Tokens {
     enum Metric {
         static let weight = Colors.ion
         static let bodyFat = Colors.ultra
-        static let ffmi = Colors.mint
-        static let steps = Colors.orange
-        static let dose = Colors.dose
+        static let ffmi = Colors.pulse
+        static let steps = Colors.peri
+        static let dose = Colors.pulse
     }
 
     enum TypeSize {
