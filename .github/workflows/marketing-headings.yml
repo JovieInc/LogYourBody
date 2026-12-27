@@ -1,0 +1,53 @@
+name: Marketing headings
+
+on:
+  workflow_call:
+  pull_request:
+    # CI calls this workflow on protected branches and in the merge queue.
+    branches-ignore: [main, production]
+
+permissions:
+  contents: read
+
+jobs:
+  headings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+      - uses: ./.github/actions/setup-js-ci
+      - name: Read the target revision's budget
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          persist-credentials: false
+          path: .heading-base
+          sparse-checkout: apps/web/tests/visual-qa
+      - name: Reject additions to the baseline
+        run: |
+          test "$(git hash-object apps/web/tests/e2e/utils/heading-line-limits.ts)" = ef39b28ba3a0411530a40525ba3bc40decce3aef
+          node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const file = 'apps/web/tests/visual-qa/marketing-headings.json';
+          const base = '.heading-base/' + file;
+          const current = readFileSync(file);
+          if (!existsSync(base)) {
+            // Only the initial measured snapshot may bootstrap the budget.
+            if (createHash('sha256').update(current).digest('hex') !== '2ff45b06576c8c17d761aa7c0abbc60c462e8e1028ec438d40f9e8f826dc00bf')
+              throw Error('Unexpected initial heading baseline');
+          } else {
+            const remaining = JSON.parse(readFileSync(base, 'utf8'));
+            for (const entry of JSON.parse(current)) {
+              const index = remaining.indexOf(entry);
+              if (index < 0) throw Error('New heading exception: ' + entry);
+              remaining.splice(index, 1);
+            }
+          }
+          JS
+      - run: pnpm --filter logyourbody exec playwright install --with-deps chromium
+      - name: Measure every marketing route
+        run: pnpm --filter logyourbody exec playwright test marketing-headings --config=playwright.config.visual-qa.ts --project=marketing-desktop --reporter=list --retries=0
