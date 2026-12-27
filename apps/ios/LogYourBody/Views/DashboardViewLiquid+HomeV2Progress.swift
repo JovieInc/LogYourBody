@@ -89,7 +89,7 @@ struct ProgressInput {
                 if let kg = service.makeWeightInterpolationContext(for: history)?.trendWeight(for: date)?.value,
                    let percent = service.makeBodyFatInterpolationContext(for: history)?.estimate(for: date)?.value {
                     let lean = kg * (1 - percent / 100)
-                    period.lean = String(format: "%.1f %@", system == .imperial ? lean * 2.20462 : lean, unit)
+                    period.lean = String(format: "%.1f", system == .imperial ? lean * 2.20462 : lean)
                 }
                 let inches = Int((height / 2.54).rounded())
                 period.height = system == .imperial ? "\(inches / 12)′ \(inches % 12)″" : "\(Int(height.rounded())) cm"

@@ -454,7 +454,10 @@ struct ProgressRanges: View {
                     .accessibilityAddTraits(item == range ? .isSelected : [])
                     .accessibilityIdentifier("home_v2_range_\(item.rawValue)")
                 }
-            }.accessibilityIdentifier("home_v2_range_selector")
+            }
+            // A plain stack hands its identifier to its children, which would hide each range's own.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home_v2_range_selector")
         }
     }
 }

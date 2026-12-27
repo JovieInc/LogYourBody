@@ -176,14 +176,16 @@ struct HomeV2ProgressView: View {
     @State private var showsReadings = false
     @State private var failed = false
     @State private var attempt = 0
-    @State private var loaded = ""
+    @State private var loadedSystem: MeasurementSystem?
     @State private var focusedSnapshot: ContextualMetricSnapshot?
     @State private var storeState = CoreDataManager.shared.persistentStoreLoadState
 
     private var request: String {
         "\(input.revision)-\(input.ready)-\(input.system)-\(input.truth)-\(range)-\(attempt)-\(storeState == .ready)"
     }
-    private var period: ProgressPeriod? { loaded == request ? periods[metric] : nil }
+    /// The last prepared readings stay up while the next ones load. The account is this view's identity,
+    /// so only a unit change has to go back to the loading shapes.
+    private var period: ProgressPeriod? { loadedSystem == input.system ? periods[metric] : nil }
     private var focus: ProgressPoint? {
         guard let selection, let period, period.points.indices.contains(selection) else { return nil }
         return period.points[selection]
@@ -255,7 +257,7 @@ struct HomeV2ProgressView: View {
             NavigationStack {
                 if let period {
                     List(period.points.reversed(), id: \.id) { point in
-                        row(period.source(point), "\(period.value(point)) \(period.unit)", note: point.date.formatted())
+                        row(period.source(point), period.value(point), unit: period.unit, note: point.date.formatted())
                     }
                     .navigationTitle("Readings")
                     .toolbar { Button("Done") { showsReadings = false } }
@@ -269,10 +271,7 @@ struct HomeV2ProgressView: View {
     }
 
     private func load() async {
-        selection = nil
-        focusedSnapshot = nil
         failed = false
-        loaded = ""
         if case .failed = storeState { failed = true; return }
         guard input.ready, storeState == .ready else { return }
         let key = request
@@ -281,8 +280,10 @@ struct HomeV2ProgressView: View {
                 try await input.prepare(range: range, now: Date())
             }.value
             guard !Task.isCancelled, key == request else { return }
+            selection = nil
+            focusedSnapshot = nil
             periods = result
-            loaded = key
+            loadedSystem = input.system
         } catch {
             if !Task.isCancelled { failed = true }
         }
@@ -359,14 +360,10 @@ struct HomeV2ProgressView: View {
                 .id(metric).padding(.horizontal, -20).padding(.top, 20)
             }
             if let card = focus == nil ? period.card : focusedSnapshot, input.truth {
-                Text([card.observation, card.evidence, card.provenanceLabel,
-                      "\(card.range) · Daily observations, gaps unfilled", card.trend].compactMap { $0 }.joined(separator: " · "))
+                Text(observationNote(card, averaged: metric == .weight && !period.plot.sparse))
                     .font(.footnote).foregroundStyle(HomeV2Tokens.Colors.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("home_v2_progress_observation_context")
-            }
-            if metric == .weight && !period.plot.sparse {
-                Text(HomeV2TrendPolicy.sevenDayAverageLabel).font(.caption).foregroundStyle(.gray)
             }
             ProgressRanges(range: $range).padding(.vertical, 4)
             if let focus {
@@ -383,6 +380,15 @@ struct HomeV2ProgressView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
+    }
+
+    /// The one quiet line under the plot. A weight line is an average of the dots, so it says so here.
+    private func observationNote(_ card: ContextualMetricSnapshot, averaged: Bool) -> String {
+        var parts: [String?] = [card.observation, card.evidence, card.provenanceLabel]
+        parts.append("\(card.range) · Daily observations, gaps unfilled")
+        if averaged { parts.append("Line is the \(HomeV2TrendPolicy.sevenDayAverageLabel)") }
+        parts.append(card.trend)
+        return parts.compactMap { $0 }.joined(separator: " · ")
     }
 
     private func sparse(_ period: ProgressPeriod) -> some View {
@@ -407,17 +413,17 @@ struct HomeV2ProgressView: View {
         case .weight:
             if let composition = period.composition {
                 heading("What changed", hint: "Estimated")
-                row("Lean", String(format: "%+.1f %@", Double(composition.lean) / 10, period.unit), path: composition.leanPath)
-                row("Fat", String(format: "%+.1f %@", Double(composition.fat) / 10, period.unit), path: composition.fatPath)
+                row("Lean", String(format: "%+.1f", Double(composition.lean) / 10), unit: period.unit, path: composition.leanPath)
+                row("Fat", String(format: "%+.1f", Double(composition.fat) / 10), unit: period.unit, path: composition.fatPath)
             }
             readings(period)
         case .bodyFat:
             heading("Latest reading")
-            row(period.source(point), "\(period.value(point)) %", note: point.date.formatted(.dateTime.month().day()))
+            row(period.source(point), period.value(point), unit: period.unit, note: point.date.formatted(.dateTime.month().day()))
             readings(period)
         case .ffmi:
             heading("Muscle for your height", hint: "Estimated")
-            row("Lean weight", period.lean ?? "—")
+            row("Lean weight", period.lean ?? "—", unit: period.lean == nil ? "" : period.weightUnit)
             row("Height", period.height ?? "—")
             Text("Lean weight is everything but fat. When it goes up, FFMI goes up.")
                 .font(.subheadline).foregroundStyle(HomeV2Tokens.Colors.secondary).padding(.top, 12)
@@ -439,7 +445,9 @@ struct HomeV2ProgressView: View {
         }.buttonStyle(.plain)
     }
 
-    private func row(_ label: String, _ value: String, note: String? = nil, path: Path? = nil) -> some View {
+    private func row(
+        _ label: String, _ value: String, unit: String = "", note: String? = nil, path: Path? = nil
+    ) -> some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
         return layout {
             VStack(alignment: .leading) {
@@ -447,7 +455,10 @@ struct HomeV2ProgressView: View {
                 if let note { Text(note).font(.footnote).foregroundStyle(.gray) }
             }
             if !size.isAccessibilitySize { Spacer() }
-            Text(value).fontWeight(.semibold)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).fontWeight(.semibold)
+                if !unit.isEmpty { Text(unit).foregroundStyle(HomeV2Tokens.Colors.secondary) }
+            }
             if let path { path.stroke(.gray, lineWidth: 1.5).frame(width: 56, height: 26) }
         }
         .font(.callout).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
