@@ -130,6 +130,10 @@ Upload no longer blocks the job on App Store Connect processing. After the IPA i
 
 Release workflows are app-specific and can be stricter than PR CI because they run after a change has already cleared the merge contract.
 
+### `ios-store-captures.yml` and `ios-capture-pictures.yml`
+
+Pushing a `capture/**` branch builds the app on a simulator with fixture data and photographs it. That run has a read-only token and no secrets. `ios-capture-pictures.yml` then runs main's code, keeps only the PNG files and force-pushes them to `pr-visual-<name>` (`capture/lyb-1-plans` shows on `pr-visual-lyb-1-plans`). It is the only job with a write token, and deleting the capture branch deletes the pictures. Never capture a real account.
+
 ## Scheduled and Security Workflows
 
 ### `codeql-analysis.yml`

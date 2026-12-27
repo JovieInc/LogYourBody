@@ -1,0 +1,110 @@
+name: iOS Capture Pictures
+
+# Puts the pictures iOS Store Captures took on a branch, so people and agents can
+# look at built screens without downloading a run file. capture/lyb-1-plans shows
+# its pictures on pr-visual-lyb-1-plans. The app runs on fixture data only.
+#
+# The capture runs branch code with a read-only token and no secrets, so it cannot
+# publish. This job runs main's code, reads the pictures as data and is the one
+# writer. It starts only for a push to a capture/** branch in this repository,
+# which a fork cannot make. Pushes with this token start no workflows.
+on:
+  workflow_run:
+    workflows: [iOS Store Captures]
+    types: [completed]
+  delete:
+
+permissions: {}
+
+concurrency:
+  group: ios-capture-pictures-${{ github.event.workflow_run.head_branch || github.event.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the pictures
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.repository == 'JovieInc/LogYourBody' &&
+      github.event.workflow_run.path == '.github/workflows/ios-store-captures.yml' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'capture/') &&
+      contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      CAPTURE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/ios/take_capture_pictures.py
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ios-store-captures-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/captures
+
+      - name: Publish on the picture branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Malformed SHA."; exit 1; }
+          tool="$GITHUB_WORKSPACE/scripts/ios/take_capture_pictures.py"
+          branch="$(python3 -I "$tool" branch "$CAPTURE_BRANCH")"
+          site="$RUNNER_TEMP/site"
+          kept="$(python3 -I "$tool" take "$RUNNER_TEMP/captures" "$site")"
+          [[ -n "$kept" ]] || { echo "::error::The capture has no pictures."; exit 1; }
+          printf '%s\n' "$kept"
+          # The picture branch has no web app, so Vercel must not build it.
+          mkdir -p "$site/apps/web"
+          echo '{"git":{"deploymentEnabled":false}}' | tee "$site/vercel.json" > "$site/apps/web/vercel.json"
+          cd "$site"
+          git init -q -b "$branch"
+          git add -A
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Pictures of $CAPTURE_BRANCH at $HEAD_SHA"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" push -q --force \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+
+  cleanup:
+    name: Delete the picture branch
+    if: >-
+      github.event_name == 'delete' &&
+      github.repository == 'JovieInc/LogYourBody' &&
+      github.event.ref_type == 'branch' &&
+      startsWith(github.event.ref, 'capture/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      CAPTURE_BRANCH: ${{ github.event.ref }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/ios/take_capture_pictures.py
+          sparse-checkout-cone-mode: false
+      - name: Delete it if it exists
+        run: |
+          set -euo pipefail
+          branch="$(python3 -I scripts/ios/take_capture_pictures.py branch "$CAPTURE_BRANCH")"
+          found="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/$branch" --jq "[.[] | select(.ref == \"refs/heads/$branch\")] | length")"
+          if [[ "$found" == 0 ]]; then echo "No $branch to delete."; exit 0; fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
