@@ -45,8 +45,8 @@ enum ProductRegistry {
     }
 
     enum Paywall {
-        static let title = "Keep the answer current."
-        static let subtitle = "Your first score is ready. Pro keeps it updated as new measurements and photos arrive."
+        static let title = "Keep this going"
+        static let subtitle = "Every weigh-in, scan and photo in one place."
         static let valueProposition = "Track weight, body fat, FFMI, and honest visual change with one private history."
         static let entitlementID = "Premium"
         static let trialDays = 3

@@ -8,6 +8,8 @@ import UIKit
 /// The You page behind Today's profile photo (LYB-433, nm-you and nm-you2).
 /// Every setting from Settings lives here; changes save as they are made.
 struct HomeV2YouView: View {
+    /// Set when the page opens from the plans; the Plan row goes back to them.
+    var onOpenPlans: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store = HomeV2YouStore()
@@ -55,7 +57,7 @@ struct HomeV2YouView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     identity
-                    ForEach(HomeV2YouPolicy.sections) { section in
+                    ForEach(HomeV2YouPolicy.visibleSections(availability: availability)) { section in
                         HomeV2YouSectionHeader(title: section.title)
                         ForEach(HomeV2YouPolicy.rows(in: section, availability: availability)) { row in
                             rowView(row)
@@ -89,7 +91,6 @@ struct HomeV2YouView: View {
         }
         .sheet(isPresented: $showingPaywall) {
             PaywallView()
-                .environmentObject(AuthManager.shared)
                 .environmentObject(SubscriptionManager.shared)
         }
         .modifier(HomeV2YouAlerts(
@@ -114,7 +115,8 @@ struct HomeV2YouView: View {
 
     private var availability: HomeV2YouAvailability {
         HomeV2YouAvailability(
-            showsPhotoImport: BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: store.progressPhotoCount)
+            showsPhotoImport: BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: store.progressPhotoCount),
+            isAccountOnly: onOpenPlans != nil
         )
     }
 
@@ -308,7 +310,7 @@ struct HomeV2YouView: View {
                 }
             } else {
                 Button {
-                    showingPaywall = true
+                    if let onOpenPlans { onOpenPlans() } else { showingPaywall = true }
                 } label: {
                     HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
                 }

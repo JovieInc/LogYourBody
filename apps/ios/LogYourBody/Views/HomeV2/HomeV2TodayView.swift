@@ -242,6 +242,17 @@ struct HomeV2TodayLoadedPage: View {
     @Binding var scrubIndex: Int?
     var isAccessibilitySize = false
     var actions = HomeV2TodayActions()
+    /// A shorter chart with no dates under it, for Today behind the plans.
+    var backdropChartHeight: CGFloat?
+
+    private var chartHeight: CGFloat {
+        if let backdropChartHeight { return backdropChartHeight }
+        return content.photo == nil ? HomeV2Tokens.chartHeight : HomeV2TodayLayout.photoChartHeight
+    }
+
+    private var showsAxis: Bool {
+        content.photo == nil && !isAccessibilitySize && backdropChartHeight == nil
+    }
 
     private var accent: Color {
         content.accent == .bodyFat ? HomeV2Tokens.Metric.bodyFat : HomeV2Tokens.Metric.weight
@@ -267,8 +278,8 @@ struct HomeV2TodayLoadedPage: View {
                         accent: accent,
                         title: headline.lead == .bodyFat ? HomeV2TodayCopy.bodyFat : HomeV2TodayCopy.weight,
                         unit: headline.unit,
-                        height: content.photo == nil ? HomeV2Tokens.chartHeight : HomeV2TodayLayout.photoChartHeight,
-                        showsAxis: content.photo == nil && !isAccessibilitySize,
+                        height: chartHeight,
+                        showsAxis: showsAxis,
                         scrubIndex: $scrubIndex,
                         onOpenDay: actions.onOpenDay
                     )
@@ -350,5 +361,76 @@ struct HomeV2TodayLoadedPage: View {
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
         }
+    }
+}
+
+/// Today as a picture behind the plans: the number and its trend, nothing to
+/// press, and nothing for VoiceOver to read twice.
+struct HomeV2TodayBackdrop: View {
+    let content: HomeV2TodayContent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HomeV2PageTitle(text: HomeV2TodayCopy.title)
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+                .padding(.top, HomeV2Tokens.Space.tight / 2)
+            if content.headline != nil {
+                HomeV2TodayLoadedPage(
+                    content: content, scrubIndex: .constant(nil), backdropChartHeight: HomeV2TodayLayout.backdropChartHeight
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay {
+            LinearGradient(
+                colors: [HomeV2Tokens.Colors.canvas.opacity(0), HomeV2Tokens.Colors.canvas.opacity(0.5)],
+                startPoint: .center, endPoint: .bottom
+            )
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The person's own Today behind the plans, built once off the main actor.
+struct PaywallBackdrop: Equatable, Sendable {
+    var content = HomeV2TodayContent.empty
+    var loggedDays: Int?
+
+    static func load(userID: String, heightCm: Double?, system: MeasurementSystem) async -> PaywallBackdrop {
+        let metrics = await CoreDataManager.shared.fetchVisibleBodyMetrics(for: userID)
+        return await Task.detached(priority: .userInitiated) {
+            PaywallBackdrop.build(metrics: metrics, userID: userID, heightCm: heightCm, system: system)
+        }.value
+    }
+
+    /// Reads the last month they logged, so someone who has been away still
+    /// sees their own numbers. Photos stay out of it.
+    nonisolated static func build(
+        metrics: [BodyMetrics], userID: String, heightCm: Double?, system: MeasurementSystem,
+        now: Date = Date(), calendar: Calendar = .current
+    ) -> PaywallBackdrop {
+        let logged = metrics.filter { $0.weight != nil || $0.bodyFatPercentage != nil }
+        guard let newest = logged.map(\.date).max() else { return PaywallBackdrop() }
+        let samples = HomeV2TodaySample.samples(from: logged, owner: userID, heightCm: heightCm, now: newest)
+        var content = HomeV2TodayBuilder.build(
+            HomeV2TodayInput(samples: samples, system: system, now: newest, calendar: calendar)
+        )
+        if let headline = content.headline, !calendar.isDate(headline.date, inSameDayAs: now) {
+            let title = headline.lead == .bodyFat ? HomeV2TodayCopy.bodyFat : HomeV2TodayCopy.weight
+            content.headline = .init(
+                lead: headline.lead,
+                caption: HomeV2TodayBuilder.caption(title, date: headline.date, now: now, calendar: calendar),
+                value: headline.value, unit: headline.unit, sentence: headline.sentence,
+                spoken: headline.spoken, date: headline.date
+            )
+        }
+        content.photo = nil
+        content.rows = []
+        return PaywallBackdrop(
+            content: content,
+            loggedDays: Set(logged.map { calendar.startOfDay(for: $0.date) }).count
+        )
     }
 }

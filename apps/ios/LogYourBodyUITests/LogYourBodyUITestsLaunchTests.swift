@@ -41,13 +41,12 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
             let close = app.buttons["paywall_close_button"]
             XCTAssertTrue(close.isHittable)
             XCTAssertEqual(close.label, "Close")
-            close.tap()
-            let viewPlans = app.buttons["subscription_gate_view_plans_button"]
-            XCTAssertTrue(viewPlans.waitForExistence(timeout: 5))
-            XCTAssertFalse(app.staticTexts["paywall_title"].exists)
+            app.openYouPageFromPlans()
             XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
             XCTAssertFalse(app.homeHeaderButton.exists)
-            viewPlans.tap()
+            let plan = app.descendants(matching: .any)["settings_subscription_status_row"].firstMatch
+            XCTAssertTrue(plan.waitForExistence(timeout: 5))
+            plan.tap()
             XCTAssertTrue(close.waitForExistence(timeout: 5))
             XCTAssertTrue(state.waitForExistence(timeout: 10))
             app.terminate()

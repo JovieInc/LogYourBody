@@ -121,7 +121,8 @@ var paywallPackages: [PaywallPackageDisplay] {
         let packages = primaryPaywallPackages
         let monthlyPackage = packages.first { billingPeriodLabel(for: $0) == "month" }
 
-        return packages.map { package in
+        // Yearly reads first, as drawn.
+        return packages.reversed().map { package in
             makePaywallPackageDisplay(package: package, monthlyPackage: monthlyPackage)
         }
     }
@@ -174,8 +175,12 @@ var primaryPaywallPackages: [Package] {
 
         do {
             let offerings = try await purchasesClient.offerings()
+            let offering = Self.selectPaywallOffering(current: offerings.current, fallback: offerings.all["main"])
+            let products = Self.supportedPaywallPackages(in: offering).map(\.storeProduct)
+            let eligible = await purchasesClient.trialEligibleProductIDs(for: products)
             guard !Task.isCancelled else { return }
-            currentOffering = Self.selectPaywallOffering(current: offerings.current, fallback: offerings.all["main"])
+            trialEligibleProductIDs = eligible
+            currentOffering = offering
             if let currentOffering {
                 cachePaywallOfferingDisplay(from: currentOffering)
             }
@@ -218,87 +223,60 @@ func purchase(packageIdentifier: String) async -> Bool {
         return package.localizedPriceString
     }
 
-/// Get trial duration text
-    func getTrialDurationText(package: Package) -> String? {
-        guard let introPrice = package.storeProduct.introductoryDiscount else {
-            return nil
-        }
+/// The free trial to offer with a package, or nil when Apple returns none or
+    /// this person already used it.
+    func trial(for package: Package) -> PaywallTrial? {
+        #if DEBUG
+        if let trialForUITests { return trialForUITests }
+        #endif
+        guard trialEligibleProductIDs.contains(package.storeProduct.productIdentifier) else { return nil }
+        return PaywallTrial(discount: package.storeProduct.introductoryDiscount)
+    }
 
-        if introPrice.paymentMode == .freeTrial {
-            return "\(introPrice.subscriptionPeriod.value) \(introPrice.subscriptionPeriod.unit.description) free"
-        }
-
-        return nil
+    /// Pro was on before and isn't now.
+    var hasEndedProPlan: Bool {
+        currentEntitlementSnapshot.map { !$0.isActive } ?? false
     }
 
 func makePaywallPackageDisplay(
         package: Package,
         monthlyPackage: Package?
     ) -> PaywallPackageDisplay {
-        let billingPeriod = billingPeriodLabel(for: package)
-        let trialText = getTrialDurationText(package: package)
-        let savingsText: String?
-
-        if package.identifier == ProductRegistry.Paywall.annualPackageID,
-           let monthlyPackage,
-           let savingsPercent = PaywallSavingsPolicy.savingsPercent(
-            monthlyPrice: monthlyPackage.storeProduct.price,
-            annualPrice: package.storeProduct.price
-           ) {
-            savingsText = "Save \(savingsPercent)%"
-        } else {
-            savingsText = nil
-        }
-
-        return PaywallPackageDisplay(
+        PaywallPackageDisplay(
             id: package.identifier,
             packageIdentifier: package.identifier,
             productIdentifier: package.storeProduct.productIdentifier,
             planTitle: planTitle(for: package),
             localizedPrice: formatPrice(package: package),
-            billingPeriod: billingPeriod,
-            billingPeriodSuffix: billingPeriodShortSuffix(for: package),
-            summaryText: packageSummaryText(for: package),
-            trialText: trialText,
-            savingsBadgeText: savingsText,
-            purchaseButtonTitle: trialText == nil ? "Subscribe" : "Start trial",
+            billingPeriod: billingPeriodLabel(for: package),
+            summaryText: packageSummaryText(for: package, monthlyPackage: monthlyPackage),
+            trial: trial(for: package),
             accessibilityIdentifierSuffix: planIdentifierSuffix(for: package)
         )
     }
 
-func billingPeriodShortSuffix(for package: Package) -> String {
-        switch billingPeriodLabel(for: package) {
-        case "year":
-            return "/yr"
-        case "month":
-            return "/mo"
-        case "week":
-            return "/wk"
-        default:
-            return ""
+func packageSummaryText(for package: Package, monthlyPackage: Package?) -> String {
+        let billingPeriod = billingPeriodLabel(for: package)
+        guard !billingPeriod.isEmpty else { return "Billed by the App Store" }
+        guard package.identifier == ProductRegistry.Paywall.annualPackageID else {
+            return "Billed every \(billingPeriod)"
         }
-    }
-
-func packageSummaryText(for package: Package) -> String {
-        switch billingPeriodLabel(for: package) {
-        case "year":
-            if let monthlyEquivalent = annualMonthlyEquivalentText(for: package) {
-                return "\(monthlyEquivalent)/mo, billed yearly"
+        let equivalent = annualMonthlyEquivalentText(for: package).map { "\($0) a month" }
+        let savings = monthlyPackage
+            .flatMap {
+                PaywallSavingsPolicy.savingsPercent(
+                    monthlyPrice: $0.storeProduct.price, annualPrice: package.storeProduct.price
+                )
             }
-            return "Billed yearly"
-        case "month":
-            return "Billed monthly"
-        case "week":
-            return "Billed weekly"
-        default:
-            return "Billed by the App Store"
-        }
+            .map { "\($0)% less" }
+        let parts = [equivalent, savings].compactMap { $0 }
+        return parts.isEmpty ? "Billed every \(billingPeriod)" : parts.joined(separator: ", ")
     }
 
 func planTitle(for package: Package) -> String {
         switch billingPeriodLabel(for: package) {
         case "year":
-            return "Annual"
+            return "Yearly"
         case "month":
             return "Monthly"
         case "week":
@@ -357,6 +335,7 @@ func cachePaywallOfferingDisplay(_ display: CachedPaywallOfferingDisplay) {
 #if DEBUG
 func applyCachedPaywallOfferingUITestFixture() {
         shouldForceOfferingsUnavailableForUITests = true
+        trialForUITests = nil
         currentOffering = nil
         errorMessage = "Failed to load subscription options"
 
@@ -385,6 +364,7 @@ func applyCachedPaywallOfferingUITestFixture() {
 
 func applyPaywallPlansUITestFixture() {
         shouldForceOfferingsUnavailableForUITests = false
+        trialForUITests = PaywallTrial(count: 3, unit: .day)
         errorMessage = nil
 
         let monthlyProduct = TestStoreProduct(
@@ -450,7 +430,7 @@ func fixtureDecimal(_ value: String) -> Decimal {
                 productIdentifier: package.storeProduct.productIdentifier,
                 localizedPrice: package.localizedPriceString,
                 billingPeriod: billingPeriodLabel(for: package),
-                trialText: getTrialDurationText(package: package)
+                trialText: trial(for: package)?.text
             )
         }
 

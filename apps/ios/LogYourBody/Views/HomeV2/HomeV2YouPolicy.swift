@@ -110,6 +110,9 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
 struct HomeV2YouAvailability: Equatable {
     /// Same gate as Integrations: `BulkProgressPhotoImportPolicy.isUnlocked`.
     var showsPhotoImport: Bool
+    /// Opened from the plans, with no plan: the account rows and nothing that
+    /// logs or imports.
+    var isAccountOnly = false
 }
 
 /// The goal shown on the Goals row: "175 lb", with a date tile for a dated outcome.
@@ -172,8 +175,20 @@ struct HomeV2YouSaveResult<Value: Equatable>: Equatable {
 
 enum HomeV2YouPolicy {
     static let sections = HomeV2YouSection.allCases
+    static let accountOnlyRows: Set<HomeV2YouRow> = [
+        .plan, .restorePurchases, .export, .activeSessions, .help, .legal, .deleteAccount
+    ]
+
+    static func visibleSections(availability: HomeV2YouAvailability) -> [HomeV2YouSection] {
+        sections.filter { !rows(in: $0, availability: availability).isEmpty }
+    }
 
     static func rows(in section: HomeV2YouSection, availability: HomeV2YouAvailability) -> [HomeV2YouRow] {
+        let rows = allRows(in: section, availability: availability)
+        return availability.isAccountOnly ? rows.filter(accountOnlyRows.contains) : rows
+    }
+
+    private static func allRows(in section: HomeV2YouSection, availability: HomeV2YouAvailability) -> [HomeV2YouRow] {
         switch section {
         case .you:
             return [.birthday, .height, .goals]
@@ -235,7 +250,7 @@ enum HomeV2YouPolicy {
     }
 
     static func planTitle(isSubscribed: Bool) -> String {
-        isSubscribed ? "Pro" : "Free"
+        isSubscribed ? "Pro" : "No plan"
     }
 
     static func planDetail(

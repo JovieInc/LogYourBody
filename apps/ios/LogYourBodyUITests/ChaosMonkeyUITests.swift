@@ -616,8 +616,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_log_sheet_delete",
         "glp1DoseHistoryDeleteButton",
         "settings_logout_button",
-        "home_v2_paywall_log_out",
-        "paywall_logout_button",
         "home_v2_paywall_restore",
         "paywall_restore_purchases_button",
         "settings_restore_purchases_button",

@@ -11,6 +11,9 @@ struct HomeV2TodayHeader: View {
     let avatarURL: URL?
     let initials: String
     var isOffline = false
+    /// Behind the plans only the photo stays.
+    var showsOnlyProfile = false
+    var profileIdentifier = "home_v2_profile"
     let onProfile: () -> Void
     let onPhotos: () -> Void
     let onEntries: () -> Void
@@ -22,7 +25,7 @@ struct HomeV2TodayHeader: View {
             HomeV2ProfileButton(
                 image: avatar?.url == avatarURL ? avatar?.image : nil,
                 initials: initials,
-                identifier: "home_v2_profile",
+                identifier: profileIdentifier,
                 action: onProfile
             )
             .accessibilityHint(HomeV2TodayCopy.profileHint)
@@ -32,16 +35,18 @@ struct HomeV2TodayHeader: View {
                     systemImage: "icloud.slash", label: HomeV2TodayCopy.offline, identifier: "home_v2_offline"
                 )
             }
-            HomeV2HeaderIconButton(
-                systemImage: "photo.on.rectangle", label: HomeV2TodayCopy.photos,
-                identifier: "home_v2_photos", action: onPhotos
-            )
-            .accessibilityHint(HomeV2TodayCopy.photosHint)
-            HomeV2HeaderIconButton(
-                systemImage: "calendar", label: HomeV2TodayCopy.entries,
-                identifier: "home_v2_calendar", action: onEntries
-            )
-            .accessibilityHint(HomeV2TodayCopy.calendarHint)
+            if !showsOnlyProfile {
+                HomeV2HeaderIconButton(
+                    systemImage: "photo.on.rectangle", label: HomeV2TodayCopy.photos,
+                    identifier: "home_v2_photos", action: onPhotos
+                )
+                .accessibilityHint(HomeV2TodayCopy.photosHint)
+                HomeV2HeaderIconButton(
+                    systemImage: "calendar", label: HomeV2TodayCopy.entries,
+                    identifier: "home_v2_calendar", action: onEntries
+                )
+                .accessibilityHint(HomeV2TodayCopy.calendarHint)
+            }
         }
         // A rightward drag between the controls still opens Progress.
         .background {
@@ -213,6 +218,7 @@ enum HomeV2TodayLayout {
     static let photoAspectRatio: CGFloat = 5.0 / 4.0
     static let photoLoadWidth: CGFloat = 400
     static let photoChartHeight: CGFloat = 44
+    static let backdropChartHeight: CGFloat = 100
     static let scrubDot: CGFloat = 12
     static let brandNewTitle: CGFloat = 40
     static let captionTop: CGFloat = 28

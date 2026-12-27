@@ -521,11 +521,6 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_plans_unavailable"].exists)
         XCTAssertFalse(app.staticTexts["$79.99"].exists, "Unavailable offerings must not show a stale price")
 
-        let supportButton = app.buttons["paywall_contact_support_button"]
-        XCTAssertTrue(supportButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(supportButton.isHittable)
-        XCTAssertEqual(supportButton.label, "Contact support")
-
         let retryButton = app.buttons["paywall_retry_offerings_button"]
         XCTAssertTrue(retryButton.waitForExistence(timeout: 3))
         XCTAssertTrue(retryButton.isHittable)
@@ -539,42 +534,37 @@ final class LogYourBodyUITests: XCTestCase {
             "The canonical paywall exposes one restore action"
         )
 
-        // Log out lives in the ••• menu, not as a red button under Restore.
-        XCTAssertFalse(app.buttons["paywall_logout_button"].exists)
-        let moreMenu = app.buttons["paywall_more_menu"]
-        XCTAssertTrue(moreMenu.waitForExistence(timeout: 3))
-        XCTAssertTrue(moreMenu.isHittable)
-        moreMenu.tap()
-        let logoutButton = app.buttons["paywall_logout_button"]
-        XCTAssertTrue(logoutButton.waitForExistence(timeout: 3))
+        // Log out and account deletion live on Your page, one tap behind Close.
+        XCTAssertFalse(app.buttons["settings_logout_button"].exists)
+        app.openYouPageFromPlans()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings_delete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_settings_export"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["settings_tracking_link"].exists, "No plan, no logging rows")
+        XCTAssertFalse(app.descendants(matching: .any)["home_v2_you_import"].exists)
+        let logoutButton = app.buttons["settings_logout_button"]
+        scrollUntilHittable(logoutButton, in: app)
         XCTAssertTrue(logoutButton.isHittable)
+        attachScreenshot(named: "paywall-your-page", from: app)
     }
 
-    func testPaywallLogoutCancelStaysOnPaywall() throws {
+    func testPaywallLogoutCancelReturnsToPlans() throws {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPaywallFixture"])
 
-        XCTAssertTrue(app.staticTexts["paywall_title"].waitForExistence(timeout: 10))
-        let moreMenu = app.buttons["paywall_more_menu"]
-        XCTAssertTrue(moreMenu.waitForExistence(timeout: 5))
-        moreMenu.tap()
-        let logoutButton = app.buttons["paywall_logout_button"]
-        XCTAssertTrue(logoutButton.waitForExistence(timeout: 3))
+        app.openYouPageFromPlans()
+        let logoutButton = app.buttons["settings_logout_button"]
+        scrollUntilHittable(logoutButton, in: app)
         logoutButton.tap()
 
-        let confirm = app.buttons.matching(identifier: "paywall_logout_confirm").firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        let cancel = app.buttons.matching(identifier: "paywall_logout_cancel").firstMatch
-        XCTAssertTrue(
-            cancel.waitForExistence(timeout: 3),
-            "Paywall logout confirmation must include a reachable Cancel control."
-        )
+        let cancel = app.buttons.matching(identifier: "settings_logout_cancel").firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Log out must include a reachable Cancel control.")
         let frame = cancel.frame
         XCTAssertGreaterThanOrEqual(frame.width, 44, "Cancel width \(frame.width)")
         XCTAssertGreaterThanOrEqual(frame.height, 44, "Cancel height \(frame.height)")
         XCTAssertTrue(app.frame.contains(frame), "Cancel frame \(frame) must sit inside the screen")
         cancel.tap()
 
+        app.closeYouPage()
         XCTAssertTrue(app.staticTexts["paywall_title"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
     }
@@ -583,15 +573,12 @@ final class LogYourBodyUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPaywallFixture"])
 
-        XCTAssertTrue(app.staticTexts["paywall_title"].waitForExistence(timeout: 10))
-        let moreMenu = app.buttons["paywall_more_menu"]
-        XCTAssertTrue(moreMenu.waitForExistence(timeout: 5))
-        moreMenu.tap()
-        let logoutButton = app.buttons["paywall_logout_button"]
-        XCTAssertTrue(logoutButton.waitForExistence(timeout: 3))
+        app.openYouPageFromPlans()
+        let logoutButton = app.buttons["settings_logout_button"]
+        scrollUntilHittable(logoutButton, in: app)
         logoutButton.tap()
 
-        let confirm = app.buttons.matching(identifier: "paywall_logout_confirm").firstMatch
+        let confirm = app.buttons.matching(identifier: "settings_logout_confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         XCTAssertTrue(app.buttons["continueWithAppleButton"].waitForExistence(timeout: 8))
@@ -611,18 +598,28 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(monthlyPlan.waitForExistence(timeout: 3))
         XCTAssertTrue(monthlyPlan.isHittable)
 
-        let annualPlan = app.buttons["Annual plan"]
+        let annualPlan = app.buttons["Yearly plan"]
         XCTAssertTrue(annualPlan.waitForExistence(timeout: 3))
         XCTAssertTrue(annualPlan.isHittable)
 
         XCTAssertTrue(app.staticTexts["$9.99"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["$69.99"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Save 42%"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["$5.83/mo, billed yearly"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["$5.83 a month, 42% less"].waitForExistence(timeout: 3))
 
+        // Yearly is picked first; the button and the line under it follow the pick.
         let purchaseButton = app.buttons["paywall_purchase_button"]
         XCTAssertTrue(purchaseButton.waitForExistence(timeout: 3))
         XCTAssertTrue(purchaseButton.isHittable)
+        XCTAssertEqual(purchaseButton.label, "Start 3-day free trial")
+        let terms = app.staticTexts["paywall_plan_terms"]
+        XCTAssertTrue(terms.label.contains("$69.99 a year"), terms.label)
+        attachScreenshot(named: "paywall-yearly", from: app)
+        monthlyPlan.tap()
+        let monthlyTerms = app.staticTexts.matching(
+            NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "paywall_plan_terms", "$9.99 a month")
+        ).firstMatch
+        XCTAssertTrue(monthlyTerms.waitForExistence(timeout: 3), terms.label)
+        attachScreenshot(named: "paywall-monthly", from: app)
     }
 
     func testSubscribedMVPSettingsExposeSubscriptionEscapePaths() throws {
@@ -3274,7 +3271,7 @@ final class LogYourBodyUITests: XCTestCase {
             "The paywall keeps the timeline"
         )
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_paywall_restore"].exists, "Restore stays visible")
-        XCTAssertTrue(app.buttons["paywall_more_menu"].exists, "A way out stays in the ••• menu")
+        XCTAssertTrue(app.buttons["paywall_close_button"].exists, "Close leads to Your page and its Log out")
         attachScreenshot(named: "onboarding-v2-paywall", from: app)
     }
 
