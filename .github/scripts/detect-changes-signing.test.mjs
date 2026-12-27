@@ -73,6 +73,7 @@ function runSummaryGate({ signing, signingResult, signingConclusion, fork, event
     'github.event_name': event,
     'needs.detect-changes.result': detectionResult,
     'needs.mac-runner-routing-tests.result': 'success',
+    'needs.marketing-headings.result': 'success',
     'needs.detect-changes.outputs.web': 'false',
     'needs.detect-changes.outputs.ios_unit': 'false',
     'needs.detect-changes.outputs.ios_quality': 'false',
