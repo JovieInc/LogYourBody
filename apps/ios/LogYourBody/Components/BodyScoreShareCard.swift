@@ -617,7 +617,7 @@ struct ShareCardLayout {
 
     var horizontalPadding: CGFloat {
         if composition.isScoreComposition {
-            return px(aspect == .story ? 96 : 72)
+            return px(96)
         }
         return overlay(28)
     }
