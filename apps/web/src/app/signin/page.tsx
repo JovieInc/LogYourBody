@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { BrandName } from '@/components/BrandName';
 import { AppleSignInButton } from '@/components/auth/AppleSignInButton';
 import { safeReturnTo } from '@/lib/auth/jovie-oauth';
 import { signInErrorMessage } from './sign-in-errors';
@@ -48,23 +49,20 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           />
         </div>
       </div>
-      <main className="relative flex min-h-svh flex-col pt-(--signin-drawer-top) lg:min-h-0 lg:pt-0">
+      <main className="relative flex min-h-svh flex-col justify-end lg:min-h-0">
         <div
           data-signin-drawer
-          className="flex flex-1 flex-col rounded-t-[28px] bg-[#0B0C0F] px-6 pt-7 pb-3 lg:rounded-none lg:bg-transparent lg:p-0"
+          className="flex min-h-[calc(100svh-var(--signin-drawer-top))] flex-col rounded-t-[28px] bg-[#0B0C0F] px-6 pt-6 pb-3 lg:min-h-0 lg:flex-1 lg:rounded-none lg:bg-transparent lg:p-0"
         >
           <div className="lg:flex lg:flex-1 lg:items-center lg:justify-center lg:px-6 lg:pt-(--signin-missing-rows)">
             <div className="w-full text-center lg:max-w-[400px]">
-              <h1 className="text-primary-token font-(family-name:--font-display) text-[26px] leading-[1.2] font-[500] tracking-tight">
-                Log in to LogYourBody
-              </h1>
-              <div className="mt-1 flex min-h-9 items-center justify-center">
-                {errorMessage ? (
-                  <p role="alert" className="text-error text-[12px] leading-4">
-                    {errorMessage}
-                  </p>
-                ) : null}
-              </div>
+              <h1 className="sr-only">Log in to LogYourBody</h1>
+              <BrandName className="text-primary-token mx-auto mb-3 h-[14px] w-auto lg:mb-5 lg:h-4" />
+              {errorMessage ? (
+                <p role="alert" className="text-error mb-2 text-[12px] leading-4">
+                  {errorMessage}
+                </p>
+              ) : null}
               <div data-signin-methods className="mx-auto w-[300px] max-w-full">
                 <AppleSignInButton returnTo={returnTo} />
                 <div className="flex justify-end pr-4 lg:justify-center lg:pr-0">

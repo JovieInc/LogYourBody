@@ -292,16 +292,11 @@ struct BodyScoreShareCardView: View {
     }
 
     private func shareHeader(layout: ShareCardLayout) -> some View {
-        HStack(spacing: layout.headerSpacing) {
-            DSLogo(size: layout.logoSize, showText: false)
-
+        // The name stands alone. The LYB icon beside it would say the brand twice.
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: layout.headerTextSpacing) {
-                Text("LogYourBody")
-                    .font(.system(size: layout.brandFontSize, weight: .semibold, design: .rounded))
+                BrandName(height: layout.brandFontSize * 0.9)
                     .foregroundColor(.white)
-                    .lineLimit(1)
-                    .allowsTightening(true)
-                    .minimumScaleFactor(0.78)
                     .accessibilityIdentifier("body_score_share_brand")
 
                 let badge = payload.visualBadgeText(includeVisual: options.includeVisual)
@@ -318,6 +313,7 @@ struct BodyScoreShareCardView: View {
 
             Spacer(minLength: 0)
         }
+        .frame(minHeight: layout.headerMinHeight)
     }
 
     private func scoreCompositionSummary(layout: ShareCardLayout) -> some View {
@@ -621,15 +617,14 @@ struct ShareCardLayout {
 
     var horizontalPadding: CGFloat {
         if composition.isScoreComposition {
-            return px(aspect == .story ? 96 : 72)
+            return px(96)
         }
         return overlay(28)
     }
     var topPadding: CGFloat { overlay(30) }
     var bottomPadding: CGFloat { overlay(26) }
-    var headerSpacing: CGFloat { composition.isScoreComposition ? px(14) : overlay(12) }
     var headerTextSpacing: CGFloat { composition.isScoreComposition ? px(2) : overlay(2) }
-    var logoSize: CGFloat { composition.isScoreComposition ? px(52) : overlay(36) }
+    var headerMinHeight: CGFloat { composition.isScoreComposition ? px(52) : overlay(36) }
     var brandFontSize: CGFloat { (composition.isScoreComposition ? px(32) : overlay(16)) * typeScale }
     var badgeFontSize: CGFloat { (composition.isScoreComposition ? px(22) : overlay(11)) * typeScale }
     var summarySpacing: CGFloat { composition.isScoreComposition ? px(20) : overlay(17) }

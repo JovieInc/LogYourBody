@@ -67,7 +67,7 @@ export function Footer({ variant = 'auto', className }: FooterProps) {
         {isCompact ? null : (
           <div className="grid gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] md:gap-x-16 lg:gap-x-24">
             <div className="min-w-0">
-              <MarketingBrand iconOnly />
+              <MarketingBrand />
             </div>
 
             <nav
@@ -98,7 +98,7 @@ export function Footer({ variant = 'auto', className }: FooterProps) {
         >
           {isCompact ? (
             <>
-              <MarketingBrand iconOnly />
+              <MarketingBrand />
               <div className="ml-auto flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
                 <LegalNav />
                 <span className="mf-copyright">{copyright}</span>

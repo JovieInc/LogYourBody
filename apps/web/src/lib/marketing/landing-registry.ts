@@ -103,13 +103,6 @@ export const LANDING_PRODUCT_PROOF = {
   capturedAt: productAssets.weightLog.capturedAt,
 } as const;
 
-export const LANDING_BRAND_ASSET = {
-  src: productAssets.appIcon.publicUrl,
-  width: productAssets.appIcon.width,
-  height: productAssets.appIcon.height,
-  alt: `${logYourBody.identity.name} app icon`,
-} as const;
-
 export const LANDING_EXPERIMENTS = {
   audienceCreativeV1: {
     id: 'landing-audience-creative-v1',

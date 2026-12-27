@@ -242,10 +242,10 @@ final class LaunchJourneyTests: XCTestCase {
     }
 
     func testSignInDrawerDropsOneRowPerMissingMethod() {
-        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 3), 540)
-        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1), 628)
-        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1) + SignInLayout.titleInset, 656)
-        XCTAssertEqual(SignInLayout.drawerTop(screenHeight: 844, rowCount: 1), 628)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 3), 592)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1), 680)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1) + SignInLayout.formInset, 708)
+        XCTAssertEqual(SignInLayout.drawerTop(screenHeight: 844, rowCount: 1), 680)
     }
 
     func testOfflineStaleAndConflictRecover() {
