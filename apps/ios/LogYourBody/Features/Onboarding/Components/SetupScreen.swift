@@ -35,14 +35,23 @@ enum SetupLayout {
 struct SetupScreen<Backdrop: View, Content: View, Footer: View>: View {
     var progress: OnboardingFlowViewModel.ProgressContext?
     var onBack: (() -> Void)?
-    let screen: WorldClassScreen
+    /// Nil on screens the launch inventory keeps off its list.
+    var screen: WorldClassScreen?
     var contentAlignment: Alignment = .top
     @ViewBuilder let backdrop: () -> Backdrop
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
     @State private var viewportHeight: CGFloat = 0
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let screen {
+            layout.worldClassScreen(screen)
+        } else {
+            layout
+        }
+    }
+
+    private var layout: some View {
         VStack(spacing: 0) {
             if progress != nil || onBack != nil {
                 SetupTopBar(progress: progress, onBack: onBack)
@@ -73,7 +82,6 @@ struct SetupScreen<Backdrop: View, Content: View, Footer: View>: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
-        .worldClassScreen(screen)
     }
 }
 

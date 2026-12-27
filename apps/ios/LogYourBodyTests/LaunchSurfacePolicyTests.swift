@@ -600,20 +600,6 @@ final class LaunchSurfacePolicyTests: XCTestCase {
             goalWeightUnit: nil,
             onboardingCompleted: true
         )
-        let skippedChartProfile = UserProfile(
-            id: "profile-skipped-chart",
-            email: "chart@example.com",
-            username: nil,
-            fullName: "Chart User",
-            dateOfBirth: dateOfBirth,
-            height: 180,
-            heightUnit: "cm",
-            gender: nil,
-            activityLevel: nil,
-            goalWeight: nil,
-            goalWeightUnit: nil,
-            onboardingCompleted: true
-        )
         let zeroHeightProfile = UserProfile(
             id: "profile-zero-height",
             email: "height@example.com",
@@ -633,10 +619,6 @@ final class LaunchSurfacePolicyTests: XCTestCase {
         XCTAssertFalse(ProfileCompletionPolicy.isComplete(profile: blankNameProfile, fallbackName: nil))
         XCTAssertFalse(ProfileCompletionPolicy.isComplete(profile: zeroHeightProfile, fallbackName: nil))
         XCTAssertTrue(ProfileCompletionPolicy.isComplete(profile: blankNameProfile, fallbackName: "Fallback User"))
-        XCTAssertTrue(
-            ProfileCompletionPolicy.isComplete(profile: skippedChartProfile, fallbackName: nil),
-            "Skipping the male or female chart must not bring setup back"
-        )
     }
 
     func testWorldClassScreenCatalogCoversAllFortySixApprovedStates() {

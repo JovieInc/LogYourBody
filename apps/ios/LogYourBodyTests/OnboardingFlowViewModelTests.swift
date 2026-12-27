@@ -949,17 +949,6 @@ final class OnboardingFlowViewModelTests: XCTestCase {
             ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: true),
             [.firstName, .sex, .height]
         )
-        XCTAssertEqual(
-            ProfileDetailsSubstepPlanPolicy.substeps(
-                askFirstName: true, askDateOfBirth: true, askSex: true, askHeight: false
-            ),
-            [.firstName, .sex],
-            "The name and the birthday share one screen"
-        )
-        XCTAssertEqual(
-            ProfileDetailsSubstepPlanPolicy.next(after: .dateOfBirth, in: [.firstName, .sex, .height]), .sex,
-            "A draft parked on the birthday carries on instead of finishing early"
-        )
         XCTAssertFalse(ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: false).contains(.lastName))
     }
 

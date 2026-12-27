@@ -27,7 +27,7 @@ struct BodyScoreEmailCaptureView: View {
     @State private var note: String?
 
     var body: some View {
-        SetupScreen(progress: viewModel.progress(for: .emailCapture), onBack: viewModel.goBack, screen: .email) {
+        SetupScreen(progress: viewModel.progress(for: .emailCapture), onBack: viewModel.goBack) {
             EmptyView()
         } content: {
             VStack(spacing: 0) {

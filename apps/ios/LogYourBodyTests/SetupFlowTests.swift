@@ -112,6 +112,31 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertNil(HealthConfirmationDisplayPolicy.shortHeight(centimeters: .infinity, system: .metric))
     }
 
+    // MARK: - Profile
+
+    func testNameAndBirthdayShareOneScreen() {
+        XCTAssertEqual(
+            ProfileDetailsSubstepPlanPolicy.substeps(
+                askFirstName: true, askDateOfBirth: true, askSex: true, askHeight: false
+            ),
+            [.firstName, .sex],
+            "The name and the birthday share one screen"
+        )
+        XCTAssertEqual(
+            ProfileDetailsSubstepPlanPolicy.next(after: .dateOfBirth, in: [.firstName, .sex, .height]), .sex,
+            "A draft parked on the birthday carries on instead of finishing early"
+        )
+    }
+
+    func testSkippingTheChartDoesNotBringSetupBack() {
+        let profile = UserProfile(
+            id: "profile-skipped-chart", email: "chart@example.com", username: nil, fullName: "Chart User",
+            dateOfBirth: Date(timeIntervalSince1970: 631_152_000), height: 180, heightUnit: "cm", gender: nil,
+            activityLevel: nil, goalWeight: nil, goalWeightUnit: nil, onboardingCompleted: true
+        )
+        XCTAssertTrue(ProfileCompletionPolicy.isComplete(profile: profile, fallbackName: nil))
+    }
+
     // MARK: - Height
 
     func testHeightReadsAsFeetThenInches() {
