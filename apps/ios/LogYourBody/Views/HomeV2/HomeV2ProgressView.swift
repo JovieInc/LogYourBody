@@ -343,7 +343,8 @@ struct HomeV2ProgressView: View {
                     .accessibilityIdentifier("home_v2_progress_value")
                 if !period.unit.isEmpty {
                     Text(period.unit)
-                        .font(HomeV2Tokens.Editor.display(size: metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
+                        .font(HomeV2Tokens.Editor.display(
+                            size: metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
                         .foregroundStyle(HomeV2Tokens.Colors.tertiary)
                         .lineLimit(1).minimumScaleFactor(0.5)
                 }
