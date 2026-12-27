@@ -101,6 +101,22 @@ async function inspect(page: Page) {
 test.use({ reducedMotion: 'reduce' });
 test('public marketing heading budget', async ({ page }, info) => {
   test.setTimeout(480000);
+  // Inter uses font-display: optional. Warm both bundled faces before navigation
+  // so a cold download cannot lock the first paint to fallback metrics.
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('main h1').waitFor();
+  const loaded = await page.evaluate(async () => {
+    const styles = getComputedStyle(document.body);
+    return Promise.all(
+      ['--font-inter', '--font-satoshi'].map(async (variable) => {
+        const family = styles.getPropertyValue(variable).split(',')[0].trim();
+        const faces = await document.fonts.load('500 20px ' + family);
+        return faces.some((face) => face.status === 'loaded');
+      }),
+    );
+  });
+  expect(loaded).toEqual([true, true]);
+
   const violations: string[] = [];
   for (const route of PUBLIC_MARKETING_ROUTES) {
     expect((await page.goto(route, { waitUntil: 'domcontentloaded' }))?.status()).toBe(200);
