@@ -49,10 +49,10 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           />
         </div>
       </div>
-      <main className="relative flex min-h-svh flex-col pt-(--signin-drawer-top) lg:min-h-0 lg:pt-0">
+      <main className="relative flex min-h-svh flex-col justify-end lg:min-h-0">
         <div
           data-signin-drawer
-          className="flex flex-1 flex-col rounded-t-[28px] bg-[#0B0C0F] px-6 pt-6 pb-3 lg:rounded-none lg:bg-transparent lg:p-0"
+          className="flex min-h-[calc(100svh-var(--signin-drawer-top))] flex-col rounded-t-[28px] bg-[#0B0C0F] px-6 pt-6 pb-3 lg:min-h-0 lg:flex-1 lg:rounded-none lg:bg-transparent lg:p-0"
         >
           <div className="lg:flex lg:flex-1 lg:items-center lg:justify-center lg:px-6 lg:pt-(--signin-missing-rows)">
             <div className="w-full text-center lg:max-w-[400px]">
