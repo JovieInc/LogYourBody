@@ -235,11 +235,17 @@ final class LaunchJourneyTests: XCTestCase {
         XCTAssertEqual(LaunchPromiseCopy.headline, try XCTUnwrap(promise["headline"] as? String))
         XCTAssertEqual(LaunchPromiseCopy.explanation, try XCTUnwrap(promise["explanation"] as? String))
         XCTAssertEqual(LaunchPromiseCopy.framing, "Dates guide the plan. They do not guarantee a result.")
-        XCTAssertEqual(HomeV2OnboardingCopy.signInTitle, LaunchPromiseCopy.headline)
-        XCTAssertEqual(HomeV2OnboardingCopy.signInBody, LaunchPromiseCopy.explanation)
+        XCTAssertEqual(SignInCopy.title, "Log in to LogYourBody", "Sign in names the app instead of restating the promise")
         for presentation in LaunchJourney.presentations(for: LaunchJourney.Input(now: now)) {
             XCTAssertEqual(presentation.action.detail, LaunchPromiseCopy.explanation)
         }
+    }
+
+    func testSignInDrawerDropsOneRowPerMissingMethod() {
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 3), 540)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1), 628)
+        XCTAssertEqual(SignInLayout.referenceDrawerTop(rowCount: 1) + SignInLayout.titleInset, 656)
+        XCTAssertEqual(SignInLayout.drawerTop(screenHeight: 844, rowCount: 1), 628)
     }
 
     func testOfflineStaleAndConflictRecover() {

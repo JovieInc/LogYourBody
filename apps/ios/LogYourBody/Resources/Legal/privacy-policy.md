@@ -73,7 +73,7 @@ We use the information we collect to:
 ### Data Retention
 
 - We retain your data as long as your account is active
-- You can request deletion via Settings > Delete Account
+- You can request deletion via Settings > Privacy & data > Delete account
 
 ## Data Sharing and Disclosure
 
@@ -99,7 +99,7 @@ We do not sell, trade, or rent your personal information. We may share your info
 
 You have the right to:
 
-- Access your personal data via Settings > Export Data
+- Access your personal data via Settings > Privacy & data > Export data
 - Update or correct your information
 - Delete your account and all associated data
 - Download a copy of your data in JSON format

@@ -274,12 +274,14 @@ let registration = BodyPhotoRegistration(translation: .zero, rotation: .nan, sca
         path = self.app / "Views/DashboardViewLiquid+PhotoTimelineHUD.swift"
         source = path.read_text()
         content_overlay = """                .overlay(alignment: .leading) {
-                    Color.clear
-                        .frame(width: 20)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .highPriorityGesture(photoTimelineSwipe)
-                        .accessibilityHidden(true)
+                    if !isHomeV2Chrome {
+                        Color.clear
+                            .frame(width: 20)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(photoTimelineSwipe)
+                            .accessibilityHidden(true)
+                    }
                 }
 """
         self.assertIn(content_overlay, source)
@@ -303,13 +305,13 @@ let registration = BodyPhotoRegistration(translation: .zero, rotation: .nan, sca
 
         padded = source.replace(
             """.frame(width: 20)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .highPriorityGesture(photoTimelineSwipe)""",
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(photoTimelineSwipe)""",
             """.frame(width: 20)
-                        .padding(.top, 56)
-                        .contentShape(Rectangle())
-                        .highPriorityGesture(photoTimelineSwipe)""",
+                            .padding(.top, 56)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(photoTimelineSwipe)""",
             1,
         )
         self.assertNotEqual(padded, source)

@@ -12,8 +12,8 @@ The `lyb-web-landing-only-v1` lock makes the product app iOS-only. Dashboard,
 logging, photos, settings, onboarding, import, steps, and training canvas web
 pages are removed and return 404, with or without a session. The shared public
 route inventory now covers every remaining UI page; it no longer exempts product
-routes. Legacy `/login`, `/signin`, and `/signup` are redirect-only handlers to
-`/`, including destinations still used by OAuth error callbacks. OAuth return
+routes. `/signin` is a noindex LogYourBody login page (LYB-432) that OAuth error
+callbacks land on; legacy `/login` and `/signup` redirect to it with their query. OAuth return
 destinations are limited to the public inventory, defaulting to `/`.
 
 Marketing and legal pages retain their content and navigation. The root no
@@ -94,7 +94,7 @@ sitemap URLs with that inventory and check the inventory against public page
 files, excluding redirect aliases and dynamic blog routes. Both the sitemap and
 robots host/sitemap directives use the registry's serving origin. Modification
 dates are omitted until reliable content or build timestamps are available.
-Legacy `/signin` and `/signup` remain blocked in robots; they now redirect to `/`.
+`/signin` and `/signup` remain blocked in robots; `/signin` is a noindex login page and `/signup` redirects to it.
 
 Tim decision flagged: should `/blog` stay in the header and footer while there
 are zero published posts? Navigation remains unchanged pending that product

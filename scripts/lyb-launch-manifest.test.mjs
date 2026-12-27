@@ -108,7 +108,7 @@ test('the emitted manifest validates against the unmodified Jovie main oracle fi
   const result = certifyNativeReceipt(manifest, schemaReceipt(manifest));
   assert.equal(result.verdict, 'PASS', result.reasons.join(', '));
   assert.equal(result.counts.declared, 13);
-  assert.equal(manifest.observedNativeSurfaces.length, 49);
+  assert.equal(manifest.observedNativeSurfaces.length, 47);
   assert.deepEqual(manifest.observedNativeSurfaces, nativeSurfaces());
   assert.deepEqual(manifest.launchContract.surfaces, contract.LAUNCH_CONTRACT.surfaces);
 });
@@ -180,8 +180,8 @@ test('adding a native app mode without a manifest entry also fails closed', () =
     'apps/ios/LogYourBody/Views/MainTabViewPolicies.swift',
     (source) =>
       source.replace(
-        '    case weightLoggerMVP',
-        '    case unapprovedMode\n    case weightLoggerMVP',
+        '    case photoTimelineHUD',
+        '    case unapprovedMode\n    case photoTimelineHUD',
       ),
     (temporary) =>
       assert.throws(

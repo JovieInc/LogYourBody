@@ -17,7 +17,7 @@ def check_timeline_gestures(root: Path, hud_path: Path, hud: str, violations: li
     header = hud.split("private var photoTimelineRootNavigation: some View {", 1)[-1].split(
         "private var photoTimelineSwipe:", 1
     )[0]
-    title = header.split("VStack(spacing: 2) {", 1)[-1].split("if isHomeV2CheckIn {", 1)[0]
+    title = header.split("VStack(spacing: 2) {", 1)[-1].split("if isHomeChatExpanded {", 1)[0]
     gesture = re.compile(r"\.(?:gesture|simultaneousGesture|highPriorityGesture)\s*\(")
     if (gesture.search(header_call) or gesture.search(header.replace(title, ""))
             or ".gesture(photoTimelineSwipe)" not in title
@@ -64,6 +64,13 @@ def check_timeline_gestures(root: Path, hud_path: Path, hud: str, violations: li
         violations.append(violation_cls(
             check="timeline.edge_swipe_excludes_header", file=str(hud_path.relative_to(root)), line=1,
             detail="Attach the edge swipe to the content below the header, with its hit shape before any padding.",
+        ))
+    # Home v2 has no side menu (LYB-433): the older menu's edge strip must
+    # never cover Today's chart, so it exists only off the Home v2 chrome.
+    if "if !isHomeV2Chrome {" not in overlay.split(edge, 1)[0]:
+        violations.append(violation_cls(
+            check="timeline.edge_swipe_skips_home_v2", file=str(hud_path.relative_to(root)), line=1,
+            detail="Show the older menu's edge swipe strip only when Home v2 is off, so it never steals Today's chart taps.",
         ))
 
 

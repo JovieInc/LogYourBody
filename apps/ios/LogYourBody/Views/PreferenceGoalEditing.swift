@@ -60,6 +60,120 @@ enum PreferenceGoalKind: String, Identifiable, CaseIterable {
     }
 }
 
+/// The stored body composition goals and their editing rules. Settings and
+/// the You page's Goals page both read and write through it.
+struct PreferenceGoalValues: Equatable {
+    var weightKilograms: Double?
+    var legacyWeight: Double?
+    var bodyFat: Double?
+    var ffmi: Double?
+
+    var weightGoal: WeightGoal? {
+        WeightGoal(kilograms: weightKilograms ?? -1)
+    }
+
+    var bodyFatGoal: Double? {
+        AestheticGoalPolicy.resolvedGoal(explicitGoal: bodyFat)
+    }
+
+    var ffmiGoal: Double? {
+        AestheticGoalPolicy.resolvedGoal(explicitGoal: ffmi)
+    }
+
+    var hasCustomGoal: Bool {
+        weightKilograms != nil || bodyFat != nil || ffmi != nil
+    }
+
+    func valueText(for goal: PreferenceGoalKind, system: MeasurementSystem) -> String {
+        switch goal {
+        case .weight:
+            return weightGoal?.displayText(in: system) ?? "Not set"
+        case .bodyFat:
+            guard let bodyFatGoal else { return "Not set" }
+            return String(format: "%.1f%%", bodyFatGoal)
+        case .ffmi:
+            guard let ffmiGoal else { return "Not set" }
+            return String(format: "%.1f", ffmiGoal)
+        }
+    }
+
+    func isCustom(_ goal: PreferenceGoalKind) -> Bool {
+        switch goal {
+        case .weight:
+            return weightGoal != nil
+        case .bodyFat:
+            return bodyFat != nil
+        case .ffmi:
+            return ffmi != nil
+        }
+    }
+
+    func initialEditorText(for goal: PreferenceGoalKind, system: MeasurementSystem) -> String {
+        switch goal {
+        case .weight:
+            return weightGoal.map { String(format: "%.1f", $0.displayValue(in: system)) } ?? ""
+        case .bodyFat:
+            return bodyFat.map { String(format: "%.1f", $0) } ?? ""
+        case .ffmi:
+            return ffmi.map { String(format: "%.1f", $0) } ?? ""
+        }
+    }
+
+    static func unitLabel(for goal: PreferenceGoalKind, system: MeasurementSystem) -> String? {
+        switch goal {
+        case .weight:
+            return system.weightUnit
+        case .bodyFat:
+            return "%"
+        case .ffmi:
+            return nil
+        }
+    }
+
+    mutating func save(_ value: Double, for goal: PreferenceGoalKind, system: MeasurementSystem) {
+        switch goal {
+        case .weight:
+            weightKilograms = WeightGoal(displayValue: value, measurementSystem: system)?.kilograms
+            legacyWeight = nil
+        case .bodyFat:
+            bodyFat = value
+        case .ffmi:
+            ffmi = value
+        }
+    }
+
+    mutating func reset(_ goal: PreferenceGoalKind) {
+        switch goal {
+        case .weight:
+            weightKilograms = nil
+            legacyWeight = nil
+        case .bodyFat:
+            bodyFat = nil
+        case .ffmi:
+            ffmi = nil
+        }
+    }
+
+    mutating func resetAll() {
+        weightKilograms = nil
+        legacyWeight = nil
+        bodyFat = nil
+        ffmi = nil
+    }
+
+    /// Moves the original untyped weight goal to kilograms once. Returns
+    /// whether anything changed.
+    mutating func migrateLegacyWeight(system: MeasurementSystem) -> Bool {
+        guard weightKilograms == nil,
+              let migrated = WeightGoal.migrateLegacy(legacyWeight, measurementSystem: system) else {
+            return false
+        }
+        weightKilograms = migrated.kilograms
+        legacyWeight = nil
+        return true
+    }
+}
+
 struct PreferenceGoalValidationResult: Equatable {
     let value: Double?
     let errorMessage: String?

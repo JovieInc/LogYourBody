@@ -23,9 +23,16 @@ echo "verify-ui destination: $DESTINATION"
 
 REQUIRED_IDS=(
   continueWithAppleButton
-  mvp_weight_text_field
-  mvp_keyboard_save_weight_bar_button
-  mvp_settings_button
+  home_v2_log_weight
+  home_v2_composer_field
+  home_v2_today_chart
+  home_v2_calendar
+  home_v2_photos
+  home_v2_clash
+  home_v2_log_sheet_value
+  home_v2_log_sheet_save
+  home_v2_profile
+  home_v2_you
   paywall_title
   paywall_purchase_button
   paywall_restore_purchases_button
@@ -46,8 +53,6 @@ REQUIRED_IDS=(
   photo_timeline_root_menu
   home_chat_composer_dock
   photo_timeline_stats_metric_card_weight
-  dashboard_home_timeline_hero
-  dashboard_home_quick_answer
   metric_detail_headline
   chat_composer
   chat_send_button

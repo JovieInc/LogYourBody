@@ -69,7 +69,6 @@ final class ValidationServiceTests: XCTestCase {
         XCTAssertNil(logged.weightError)
         XCTAssertNil(logged.bodyFatError)
         XCTAssertTrue(logged.isValid)
-        XCTAssertTrue(PaidWeightLoggerMVPPolicy.canSaveWeight(weightText: "80,5", unit: "kg", isSaving: false))
     }
 
     func testRejectsBadNumericStrings() {

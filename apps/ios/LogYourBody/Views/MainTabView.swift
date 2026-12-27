@@ -3,14 +3,12 @@
 // LogYourBody
 //
 import SwiftUI
-import CoreData
 import UIKit
 
 struct MainTabView: View {
     @AppStorage(Constants.healthKitSyncEnabledKey) private var healthKitSyncEnabled = true
     @EnvironmentObject var authManager: AuthManager
     @EnvironmentObject var realtimeSyncManager: RealtimeSyncManager
-    @State private var selectedSurface: PaidAppSurface = PaidAppSurfacePolicy.surface()
     @Binding private var releaseReviewDestination: ReleaseReviewDestination?
 
     init(releaseReviewDestination: Binding<ReleaseReviewDestination?> = .constant(nil)) {
@@ -19,622 +17,27 @@ struct MainTabView: View {
 
     var body: some View {
         NavigationStack {
-            switch selectedSurface {
+            switch PaidAppSurfacePolicy.surface() {
             case .photoTimelineHUD:
                 DashboardViewLiquid(
                     layoutMode: .photoTimelineHUD,
                     releaseReviewDestination: $releaseReviewDestination
                 )
-            case .legacyFullDashboardBeta:
-                DashboardViewLiquid(
-                    layoutMode: .legacyTabbed,
-                    releaseReviewDestination: $releaseReviewDestination
-                )
-            case .weightLoggerMVP:
-                PaidWeightLoggerMVPView()
             }
         }
         .onAppear {
-            updateSelectedSurface()
-        }
-        .onChange(of: releaseReviewDestination) { _, destination in
-            if destination == .timeline {
-                selectedSurface = .photoTimelineHUD
-            }
+            bootstrapHealthSync()
         }
     }
 
-    private func updateSelectedSurface() {
+    private func bootstrapHealthSync() {
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-lybUITestWeightLoggerMVPFixture") {
-            selectedSurface = .weightLoggerMVP
-            return
-        }
-
-        if arguments.contains("-lybUITestPhotoTimelineHUDFixture") {
-            selectedSurface = .photoTimelineHUD
-            return
-        }
-
-        if arguments.contains("-lybUITestFullDashboardFixture") {
-            selectedSurface = .legacyFullDashboardBeta
+        if ProcessInfo.processInfo.arguments.contains("-lybUITestPhotoTimelineHUDFixture") {
             return
         }
         #endif
 
-        selectedSurface = PaidAppSurfacePolicy.surface()
-
         HealthSyncCoordinator.shared.bootstrapIfNeeded(syncEnabled: healthKitSyncEnabled)
-    }
-}
-
-private struct PaidWeightLoggerMVPView: View {
-    @EnvironmentObject private var authManager: AuthManager
-    @EnvironmentObject private var realtimeSyncManager: RealtimeSyncManager
-    @AppStorage(Constants.preferredMeasurementSystemKey) private var measurementSystem = PreferencesView.defaultMeasurementSystem
-    @State private var weightText = ""
-    @State private var recentMetrics: [BodyMetrics] = []
-    @State private var isLoading = true
-    @State private var isSaving = false
-    @State private var errorMessage: String?
-    @State private var savedMessage: String?
-    @State private var exportFileURL: URL?
-    @FocusState private var isWeightFieldFocused: Bool
-
-    private var currentSystem: MeasurementSystem {
-        MeasurementSystem.fromStored(rawValue: measurementSystem)
-    }
-
-    private var latestWeight: BodyMetrics? {
-        recentMetrics.first
-    }
-
-    private var isSaveDisabled: Bool {
-        !PaidWeightLoggerMVPPolicy.canSaveWeight(
-            weightText: weightText,
-            unit: currentSystem.weightUnit,
-            isSaving: isSaving
-        )
-    }
-
-    private var weightValidationMessage: String? {
-        PaidWeightLoggerMVPPolicy.validationMessage(
-            weightText: weightText,
-            unit: currentSystem.weightUnit
-        )
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-                latestWeightCard
-                entryCard
-                recentHistorySection
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 48)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Color.appBackground.ignoresSafeArea())
-        .navigationTitle("LogYourBody")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink {
-                    PreferencesView()
-                        .environmentObject(authManager)
-                } label: {
-                    Image(systemName: "gearshape")
-                        .foregroundColor(.appText)
-                }
-                .accessibilityLabel("Settings")
-                .accessibilityHint("Opens account and subscription settings.")
-                .accessibilityIdentifier("mvp_settings_button")
-
-                Menu {
-                    Button(role: .destructive) {
-                        Task {
-                            await authManager.logout()
-                        }
-                    } label: {
-                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                    .accessibilityIdentifier("mvp_sign_out_button")
-                } label: {
-                    Image(systemName: "person.crop.circle")
-                        .foregroundColor(.appText)
-                }
-                .accessibilityLabel("Account")
-                .accessibilityIdentifier("mvp_account_menu_button")
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if isWeightFieldFocused {
-                keyboardSaveBar
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: isWeightFieldFocused)
-        .task {
-            await loadRecentMetrics()
-        }
-        .onChange(of: measurementSystem) { _, _ in
-            exportFileURL = nil
-            savedMessage = nil
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextObjectsDidChange)) { _ in
-            Task {
-                await loadRecentMetrics()
-            }
-        }
-        .alert("Could not save weight", isPresented: errorBinding) {
-            Button("OK", role: .cancel) {
-                errorMessage = nil
-            }
-        } message: {
-            Text(errorMessage ?? "Please try again.")
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Weight log")
-                .font(.largeTitle.weight(.bold))
-                .foregroundColor(.appText)
-
-            Text("Log today's weight. Your entries stay on this device and sync to your account.")
-                .font(.body.weight(.medium))
-                .foregroundColor(.appTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var latestWeightCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Latest", systemImage: "scalemass.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.appTextSecondary)
-
-                Spacer()
-
-                syncStatusLabel
-            }
-
-            if isLoading {
-                ProgressView()
-                    .tint(.appPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 84)
-            } else if let latestWeight, let weight = latestWeight.weight {
-                let display = displayWeight(weight)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(display.value)
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .foregroundColor(.appText)
-
-                        Text(display.unit)
-                            .font(.title3.weight(.semibold))
-                            .foregroundColor(.appTextSecondary)
-                    }
-
-                    Text(latestWeight.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.footnote.weight(.medium))
-                        .foregroundColor(.appTextSecondary)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("No weight yet")
-                        .font(.title2.weight(.semibold))
-                        .foregroundColor(.appText)
-
-                    Text("Add one entry to start the log.")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundColor(.appTextSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(20)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: Constants.cornerRadiusLarge)
-                .stroke(Color.appBorder, lineWidth: 1)
-        )
-        .cornerRadius(Constants.cornerRadiusLarge)
-    }
-
-    private var syncStatusLabel: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(syncStatusColor)
-                .frame(width: 7, height: 7)
-
-            Text(syncStatusText)
-                .font(.caption.weight(.semibold))
-                .foregroundColor(.appTextSecondary)
-        }
-        .accessibilityIdentifier("mvp_sync_status")
-    }
-
-    private var keyboardSaveBar: some View {
-        VStack(spacing: 0) {
-            Divider()
-                .background(Color.appBorder)
-
-            HStack(spacing: 12) {
-                Button {
-                    isWeightFieldFocused = false
-                } label: {
-                    Text("Done")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.appTextSecondary)
-                        .frame(
-                            minWidth: JovieTokens.minimumHitTarget,
-                            minHeight: JovieTokens.minimumHitTarget
-                        )
-                }
-                .accessibilityIdentifier("mvp_keyboard_bottom_done_button")
-
-                Button(action: saveWeight) {
-                    HStack(spacing: 8) {
-                        if isSaving {
-                            ProgressView()
-                                .tint(.black)
-                        }
-
-                        Text(isSaving ? "Saving" : "Save weight")
-                    }
-                    .font(.headline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 48)
-                    .foregroundColor(.black)
-                    .background(isSaveDisabled ? Color.appBorder : Color.appPrimary)
-                    .cornerRadius(Constants.cornerRadiusLarge)
-                }
-                .disabled(isSaveDisabled)
-                .accessibilityIdentifier("mvp_keyboard_save_weight_bar_button")
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(Color.appCard)
-        }
-    }
-
-    private var entryCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Add weight")
-                .font(.title3.weight(.semibold))
-                .foregroundColor(.appText)
-
-            Picker("Units", selection: $measurementSystem) {
-                Text("lb").tag(MeasurementSystem.imperial.rawValue)
-                Text("kg").tag(MeasurementSystem.metric.rawValue)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("mvp_weight_unit_picker")
-
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                TextField("0.0", text: $weightText)
-                    .keyboardType(.decimalPad)
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundColor(.appText)
-                    .focused($isWeightFieldFocused)
-                    .accessibilityIdentifier("mvp_weight_text_field")
-
-                Text(currentSystem.weightUnit)
-                    .font(.title3.weight(.semibold))
-                    .foregroundColor(.appTextSecondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .background(Color.appBackground)
-            .overlay(
-                RoundedRectangle(cornerRadius: Constants.cornerRadiusLarge)
-                    .stroke(isWeightFieldFocused ? Color.appPrimary : Color.appBorder, lineWidth: 1)
-            )
-            .cornerRadius(Constants.cornerRadiusLarge)
-
-            if let weightValidationMessage {
-                Label(weightValidationMessage, systemImage: "exclamationmark.circle.fill")
-                    .font(.footnote.weight(.medium))
-                    .foregroundColor(Color.appWarning)
-                    .accessibilityIdentifier("mvp_weight_validation_message")
-            }
-
-            if let savedMessage {
-                Label(savedMessage, systemImage: "checkmark.circle.fill")
-                    .font(.footnote.weight(.medium))
-                    .foregroundColor(Color.appSuccess)
-                    .accessibilityIdentifier("mvp_weight_saved_message")
-            }
-
-            saveWeightButton
-        }
-        .padding(20)
-        .background(Color.appCard)
-        .overlay(
-            RoundedRectangle(cornerRadius: Constants.cornerRadiusLarge)
-                .stroke(Color.appBorder, lineWidth: 1)
-        )
-        .cornerRadius(Constants.cornerRadiusLarge)
-    }
-
-    private var saveWeightButton: some View {
-        Button(action: saveWeight) {
-            HStack {
-                if isSaving {
-                    ProgressView()
-                        .tint(.black)
-                }
-
-                Text(isSaving ? "Saving" : "Save weight")
-                    .font(.headline.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .foregroundColor(.black)
-            .background(isSaveDisabled ? Color.appBorder : Color.appPrimary)
-            .cornerRadius(Constants.cornerRadiusLarge)
-        }
-        .disabled(isSaveDisabled)
-        .accessibilityIdentifier("mvp_save_weight_button")
-        .accessibilityHint(saveButtonAccessibilityHint)
-    }
-
-    private var recentHistorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Recent entries")
-                .font(.title3.weight(.semibold))
-                .foregroundColor(.appText)
-
-            HStack {
-                Text("\(recentMetrics.count) saved")
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(.appTextSecondary)
-
-                Spacer()
-
-                exportControl
-            }
-
-            if recentMetrics.isEmpty && !isLoading {
-                Text("Saved weights will appear here.")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(.appTextSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(Color.appCard)
-                    .cornerRadius(Constants.cornerRadiusLarge)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(recentMetrics.prefix(10)) { metric in
-                        recentMetricRow(metric)
-
-                        if metric.id != recentMetrics.prefix(10).last?.id {
-                            Divider()
-                                .background(Color.appBorder)
-                        }
-                    }
-                }
-                .background(Color.appCard)
-                .cornerRadius(Constants.cornerRadiusLarge)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Constants.cornerRadiusLarge)
-                        .stroke(Color.appBorder, lineWidth: 1)
-                )
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var exportControl: some View {
-        if let exportFileURL {
-            ShareLink(item: exportFileURL) {
-                Label("Share CSV", systemImage: "square.and.arrow.up")
-                    .font(.caption.weight(.semibold))
-            }
-            .disabled(recentMetrics.isEmpty)
-        } else {
-            Button(action: prepareCSVExport) {
-                Label("CSV", systemImage: "doc.text")
-                    .font(.caption.weight(.semibold))
-            }
-            .disabled(recentMetrics.isEmpty)
-        }
-    }
-
-    private func recentMetricRow(_ metric: BodyMetrics) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(metric.date.formatted(date: .abbreviated, time: .omitted))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.appText)
-
-                Text(metric.date.formatted(date: .omitted, time: .shortened))
-                    .font(.caption.weight(.medium))
-                    .foregroundColor(.appTextSecondary)
-            }
-
-            Spacer()
-
-            if let weight = metric.weight {
-                let display = displayWeight(weight)
-                Text("\(display.value) \(display.unit)")
-                    .font(.headline.weight(.semibold))
-                    .foregroundColor(.appText)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 16)
-    }
-
-    private var syncStatusText: String {
-        PaidWeightLoggerMVPPolicy.syncStatusText(
-            status: realtimeSyncManager.syncStatus,
-            pendingCount: realtimeSyncManager.pendingSyncCount
-        )
-    }
-
-    private var syncStatusColor: Color {
-        switch realtimeSyncManager.syncStatus {
-        case .success:
-            return Color.appSuccess
-        case .syncing:
-            return .appPrimary
-        case .error:
-            return Color.appWarning
-        case .offline:
-            return .gray
-        case .idle:
-            return realtimeSyncManager.pendingSyncCount > 0 ? Color.appWarning : Color.appSuccess
-        }
-    }
-
-    private var errorBinding: Binding<Bool> {
-        Binding(
-            get: { errorMessage != nil },
-            set: { newValue in
-                if !newValue {
-                    errorMessage = nil
-                }
-            }
-        )
-    }
-
-    private var saveButtonAccessibilityHint: String {
-        if isSaving {
-            return "Saving your weight."
-        }
-
-        if weightText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "Enter a weight before saving."
-        }
-
-        if let weightValidationMessage {
-            return weightValidationMessage
-        }
-
-        return "Saves this weight locally and queues account sync."
-    }
-
-    private func displayWeight(_ weightKg: Double) -> (value: String, unit: String) {
-        let useMetric = currentSystem == .metric
-        let value = UnitConversion.displayWeight(weightKg, useMetric: useMetric)
-        return (String(format: "%.1f", value), currentSystem.weightUnit)
-    }
-
-    private func saveWeight() {
-        guard !isSaveDisabled else { return }
-
-        Task {
-            await saveWeightEntry()
-        }
-    }
-
-    @MainActor
-    private func saveWeightEntry() async {
-        guard let userId = authManager.currentUser?.id else {
-            errorMessage = "Sign in again before logging weight."
-            return
-        }
-
-        isSaving = true
-        savedMessage = nil
-
-        do {
-            let validatedWeight = try ValidationService.shared.validateWeight(
-                weightText,
-                unit: currentSystem.weightUnit
-            )
-            let weightInKilograms = currentSystem == .imperial ? validatedWeight.lbsToKg : validatedWeight
-            let now = Date()
-
-            let metrics = BodyMetrics(
-                id: UUID().uuidString,
-                userId: userId,
-                date: now,
-                localDate: BodyMetricLocalDate.key(for: now),
-                weight: weightInKilograms,
-                weightUnit: "kg",
-                bodyFatPercentage: nil,
-                bodyFatMethod: nil,
-                muscleMass: nil,
-                boneMass: nil,
-                notes: nil,
-                photoUrl: nil,
-                dataSource: "Manual",
-                createdAt: now,
-                updatedAt: now
-            )
-
-            try await CoreDataManager.shared.saveBodyMetricsAndWait(metrics, userId: userId, markAsSynced: false)
-            realtimeSyncManager.updatePendingSyncCount()
-            realtimeSyncManager.syncIfNeeded()
-            AppServicePorts.analyticsTracker.track(event: "mvp_weight_logged")
-            NotificationManager.shared.recordWeighInLogged()
-
-            isWeightFieldFocused = false
-            weightText = ""
-            savedMessage = PaidWeightLoggerMVPPolicy.savedConfirmationText(isOnline: realtimeSyncManager.isOnline)
-            exportFileURL = nil
-
-            try? await Task.sleep(nanoseconds: 150_000_000)
-            await loadRecentMetrics()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-
-        isSaving = false
-    }
-
-    @MainActor
-    private func loadRecentMetrics() async {
-        guard let userId = authManager.currentUser?.id else {
-            recentMetrics = []
-            isLoading = false
-            return
-        }
-
-        isLoading = true
-        let cachedMetrics = await CoreDataManager.shared.fetchBodyMetrics(for: userId)
-        let metrics = await CachedBodyMetrics.bodyMetricsInBatches(from: cachedMetrics)
-        guard authManager.currentUser?.id == userId else { return }
-        recentMetrics = metrics
-            .filter { $0.weight != nil }
-            .sorted { $0.date > $1.date }
-        exportFileURL = nil
-        if savedMessage == "CSV ready" {
-            savedMessage = nil
-        }
-        isLoading = false
-    }
-
-    private func prepareCSVExport() {
-        do {
-            exportFileURL = try writeWeightCSV(metrics: recentMetrics)
-            savedMessage = "CSV ready"
-        } catch {
-            errorMessage = "Could not prepare CSV export."
-        }
-    }
-
-    private func writeWeightCSV(metrics: [BodyMetrics]) throws -> URL {
-        var csv = "Date,Weight,Unit\n"
-        let formatter = ISO8601DateFormatter()
-
-        for metric in metrics.sorted(by: { $0.date < $1.date }) {
-            guard let weight = metric.weight else { continue }
-            let display = displayWeight(weight)
-            csv += "\(formatter.string(from: metric.date)),\(display.value),\(display.unit)\n"
-        }
-
-        let fileName = "LogYourBody_weight_log_\(Int(Date().timeIntervalSince1970)).csv"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-        try csv.write(to: url, atomically: true, encoding: .utf8)
-        return url
     }
 }
 
@@ -644,17 +47,6 @@ private struct PaidWeightLoggerMVPView: View {
             .environmentObject(AuthManager())
             .environmentObject(RealtimeSyncManager.shared)
     }
-}
-
-private extension ChatMessage {
-    static let welcome = ChatMessage(
-        id: "chat-welcome",
-        role: .assistant,
-        text: "\(LaunchPromiseCopy.headline) \(LaunchPromiseCopy.explanation)",
-        clientMessageId: nil,
-        replyToClientMessageId: nil,
-        delivery: .complete
-    )
 }
 
 private struct FailedChatTurn: Equatable {
@@ -669,6 +61,11 @@ struct ChatTabView: View {
     var onExpandRequest: () -> Void = {}
     var loggingPrototypeEnabled = false
     var onLoggingModeSelected: (ComposerLoggingMode) -> Void = { _ in }
+    /// Home v2 (LYB-433): a typed number logs as on Today, the keyboard comes
+    /// up when Today's composer opened Ask, and search narrows earlier questions.
+    var askLogging: HomeV2AskLogging?
+    var focusesComposerOnAppear = false
+    var isSearchingEarlier: Binding<Bool> = .constant(false)
 
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.theme) private var theme
@@ -692,7 +89,7 @@ struct ChatTabView: View {
     @State private var sendProbe = ChatSendProbe()
     @State private var conversationLoadId: UUID?
     @State private var conversationOwner: AuthManager.ProfileSessionOwnership?
-    @State private var messages: [ChatMessage] = [.welcome]
+    @State private var messages: [ChatMessage] = []
     @State private var conversationId = UUID().uuidString
     @State private var currentRequestTask: Task<Void, Never>?
     @State private var activeClientMessageId: String?
@@ -714,8 +111,10 @@ struct ChatTabView: View {
     @State private var pendingVoiceSet: VoiceSetProposal?
     @State private var isVoiceSetConfirmationPresented = false
     @State private var pendingSpokenReply = PendingSpokenReply()
+    @State private var askComposer = HomeV2TodayComposerModel()
+    @State private var earlierQuery = ""
     @Namespace private var loggingHighlightNamespace
-    private let trainingService: TrainingServicing = URLSessionTrainingService()
+    private let trainingService: TrainingServicing = TrainingServiceRouting.service()
     @FocusState private var isComposerFocused: Bool
     @AccessibilityFocusState private var isLoggingPlusAccessibilityFocused: Bool
 
@@ -761,6 +160,15 @@ struct ChatTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .featureGatesDidChange)) { _ in
             Task { await loadTrainingNext() }
+        }
+        .task {
+            askComposer.text = chatSession.draft
+            guard focusesComposerOnAppear else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            isComposerFocused = true
+        }
+        .onChange(of: chatSession.draft) { _, text in
+            askComposer.text = text
         }
         .onDisappear {
             conversationLoadId = nil
@@ -851,6 +259,12 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("training_persistent_workout")
                     .background(theme.colors.surface)
                 }
+                if let askPrompt {
+                    HomeV2TodayComposerPrompt(
+                        prompt: askPrompt, clash: nil, isBusy: askComposer.isSaving, onRetry: { send(draft) }
+                    )
+                    .padding(.horizontal, JovieTokens.screenInset)
+                }
                 composer
             }
         }
@@ -910,7 +324,9 @@ struct ChatTabView: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    if showsTranscript && trainingCoachEnabled {
+                    if showsTranscript && usesHomeV2Style {
+                        homeV2AskTop(proxy: proxy)
+                    } else if showsTranscript && trainingCoachEnabled {
                         trainingCard
                     }
 
@@ -1006,7 +422,7 @@ struct ChatTabView: View {
                     .accessibilityIdentifier("chat_loading_state")
             }
 
-            if messages == [.welcome] && !isComposerFocused && canStartTurn {
+            if messages.isEmpty && !isComposerFocused && canStartTurn {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         starterPrompt("How am I doing?")
@@ -1107,7 +523,7 @@ struct ChatTabView: View {
     }
 
     private var trainingCoachEnabled: Bool {
-        TrainingCoachPolicy.isEnabled { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
+        TrainingServiceRouting.isCoachEnabled { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
     }
 
     private var canvasEnabled: Bool {
@@ -1717,7 +1133,9 @@ struct ChatTabView: View {
             }
 
             TextField(
-                usesHomeV2Style ? HomeV2AskCopy.composerPlaceholder : "Message LogYourBody",
+                usesHomeV2Style
+                    ? HomeV2AskCopy.placeholder(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize)
+                    : "Message LogYourBody",
                 text: $chatSession.draft,
                 axis: .vertical
             )
@@ -1991,7 +1409,67 @@ struct ChatTabView: View {
     }
 
     private var canSend: Bool {
-        canStartTurn && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return canStartTurn || askOffer != nil
+    }
+
+    private var askOffer: HomeV2TodayPolicy.LogOffer? {
+        guard usesHomeV2Style, let askLogging else { return nil }
+        return HomeV2TodayPolicy.logOffer(for: draft, system: askLogging.system)
+    }
+
+    /// "Logs 181.0 lb for today", or Try again after a failed save.
+    private var askPrompt: HomeV2TodayPrompt? {
+        guard usesHomeV2Style, let askLogging else { return nil }
+        let prompt = HomeV2TodayComposerPolicy.prompt(
+            offer: askComposer.offer(system: askLogging.system), saveFailed: askComposer.saveFailed,
+            logged: nil, hasClash: false, isHealthOff: false, asksForCheckIn: false
+        )
+        return prompt == .none ? nil : prompt
+    }
+
+    /// The next session when there is a program, then the person's earlier
+    /// questions; a question scrolls to where it was asked.
+    @ViewBuilder
+    private func homeV2AskTop(proxy: ScrollViewProxy) -> some View {
+        if trainingCoachEnabled, let session = trainingResponse?.session, let ownership = trainingOwner,
+           authManager.ownsAccountSession(ownership) {
+            HomeV2AskNextSession(
+                title: session.title,
+                detail: HomeV2AskCopy.sessionDetail(week: session.week, moves: session.exercises.count)
+            ) {
+                openTrainingSession(session, ownership: ownership)
+            }
+        } else if trainingCoachEnabled, trainingResponse != nil, !trainingEnrollmentRequired {
+            trainingCard
+        }
+        let saved = HomeV2AskEarlierPolicy.questions(from: messages)
+        if !saved.isEmpty || isSearchingEarlier.wrappedValue {
+            HomeV2AskEarlier(
+                questions: HomeV2AskEarlierPolicy.questions(from: messages, matching: earlierQuery),
+                hasQuestions: !saved.isEmpty,
+                isSearching: isSearchingEarlier.wrappedValue,
+                query: $earlierQuery
+            ) { question in
+                isSearchingEarlier.wrappedValue = false
+                withAnimation(.easeOut(duration: 0.24)) {
+                    proxy.scrollTo(question.id, anchor: .top)
+                }
+            }
+        }
+    }
+
+    /// A plain number saves as a weight; it never becomes a chat turn.
+    private func logAskNumberIfOffered(_ text: String) -> Bool {
+        guard usesHomeV2Style, let askLogging else { return false }
+        guard !askComposer.isSaving else { return true }
+        askComposer.text = text
+        guard case .save(let offer) = askComposer.route(system: askLogging.system) else { return false }
+        let save = askLogging.save
+        Task {
+            if await askComposer.save(offer, using: save) { draft = askComposer.text }
+        }
+        return true
     }
 
     private func toggleVoiceCapture() {
@@ -2145,6 +1623,7 @@ struct ChatTabView: View {
     }
 
     private func send(_ text: String, shouldSpeakReply: Bool = false) {
+        if logAskNumberIfOffered(text) { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, canStartTurn else {
             sendProbe.record(
@@ -2367,7 +1846,7 @@ struct ChatTabView: View {
         defer { sendProbe.record(conversationLoadId == loadId ? "load-end" : "load-superseded") }
         let ownership = authManager.captureAccountSession()
         if conversationOwner != ownership {
-            messages = [.welcome]
+            messages = []
             conversationId = UUID().uuidString
         }
         conversationOwner = ownership
@@ -2398,7 +1877,7 @@ struct ChatTabView: View {
             guard isCurrent() else { return }
             historyAccess = .ready
             guard let conversation else {
-                messages = [.welcome]
+                messages = []
                 conversationId = UUID().uuidString
                 reconcileInterruptedTurn(with: nil)
                 return
@@ -2413,7 +1892,6 @@ struct ChatTabView: View {
                     delivery: message.historyDelivery
                 )
             }
-            if messages.isEmpty { messages = [.welcome] }
             let recovery = conversation.historyRecovery
             if let recovery, recovery.retryable {
                 failedTurn = FailedChatTurn(message: recovery.message, clientMessageId: recovery.clientMessageId)
@@ -2482,7 +1960,7 @@ struct ChatTabView: View {
                     conversationId: targetId
                 )
                 guard isCurrent() else { return }
-                messages = [.welcome]
+                messages = []
                 chatSession.interruptedTurn = nil
                 conversationId = UUID().uuidString
                 failedTurn = nil

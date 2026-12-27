@@ -98,11 +98,22 @@ test.describe('Visual Regression Tests', () => {
     });
   }
 
-  for (const path of ['/login', '/signin', '/signup']) {
-    test(`${path} redirects to the landing page`, async ({ page }) => {
-      const response = await page.goto(path);
+  test('/signin renders the LogYourBody login page', async ({ page }) => {
+    const response = await page.goto('/signin');
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe('/signin');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Log in to LogYourBody' }),
+    ).toBeVisible();
+  });
+
+  for (const path of ['/login', '/signup']) {
+    test(`${path} redirects to the sign-in page`, async ({ page }) => {
+      const response = await page.goto(`${path}?returnTo=%2Fsupport`);
       expect(response?.status()).toBe(200);
-      expect(new URL(page.url()).pathname).toBe('/');
+      const landed = new URL(page.url());
+      expect(landed.pathname).toBe('/signin');
+      expect(landed.searchParams.get('returnTo')).toBe('/support');
     });
   }
 

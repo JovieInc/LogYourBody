@@ -98,62 +98,40 @@ struct HomeV2HealthOffRow: View {
     }
 }
 
-/// Home while the first load runs (Pencil RuP46): the same stage bounds as a
-/// photo, an honest line, and a disabled dock. The skeleton stays inside the stage.
+/// Today while the first load runs: quiet blocks where the number, its
+/// sentence and the rows will be. The composer below still works.
 struct HomeV2LoadingHome: View {
     var body: some View {
-        GeometryReader { geometry in
-            let stage = HomeV2StageReservation.size(
-                width: geometry.size.width,
-                contentHeight: geometry.size.height,
-                presentation: .loading
-            )
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ZStack(alignment: .topLeading) {
-                        HomeV2Tokens.Colors.card
-                        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.row) {
-                            skeleton(width: min(150, stage.width * 0.4), height: 56)
-                            skeleton(width: min(190, stage.width * 0.5), height: 14)
-                            skeleton(width: min(150, stage.width * 0.4), height: 12)
-                        }
-                        .padding(HomeV2Tokens.Space.margin)
+        VStack(alignment: .leading, spacing: 0) {
+            skeleton(width: 64, height: 10)
+                .padding(.top, HomeV2TodayLayout.captionTop + HomeV2Tokens.Space.tight)
+            skeleton(width: 224, height: 80, radius: HomeV2Tokens.photoSlotRadius)
+                .padding(.top, HomeV2Tokens.Space.compact)
+            skeleton(width: 180, height: 10)
+                .padding(.top, HomeV2Tokens.Space.compact)
+            VStack(spacing: 0) {
+                ForEach(0..<4, id: \.self) { index in
+                    HStack(spacing: HomeV2Tokens.Space.row) {
+                        skeleton(width: 56, height: 10)
+                        Spacer(minLength: HomeV2Tokens.Space.tight)
+                        skeleton(width: 116, height: 10)
                     }
-                    .homeV2ReservedStage(stage)
-                    .contentShape(Rectangle())
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(HomeV2SystemCopy.loadingHistory)
-                    .accessibilityIdentifier("home_v2_editorial_card")
-
-                    Text(HomeV2SystemCopy.loadingHistory)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        .padding(.horizontal, HomeV2Tokens.Space.margin)
-                        .padding(.top, HomeV2Tokens.Space.margin)
-                        .accessibilityIdentifier("home_v2_loading")
+                    .frame(height: HomeV2Tokens.rowHeight)
+                    .opacity(1 - Double(index) * 0.22)
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityIdentifier("home_v2_content_scroll")
+            .padding(.top, HomeV2Tokens.Space.margin * 3)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeV2PrimaryButton(
-                title: HomeV2SystemCopy.loading,
-                isEnabled: false,
-                identifier: "home_v2_loading_dock",
-                action: {}
-            )
-            .padding(.horizontal, HomeV2Tokens.Space.margin)
-            .padding(.vertical, HomeV2Tokens.Space.tight)
-            .background(HomeV2Tokens.Colors.shell)
-        }
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HomeV2SystemCopy.loadingHistory)
+        .accessibilityIdentifier("home_v2_loading")
     }
 
-    private func skeleton(width: CGFloat, height: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: HomeV2Tokens.Space.tight, style: .continuous)
+    private func skeleton(width: CGFloat, height: CGFloat, radius: CGFloat = 5) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(HomeV2Tokens.Colors.elevated)
             .frame(width: width, height: height)
-            .accessibilityHidden(true)
     }
 }

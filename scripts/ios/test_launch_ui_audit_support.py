@@ -322,7 +322,7 @@ class LaunchExecutionAuditTests(unittest.TestCase):
             path.write_text(f"application.launch(){separator}application.tap()\n")
             self.assertEqual(findings(root), ["uitest.launch_interruption_tap"])
 
-    def test_viewer_history_navigation_waits_for_the_sidebar_destination(self):
+    def test_viewer_history_navigation_waits_for_the_calendar_destination(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             relative = "apps/ios/LogYourBodyUITests/HomeV2PhotoViewerLayoutUITests.swift"
@@ -339,7 +339,7 @@ class LaunchExecutionAuditTests(unittest.TestCase):
             path.write_text(original)
             self.assertEqual(findings(), [])
             cases = [
-                ('app.buttons["home_v2_sidebar_entries"]',
+                ('app.buttons["home_v2_calendar"]',
                  'app.buttons.matching(NSPredicate(format: "label == %@", "Entries")).firstMatch'),
                 ('guard entries.waitForExistence(timeout: 8) else {', 'if false {'),
                 ('return app\n        }\n        entries.tap()', 'entries.tap()\n        }'),
@@ -379,6 +379,16 @@ class LaunchExecutionAuditTests(unittest.TestCase):
 
 class TimelineAndTypingAuditTests(LaunchUIAuditTests):
     """Cases extracted so the behavior module stays within the 500-line ratchet."""
+
+    def test_edge_swipe_never_covers_the_home_v2_chart(self):
+        self.assertEqual(self.run_audit()[0], 0)
+        path = self.app / "Views/DashboardViewLiquid+PhotoTimelineHUD.swift"
+        source = path.read_text()
+        gate = "                    if !isHomeV2Chrome {\n"
+        self.assertIn(gate, source)
+        path.write_text(source.replace(gate, "                    if true {\n", 1))
+        self.assert_rejected("timeline.edge_swipe_skips_home_v2")
+        path.write_text(source)
 
     def test_timeline_position_uses_the_injected_calendar_day(self):
         calculator = self.app / "Helpers/TimelineCalculator.swift"

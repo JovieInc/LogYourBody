@@ -1,6 +1,8 @@
 {
   "schema": "lyb.web-surface-additions/v1",
   "surfaces": {
+    "web:/campaign": "repair",
+    "web:/campaign/slides": "repair",
     "web:/consumer-health-data": "launch",
     "web:/training/canvas": "delete"
   }

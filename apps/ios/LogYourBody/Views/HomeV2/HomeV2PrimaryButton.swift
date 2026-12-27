@@ -103,58 +103,18 @@ struct HomeV2AddPhotoButton: View {
     }
 }
 
-/// H0: the first check-in. One sentence, one quiet alternative, one action.
+/// Today for someone brand new: one line on the plain page, above the
+/// composer that takes their first weight.
 struct HomeV2DayZero: View {
-    let stepsValue: String
-    let stepsDetail: String
-    let onViewSteps: () -> Void
-    let onConnectHealth: () -> Void
-    let onLogWeight: () -> Void
-    var onAddPhoto: () -> Void = {}
-
     var body: some View {
-        GeometryReader { geometry in
-            let stage = HomeV2StageReservation.size(
-                width: geometry.size.width,
-                contentHeight: geometry.size.height,
-                presentation: .noPhoto
-            )
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HomeV2DataHero(metric: nil, metrics: [], unit: "")
-                        .homeV2ReservedStage(stage)
-                        .overlay(alignment: .bottom) {
-                            HomeV2AddPhotoButton(action: onAddPhoto)
-                                .padding(.bottom, HomeV2Tokens.Space.tight)
-                        }
-                        .accessibilityIdentifier("home_v2_editorial_card")
-
-                    VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
-                        Text("Start with what you have.")
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle,
-                                              weight: .semibold, relativeTo: .title2)
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("Log body fat or weight, or connect Apple Health for daily steps. Start with any reading.")
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HomeV2StepsSummary(value: stepsValue, detail: stepsDetail, dateText: "Today", onTap: onViewSteps)
-                        HomeV2DisclosureLink(
-                            title: HomeV2Copy.connectHealthInstead,
-                            identifier: "home_v2_connect_health",
-                            action: onConnectHealth
-                        )
-                    }
-                    .padding(HomeV2Tokens.Space.margin)
-                }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .accessibilityIdentifier("home_v2_content_scroll")
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HomeV2Dock(title: HomeV2Copy.logCheckIn, identifier: "home_v2_log_weight", action: onLogWeight)
-                .background(HomeV2Tokens.Colors.shell)
-        }
+        Text(HomeV2TodayCopy.brandNewTitle)
+            .font(HomeV2Tokens.Editor.display(size: HomeV2TodayLayout.brandNewTitle, weight: .medium, relativeTo: .largeTitle))
+            .foregroundStyle(HomeV2Tokens.Colors.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .padding(.bottom, HomeV2Tokens.Space.margin)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("home_v2_day_zero")
     }
 }

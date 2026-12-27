@@ -3,8 +3,13 @@
   "config": {
     "repo": "JovieInc/LogYourBody",
     "adr": "JovieInc/Jovie docs/architecture/swift-architecture-adr-2026-10-29.md",
-    "roots": ["apps/ios/LogYourBody", "apps/ios/LogYourBodyWidget"],
-    "projects": ["apps/ios/LogYourBody.xcodeproj/project.pbxproj"],
+    "roots": [
+      "apps/ios/LogYourBody",
+      "apps/ios/LogYourBodyWidget"
+    ],
+    "projects": [
+      "apps/ios/LogYourBody.xcodeproj/project.pbxproj"
+    ],
     "extraMainActorCalls": []
   },
   "counts": {
@@ -66,11 +71,10 @@
       "apps/ios/LogYourBody/Views/DexaPDFImportSheet.swift": 1,
       "apps/ios/LogYourBody/Views/ExportDataView.swift": 1,
       "apps/ios/LogYourBody/Views/HomeV2/HomeV2ContextPolicy.swift": 1,
-      "apps/ios/LogYourBody/Views/HomeV2/HomeV2OnboardingViews.swift": 1,
       "apps/ios/LogYourBody/Views/HomeV2/HomeV2ShareView.swift": 4,
       "apps/ios/LogYourBody/Views/IntegrationsView.swift": 2,
       "apps/ios/LogYourBody/Views/LoginView.swift": 2,
-      "apps/ios/LogYourBody/Views/MainTabView.swift": 5,
+      "apps/ios/LogYourBody/Views/MainTabView.swift": 3,
       "apps/ios/LogYourBody/Views/MesocycleCanvas.swift": 6,
       "apps/ios/LogYourBody/Views/PaywallView.swift": 2,
       "apps/ios/LogYourBody/Views/PreferencesView.swift": 4,
@@ -97,8 +101,6 @@
       "apps/ios/LogYourBody/Services/ErrorTrackingService.swift": 1,
       "apps/ios/LogYourBody/Services/HealthKitManager+Part02.swift": 1,
       "apps/ios/LogYourBody/SettingsComponents.swift": 1,
-      "apps/ios/LogYourBody/Views/AddEntrySheet+Part01.swift": 1,
-      "apps/ios/LogYourBody/Views/DashboardViewLiquid+Components.swift": 2,
       "apps/ios/LogYourBody/Views/MainTabView.swift": 1
     },
     "main-actor-core-data": {
@@ -135,8 +137,7 @@
     },
     "main-actor-sync-io": {
       "apps/ios/LogYourBody/Services/TrainingDraftStore.swift": 5,
-      "apps/ios/LogYourBody/Views/ExportDataView.swift": 2,
-      "apps/ios/LogYourBody/Views/MainTabView.swift": 2
+      "apps/ios/LogYourBody/Views/ExportDataView.swift": 2
     },
     "observable-object-type": {
       "apps/ios/LogYourBody/Components/ToastManager.swift": 1,
@@ -212,7 +213,6 @@
       "apps/ios/LogYourBody/Views/ExportDataView.swift": 1,
       "apps/ios/LogYourBody/Views/HomeV2/HomeV2MetricEditorial.swift": 2,
       "apps/ios/LogYourBody/Views/IntegrationsView.swift": 1,
-      "apps/ios/LogYourBody/Views/MainTabView.swift": 1,
       "apps/ios/LogYourBody/Views/PreferencesView+Helpers.swift": 1,
       "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1,
       "apps/ios/LogYourBody/Views/TrainingProgressViews.swift": 1

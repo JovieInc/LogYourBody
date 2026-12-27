@@ -9,42 +9,40 @@ extension DashboardViewLiquid {
             timelineAccessibilityMarker(id: "world_class_screen_photoTimeline", label: "Today timeline")
 
             Group {
-                if let metric = currentMetric {
-                    if HomeV2Policy.isEnabled() {
-                        homeV2Surface(for: metric)
-                    } else {
-                        let bodyScore = bodyScoreText()
+                if HomeV2Policy.isEnabled() {
+                    homeV2Today
+                } else if let metric = currentMetric {
+                    let bodyScore = bodyScoreText()
 
-                        LaunchTimelineSurface(
-                            metric: metric,
-                            bodyMetrics: bodyMetrics,
-                            selectedIndex: $selectedIndex,
-                            dateText: formatHUDDate(metric.date),
-                            weightValue: isDatedTimelineEnabled ? (datedTimelineEntry?.weight ?? "—") : heroWeightValue(),
-                            weightCaption: isDatedTimelineEnabled
-                                ? (datedTimelineEntry?.weightSource ?? "No recorded weight") : heroWeightCaption(),
-                            bodyFatValue: isDatedTimelineEnabled ? (datedTimelineEntry?.bodyFat ?? "—") : heroBodyFatValue(),
-                            bodyFatCaption: isDatedTimelineEnabled
-                                ? (datedTimelineEntry?.bodyFatSource ?? "No recorded body fat") : heroBodyFatCaption(),
-                            ffmiValue: isDatedTimelineEnabled ? (datedTimelineEntry?.ffmi ?? "—") : heroFFMIValue(),
-                            ffmiCaption: isDatedTimelineEnabled ? "Derived metric" : heroFFMICaption(),
-                            onTapWeight: {
-                                selectedMetricType = .weight
-                                isMetricDetailActive = true
-                            },
-                            onTapBodyFat: {
-                                selectedMetricType = .bodyFat
-                                isMetricDetailActive = true
-                            },
-                            onTapFFMI: {
-                                selectedMetricType = .ffmi
-                                isMetricDetailActive = true
-                            },
-                            onShare: isDatedTimelineEnabled
-                                ? nil : makeBodyScoreShareAction(metric: metric, score: bodyScore.score),
-                            onAddPhoto: { presentProgressPhotoAttach(for: metric) }
-                        )
-                    }
+                    LaunchTimelineSurface(
+                        metric: metric,
+                        bodyMetrics: bodyMetrics,
+                        selectedIndex: $selectedIndex,
+                        dateText: formatHUDDate(metric.date),
+                        weightValue: isDatedTimelineEnabled ? (datedTimelineEntry?.weight ?? "—") : heroWeightValue(),
+                        weightCaption: isDatedTimelineEnabled
+                            ? (datedTimelineEntry?.weightSource ?? "No recorded weight") : heroWeightCaption(),
+                        bodyFatValue: isDatedTimelineEnabled ? (datedTimelineEntry?.bodyFat ?? "—") : heroBodyFatValue(),
+                        bodyFatCaption: isDatedTimelineEnabled
+                            ? (datedTimelineEntry?.bodyFatSource ?? "No recorded body fat") : heroBodyFatCaption(),
+                        ffmiValue: isDatedTimelineEnabled ? (datedTimelineEntry?.ffmi ?? "—") : heroFFMIValue(),
+                        ffmiCaption: isDatedTimelineEnabled ? "Derived metric" : heroFFMICaption(),
+                        onTapWeight: {
+                            selectedMetricType = .weight
+                            isMetricDetailActive = true
+                        },
+                        onTapBodyFat: {
+                            selectedMetricType = .bodyFat
+                            isMetricDetailActive = true
+                        },
+                        onTapFFMI: {
+                            selectedMetricType = .ffmi
+                            isMetricDetailActive = true
+                        },
+                        onShare: isDatedTimelineEnabled
+                            ? nil : makeBodyScoreShareAction(metric: metric, score: bodyScore.score),
+                        onAddPhoto: { presentProgressPhotoAttach(for: metric) }
+                    )
                 } else {
                     photoTimelineHUDEmptyState
                 }
@@ -66,28 +64,40 @@ extension DashboardViewLiquid {
             } else if isLaunchJourneyEnabled {
                 launchJourneyDirective
             }
-            photoTimelineRootNavigation
-                .padding(.horizontal, JovieTokens.screenInset)
-                .readerWidth()
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-                // Keep header buttons above native scroll and pager hit regions.
-                .zIndex(1)
+            Group {
+                if isHomeV2CheckIn {
+                    homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
+                } else if isHomeV2Chrome {
+                    homeV2PageHeader(onSwipe: applyPhotoTimelineSwipe)
+                        .overlay(alignment: .topLeading) {
+                            timelineAccessibilityMarker(id: "photo_timeline_root_nav", label: "Timeline navigation")
+                        }
+                } else {
+                    photoTimelineRootNavigation
+                        .padding(.horizontal, JovieTokens.screenInset)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
+                }
+            }
+            .readerWidth()
+            .zIndex(1) // Keep header buttons above native scroll and pager hit regions.
 
             photoTimelineHomeContent
                 .frame(maxWidth: .infinity, maxHeight: isHomeChatExpanded ? 0 : .infinity)
                 .contentShape(Rectangle())
                 .zIndex(0)
-                // The edge swipe lives on the content, below the header. A
-                // high-priority drag that shares the menu button's edge drops
-                // the Open Menu tap before the sidebar can present.
+                // The older menu's edge swipe lives on the content, below the
+                // header, so it never drops the Open Menu tap. Home v2 has no
+                // menu, so its chart keeps the whole width.
                 .overlay(alignment: .leading) {
-                    Color.clear
-                        .frame(width: 20)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .highPriorityGesture(photoTimelineSwipe)
-                        .accessibilityHidden(true)
+                    if !isHomeV2Chrome {
+                        Color.clear
+                            .frame(width: 20)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(photoTimelineSwipe)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .opacity(isHomeChatExpanded ? 0 : 1)
                 .allowsHitTesting(!isHomeChatExpanded)
@@ -105,7 +115,10 @@ extension DashboardViewLiquid {
                         isHomeChatExpanded = true
                     },
                     loggingPrototypeEnabled: isComposerLoggingPrototypeEnabled,
-                    onLoggingModeSelected: presentComposerLoggingMode
+                    onLoggingModeSelected: presentComposerLoggingMode,
+                    askLogging: homeV2AskLogging,
+                    focusesComposerOnAppear: homeV2AskFocusesComposer,
+                    isSearchingEarlier: $isHomeV2AskSearching
                 )
                 .frame(maxWidth: .infinity, maxHeight: isHomeChatExpanded ? .infinity : nil)
                 .layoutPriority(!isHomeChatExpanded && dynamicTypeSize.isAccessibilitySize ? 1 : 0)
@@ -148,18 +161,10 @@ extension DashboardViewLiquid {
             homeV2EntriesView
         }
         .fullScreenCover(isPresented: $isShowingPhotoTimelineMenu) {
-            if HomeV2Policy.isEnabled() {
-                homeV2Sidebar
-            } else {
-                photoTimelineNavigationMenuCover
-            }
+            photoTimelineNavigationMenuCover
         }
-        .navigationDestination(isPresented: $isHomeV2SettingsPresented) {
+        .fullScreenCover(isPresented: $isHomeV2SettingsPresented) {
             homeV2SettingsView
-        }
-        .sheet(isPresented: $isHomeV2HelpPresented) {
-            BugReportPromptSheet()
-                .environmentObject(BugReportManager.shared)
         }
         .navigationDestination(isPresented: $isPhotoTimelineSettingsPresented) {
             PreferencesView()
@@ -227,10 +232,8 @@ extension DashboardViewLiquid {
                         )
                         if isDatedTimelineEnabled && currentMetric == nil {
                             datedTimelineEmptyState
-                        } else if !isDatedTimelineEnabled, isHomeV2CheckIn, homeV2SystemState == .loading {
-                            HomeV2LoadingHome()
-                        } else if !isDatedTimelineEnabled, isHomeV2CheckIn, homeV2DisplayedTodayMetric() == nil {
-                            homeV2DayZero
+                        } else if !isDatedTimelineEnabled, HomeV2Policy.isEnabled() {
+                            photoTimelineHUD
                         } else if bodyMetrics.isEmpty {
                             photoTimelineHUDEmptyState
                         } else {
@@ -276,20 +279,12 @@ extension DashboardViewLiquid {
             Button {
                 isShowingPhotoTimelineMenu = true
             } label: {
-                if isHomeV2Chrome {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
-                } else {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(theme.colors.text)
-                        .frame(width: 32, height: 32)
-                        .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                }
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(theme.colors.text)
+                    .frame(width: 32, height: 32)
+                    .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
+                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open Menu")
@@ -307,38 +302,16 @@ extension DashboardViewLiquid {
             // Keep navigation drags outside both header buttons' touch regions.
             .gesture(photoTimelineSwipe)
 
-            if isHomeV2CheckIn {
-                Button {
-                    openHomeV2Context()
-                } label: {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Today’s details")
-                .accessibilityHint("Opens the selected day")
-                .accessibilityIdentifier("home_v2_context_button")
-            } else if isHomeChatExpanded {
+            if isHomeChatExpanded {
                 Button {
                     isHomeChatExpanded = false
                 } label: {
-                    if isHomeV2Chrome {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                            .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                            .contentShape(Rectangle())
-                    } else {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(theme.colors.text)
-                            .frame(width: 32, height: 32)
-                            .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
-                            .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(theme.colors.text)
+                        .frame(width: 32, height: 32)
+                        .dashboardChromeGlass(in: Circle(), cornerRadius: 16)
+                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close chat")
@@ -370,7 +343,8 @@ extension DashboardViewLiquid {
             translationY: value.translation.height,
             startX: value.startLocation.x,
             isOnStats: selectedPhotoTimelineRootPage == .analytics,
-            isChatExpanded: isHomeChatExpanded
+            isChatExpanded: isHomeChatExpanded,
+            hasMenu: !isHomeV2Chrome
         )
 
         switch destination {

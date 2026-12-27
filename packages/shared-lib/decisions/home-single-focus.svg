@@ -37,7 +37,7 @@
       <text x="448" y="439" class="pill" data-copy="pill_plainInput">Ask a question</text>
     </g>
     <rect x="20" y="468" width="350" height="52" rx="26" fill="#1A1B1E"/>
-    <text x="40" y="500" class="proof" data-copy="placeholder">Ask about your progress</text>
+    <text x="40" y="500" class="proof" data-copy="placeholder">Ask, or type a number</text>
     <text x="0" y="572" class="proof">Pills scroll horizontally; composer stays reachable.</text>
   </g>
 

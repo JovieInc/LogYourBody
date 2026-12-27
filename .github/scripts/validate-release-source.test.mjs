@@ -132,12 +132,16 @@ function realShell(fixture, extra = {}) {
 const fs = require('node:fs');
 const d = JSON.parse(fs.readFileSync(process.env.LYB_TEST_API_FIXTURE, 'utf8'));
 const endpoint = process.argv[3];
+if (endpoint.includes('/jobs?')) console.error('fixture jobs read');
 const failure = process.env.LYB_TEST_GH_FAIL;
 if (failure === 'true' || (failure === 'runs' && endpoint.includes('/workflows/')) ||
     (failure === 'jobs' && endpoint.includes('/jobs?'))) process.exit(1);
 if (endpoint.endsWith('/status')) console.log('pending');
 else if (endpoint.includes('/check-runs')) console.log(d.checks.map(r => r.join('\\t')).join('\\n'));
-else if (endpoint.includes('/workflows/ci.yml/runs')) console.log(JSON.stringify(d.runs));
+else if (endpoint.includes('/workflows/ci.yml/runs')) {
+  console.log(JSON.stringify(d.runs));
+  if (d.next) fs.writeFileSync(process.env.LYB_TEST_API_FIXTURE, JSON.stringify(d.next));
+}
 else if (endpoint.includes('/jobs?')) console.log(JSON.stringify(d.jobs));
 else process.exit(1);
 `);
@@ -156,6 +160,26 @@ test('real shell rejects reconstructed actual mixed-run acceptance', () => {
   const result = realShell(mixed);
   assert.equal(result.error, undefined);
   assert.notEqual(result.status, 0, result.stdout);
+});
+test('pending main polls run metadata only, then validates jobs on the successful attempt', () => {
+  const current = run({ run_attempt: 2 });
+  const result = realShell({ ...mixed, next: { runs: pages(current), jobs: jobs(current) } },
+    { RELEASE_CHECK_TIMEOUT_SECONDS: '5', RELEASE_CHECK_POLL_SECONDS: '0' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /attempt 1\) is in_progress/);
+  assert.match(result.stdout, /attempt 2\) passed all required checks/);
+  assert.equal(result.stderr.match(/fixture jobs read/g)?.length, 1, result.stderr);
+});
+test('jobs API outage cannot mask pending timeout or terminal CI failure', () => {
+  for (const [current, reason] of [
+    [run({ status: 'in_progress', conclusion: null }), /did not pass within/],
+    [run({ conclusion: 'failure' }), /evidence did not pass/],
+  ]) {
+    const result = realShell({ ...mixed, runs: pages(current) }, { LYB_TEST_GH_FAIL: 'jobs' });
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.stderr, /fixture jobs read/);
+    assert.match(result.stderr, reason);
+  }
 });
 test('real shell rejects malformed newer push provenance before queue fallback', () => {
   for (const field of ['repository', 'head_branch', 'path', 'event']) {

@@ -208,7 +208,7 @@ export async function latestTestFlightUpload(github = githubGet) {
       if (!uploaded) continue;
       const validation = jobs.filter(
         (job) =>
-          job.name === 'Validate Release' &&
+          ['Bind Release Version', 'Validate Release'].includes(job.name) &&
           job.steps?.some((step) => step.name === 'Extract version info' && step.conclusion === 'success'),
       );
       if (validation.length !== 1 || !Number.isSafeInteger(validation[0].id)) {

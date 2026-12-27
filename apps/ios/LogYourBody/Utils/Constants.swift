@@ -214,3 +214,26 @@ enum BulkProgressPhotoImportPolicy {
         return "Bulk import unlocks after you have added progress photos or request migration access."
     }
 }
+
+/// The one gate for "Bring in old photos": Integrations and the You page both use it.
+extension BulkProgressPhotoImportPolicy {
+    static let enabledFixtureArgument = "-lybUITestBulkPhotoImportEnabledFixture"
+    static let activationFixtureArgument = "-lybUITestBulkPhotoImportActivationFixture"
+
+    static func isUnlocked(progressPhotoCount: Int, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        #if DEBUG
+        if arguments.contains(enabledFixtureArgument) { return true }
+        #endif
+        return shouldShowBulkImport(existingProgressPhotoCount: progressPhotoCount)
+    }
+
+    @MainActor
+    static func progressPhotoCount(userId: String?, arguments: [String] = ProcessInfo.processInfo.arguments) async -> Int {
+        #if DEBUG
+        if arguments.contains(activationFixtureArgument) { return activationProgressPhotoCount }
+        #endif
+        guard let userId else { return 0 }
+        let metrics = await CoreDataManager.shared.fetchVisibleBodyMetrics(for: userId)
+        return metrics.filter { PhotoTimelineHUDPolicy.hasUsablePhoto($0) }.count
+    }
+}

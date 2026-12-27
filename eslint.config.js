@@ -14,6 +14,7 @@ module.exports = [
       'packages/jovie-ui/atoms/input.tsx',
       'packages/jovie-ui/atoms/spinner.tsx',
       'packages/jovie-ui/lib/utils.ts',
+      'packages/jovie-campaign/*.ts',
     ],
   },
   js.configs.recommended,

@@ -253,22 +253,6 @@ def main() -> int:
             violations=violations,
         )
 
-    dashboard_components = app_dir / "Views/DashboardViewLiquid+Components.swift"
-    for token in [
-        ".background(theme.colors.background)",
-        "padding: 0,",
-        "horizontalFillScale: 1.0",
-        "renderMode: .fit",
-    ]:
-        require_token(
-            root=root,
-            path=dashboard_components,
-            token=token,
-            check="avatar.full_width_transparent_stage",
-            detail=f"Missing avatar full-width, native-aspect hero-stage contract `{token}`.",
-            violations=violations,
-        )
-
     # Stats delegates card rendering to MetricSummaryCard; the page itself
     # owns only its canvas after removal of the aggregate legend card.
     for relative_path, token in [
@@ -343,7 +327,6 @@ def main() -> int:
     system_b_surface_files = [
         app_dir / "Views/DashboardViewLiquid+PhotoTimelineHUD.swift",
         app_dir / "Views/DashboardViewLiquid+PhotoTimelineInsights.swift",
-        app_dir / "Views/DashboardViewLiquid+HomeTimelineControls.swift",
         app_dir / "DesignSystem/Organisms/MetricSummaryCard.swift",
     ]
     for path in system_b_surface_files:

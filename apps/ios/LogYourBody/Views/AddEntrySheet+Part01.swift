@@ -1,26 +1,17 @@
 import SwiftUI
-import UIKit
 
+// The approved Check-in sheet (LYB-433). The view is `CheckInScreen`; this
+// extension builds its model from the sheet's state and handles its actions.
 extension AddEntrySheet {
-var currentSystem: MeasurementSystem {
+    var currentSystem: MeasurementSystem {
         MeasurementSystem.fromStored(rawValue: measurementSystem)
     }
 
-var resolvedWeightUnit: String {
+    var resolvedWeightUnit: String {
         weightUnit.isEmpty ? currentSystem.weightUnit : weightUnit
     }
 
-var entryTitle: String {
-        switch selectedTab {
-        case 0: "Weight"
-        case 1: "Body fat"
-        case 2: "Progress photo"
-        case 3: "Weekly check-in"
-        default: "Add entry"
-        }
-    }
-
-var entryScreen: WorldClassScreen {
+    var entryScreen: WorldClassScreen {
         switch selectedTab {
         case 0: .logWeight
         case 1: .logBodyFat
@@ -30,460 +21,52 @@ var entryScreen: WorldClassScreen {
         }
     }
 
-var isHomeV2WeightEntry: Bool {
+    var isHomeV2WeightEntry: Bool {
         isHomeV2LogEntry && selectedTab == 0
     }
 
-var usesAccessibleBodyFatLayout: Bool {
-        isHomeV2LogEntry && selectedTab == 1 && dynamicTypeSize.isAccessibilitySize
+    var checkInTab: CheckInTab {
+        CheckInTab(rawValue: selectedTab) ?? .weight
     }
 
-    private var usesAccessibleWeightLayout: Bool {
-        isHomeV2WeightEntry && dynamicTypeSize.isAccessibilitySize
+    var canDismissCheckIn: Bool {
+        NativeSheetPresentationPolicy.canDismissAddEntry(isSaving: isSavingEntry, isProcessing: isProcessingPhotos)
     }
 
-var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                if !isHomeV2WeightEntry && !usesAccessibleBodyFatLayout {
-                    entryDateDescription
-                }
-
-                Picker("Entry Type", selection: $selectedTab) {
-                    Label("Weight", systemImage: "scalemass").tag(0)
-                    Label("Body Fat", systemImage: "percent").tag(1)
-                    Label("Photos", systemImage: "photo.fill").tag(2)
-                    if includesGlp1Entry {
-                        Label("GLP-1", systemImage: "syringe").tag(3)
-                    }
-                }
-                .pickerStyle(SegmentedPickerStyle())
-                .padding(.horizontal, JovieTokens.screenInset)
-                .padding(.vertical, 12)
-                .accessibilityLabel("Entry type selector")
-                .accessibilityHint("Select the type of entry you want to add")
-                .disabled(isHomeV2WeightEntry && isSavingEntry)
-
-                if !usesAccessibleBodyFatLayout && !usesAccessibleWeightLayout {
-                    entryDatePicker
-                        .disabled(isHomeV2WeightEntry && isSavingEntry)
-                }
-
-                Divider()
-
-                if usesAccessibleBodyFatLayout {
-                    accessibleBodyFatScrollView
-                } else {
-                    ScrollView {
-                        switch selectedTab {
-                        case 0:
-                            weightEntryView
-                        case 1:
-                            bodyFatEntryView
-                        case 2:
-                            photoEntryView
-                        case 3:
-                            glp1EntryView
-                        default:
-                            EmptyView()
-                        }
-                    }
-                    .disabled(isHomeV2WeightEntry && isSavingEntry)
-                    .accessibilityIdentifier(isHomeV2WeightEntry ? "home_v2_log_sheet_content" : "add_entry_content")
-                    .clipped()
-                }
-
-                entrySaveButton
-                .accessibilityIdentifier(isHomeV2LogEntry ? "home_v2_log_sheet_save" : "add_entry_save_button")
-                .padding(.horizontal, JovieTokens.screenInset)
-                .padding(.vertical, 12)
-            }
-            .readerWidth(.form)
-            .worldClassScreen(entryScreen)
-            .navigationTitle(isHomeV2LogEntry ? "" : entryTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if isHomeV2LogEntry {
-                    ToolbarItem(placement: .principal) {
-                        Text(selectedTab == 0 ? "Log weight" : entryTitle)
-                            .font(.headline)
-                            .accessibilityIdentifier("home_v2_log_sheet")
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                }
-                ToolbarItemGroup(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        guard NativeSheetPresentationPolicy.canDismissAddEntry(
-                            isSaving: isSavingEntry,
-                            isProcessing: isProcessingPhotos
-                        ) else { return }
-                        dismiss()
-                    }
-                    .disabled(!NativeSheetPresentationPolicy.canDismissAddEntry(
-                        isSaving: isSavingEntry,
-                        isProcessing: isProcessingPhotos
-                    ))
-                }
-            }
-            .interactiveDismissDisabled(!NativeSheetPresentationPolicy.canDismissAddEntry(
-                isSaving: isSavingEntry,
-                isProcessing: isProcessingPhotos
-            ))
-            .standardErrorAlert(isPresented: $showError, message: errorMessage)
-            .alert("Delete Photos After Import?", isPresented: $showDeletePhotosPrompt) {
-                Button("Keep Photos", role: .cancel) {
-                    deletePhotosAfterImport = false
-                    hasPromptedDeletePhotos = true
-                }
-                Button("Delete After Import") {
-                    deletePhotosAfterImport = true
-                    hasPromptedDeletePhotos = true
-                }
-            } message: {
-                Text(
-                    "Would you like to automatically delete photos from your camera roll after importing them into the app? " +
-                        "You can change this later in Settings."
-                )
-            }
-            .onAppear {
-                // Set default weight unit based on user preference
-                if weightUnit.isEmpty {
-                    weightUnit = currentSystem.weightUnit
-                }
-
-                loadGlp1MedicationsIfNeeded()
-                AppServicePorts.analyticsTracker.track(event: "add_entry_view")
-            }
-            .onChange(of: selectedTab) { _, _ in
-                accessibleBodyFatDateExpanded = false
-                loadGlp1MedicationsIfNeeded()
-            }
+    var body: some View {
+        CheckInScreen(model: checkInModel, actions: checkInActions) {
+            checkInExtra
         }
-        .nativeSheetChrome(for: .addEntry, detent: $sheetDetent)
-    }
-
-    private var bodyFatValueScrollID: String { "body-fat-value-control" }
-
-    private var accessibleBodyFatScrollView: some View {
-        GeometryReader { viewport in
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        entryDateDescription
-                        entryDatePicker
-                        bodyFatEntryView
-                    }
-                }
-                .accessibilityIdentifier("add_entry_content")
-                .onChange(of: isBodyFatFieldEditing) { _, _ in
-                    revealBodyFatField(using: proxy, viewportHeight: viewport.size.height)
-                }
-                .onChange(of: viewport.size.height) { _, height in
-                    revealBodyFatField(using: proxy, viewportHeight: height)
-                }
+        .readerWidth(.form)
+        .worldClassScreen(entryScreen)
+        .interactiveDismissDisabled(!canDismissCheckIn)
+        .standardErrorAlert(isPresented: $showError, message: errorMessage)
+        .alert("Delete Photos After Import?", isPresented: $showDeletePhotosPrompt) {
+            Button("Keep Photos", role: .cancel) {
+                deletePhotosAfterImport = false
+                hasPromptedDeletePhotos = true
             }
-        }
-    }
-
-    private func revealBodyFatField(using proxy: ScrollViewProxy, viewportHeight: CGFloat) {
-        guard isBodyFatFieldEditing, viewportHeight.isFinite, viewportHeight > 0 else { return }
-        proxy.scrollTo(bodyFatValueScrollID, anchor: .center)
-    }
-
-    private var entryDateDescription: some View {
-        Text(selectedDate.formatted(date: .complete, time: .shortened))
-            .font(.subheadline)
-            .foregroundStyle(Color.jovieTextSecondary)
-            .fixedSize(horizontal: false, vertical: usesAccessibleBodyFatLayout)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.top, 8)
-            .accessibilityIdentifier(isHomeV2LogEntry ? "home_v2_log_sheet_date" : "add_entry_date")
-    }
-
-    private var entryDatePicker: some View {
-        Group {
-            if isHomeV2WeightEntry {
-                // Compact only. A graphical calendar draws over the value.
-                DatePicker("Date", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
-                    .datePickerStyle(.compact)
-                    .labelsHidden()
-                    .font(.appBodySmall)
-                    .foregroundStyle(Color.jovieTextSecondary)
-                    .tint(.jovieText)
-                    .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
-                    .accessibilityIdentifier("home_v2_log_sheet_date")
-            } else if usesAccessibleBodyFatLayout {
-                // The system compact calendar is a modal container. At the
-                // largest text size that container covers the sheet title, so
-                // the title tap never lands and the date picker's frame stays
-                // the container. Expand an inline calendar in the sheet
-                // instead, and collapse it when the title is tapped.
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Date")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-                    AccessibleBodyFatDatePicker(
-                        date: $selectedDate,
-                        expanded: $accessibleBodyFatDateExpanded
-                    )
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                HStack {
-                    Text("Date")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-
-                    Spacer()
-
-                    DatePicker("", selection: $selectedDate, in: ...Date(), displayedComponents: .date)
-                        .labelsHidden()
-                }
+            Button("Delete After Import") {
+                deletePhotosAfterImport = true
+                hasPromptedDeletePhotos = true
             }
+        } message: {
+            Text(
+                "Would you like to automatically delete photos from your camera roll after importing them into the app? " +
+                    "You can change this later in Settings."
+            )
         }
-        .padding(.horizontal, JovieTokens.screenInset)
-        .padding(.vertical, 8)
-    }
-
-// MARK: - GLP-1 Entry View
-
-    var glp1EntryView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(editingGlp1DoseLogId == nil ? "Log GLP-1 dose" : "Edit GLP-1 dose")
-                .font(.appHeadline)
-                .padding(.top)
-
-            Text(Glp1DoseLogCopy.trackingNotice)
-                .font(.appCaption)
-                .foregroundColor(.appTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if glp1IsLoadingMedications {
-                HStack {
-                    ProgressView()
-                        .tint(.appPrimary)
-                    Text("Loading medications…")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-                }
-                .padding(.top, 8)
-            } else if glp1Medications.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Add your GLP-1 medication")
-                        .font(.appBody)
-
-                    Text("Choose the medication you track to make logging and reminders easier.")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-
-                    Button("Add medication") {
-                        isPresentingGlp1AddMedication = true
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Medication")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(glp1Medications, id: \.id) { medication in
-                                let isSelected = selectedGlp1MedicationId == medication.id
-
-                                Button {
-                                    selectGlp1Medication(medication)
-                                } label: {
-                                    Text(medication.displayName)
-                                        .font(.appBodySmall)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            isSelected ? Color.appPrimary : Color.appCard
-                                        )
-                                        .foregroundColor(isSelected ? .black : .appText)
-                                        .cornerRadius(999)
-                                }
-                            }
-
-                            Button {
-                                isPresentingGlp1AddMedication = true
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "plus")
-                                    Text("Add")
-                                }
-                                .font(.appBodySmall)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(Color.appCard)
-                                .foregroundColor(.appText)
-                                .cornerRadius(999)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-
-                    if glp1SelectedMedication != nil {
-                        let options = glp1DoseOptions
-                        let unit = glp1DoseUnit.isEmpty
-                            ? (glp1UnitForSelectedMedication ?? "mg")
-                            : glp1DoseUnit
-
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text(editingGlp1DoseLogId == nil ? "Dose" : "Editing dose")
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextSecondary)
-
-                                Spacer()
-
-                                if editingGlp1DoseLogId != nil {
-                                    Button("Cancel") {
-                                        resetGlp1DoseEditing()
-                                    }
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextSecondary)
-                                }
-                            }
-
-                            Toggle("Rest day", isOn: $glp1IsRestDay)
-                                .font(.appBodySmall)
-                                .foregroundColor(.appTextSecondary)
-                                .onChange(of: glp1IsRestDay) { _, isRestDay in
-                                    if !isRestDay {
-                                        updateGlp1DoseFromSelection()
-                                    } else {
-                                        glp1Error = nil
-                                    }
-                                }
-
-                            if glp1IsRestDay {
-                                Text(Glp1DoseLogCopy.noDoseTaken)
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextTertiary)
-                            } else if !glp1UseCustomDose && !options.isEmpty {
-                                Picker("Dose", selection: $selectedGlp1DoseIndex) {
-                                    ForEach(options.indices, id: \.self) { index in
-                                        Text(String(format: "%.2f", options[index]))
-                                            .tag(index)
-                                    }
-                                }
-                                .pickerStyle(WheelPickerStyle())
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 140)
-                                .clipped()
-                                .onChange(of: selectedGlp1DoseIndex) { _, _ in
-                                    updateGlp1DoseFromSelection()
-                                }
-                                .accessibilityLabel("GLP-1 dose")
-                                .accessibilityValue(glp1SelectedDoseAccessibilityValue)
-                                .accessibilityHint("Selected dose for this log.")
-                                .accessibilityIdentifier("glp1_dose_picker")
-
-                                HStack {
-                                    Text(unit)
-                                        .font(.appBodySmall)
-                                        .foregroundColor(.appTextSecondary)
-                                    Spacer()
-                                }
-                            }
-
-                            if let lastLoggedDoseText = glp1LastLoggedDoseText {
-                                Text("Last logged: \(lastLoggedDoseText)")
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextSecondary)
-                                    .accessibilityLabel("Last logged dose: \(lastLoggedDoseText)")
-                                    .accessibilityIdentifier("glp1_last_logged_dose_status")
-                            }
-
-                            if !glp1IsRestDay && !options.isEmpty {
-                                Toggle("Custom dose", isOn: $glp1UseCustomDose)
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextSecondary)
-                                    .onChange(of: glp1UseCustomDose) { _, isCustom in
-                                        if !isCustom {
-                                            updateGlp1DoseFromSelection()
-                                        }
-                                    }
-                            }
-
-                            if (glp1UseCustomDose || options.isEmpty) && !glp1IsRestDay {
-                                HStack(spacing: 12) {
-                                    TextField("0.0", text: $glp1Dose)
-                                        .keyboardType(.decimalPad)
-                                        .font(.system(size: 32, weight: .bold, design: .rounded))
-                                        .multilineTextAlignment(.center)
-                                        .frame(maxWidth: .infinity)
-                                        .modernTextFieldStyle()
-                                        .accessibilityLabel("GLP-1 custom dose value")
-                                        .accessibilityIdentifier("glp1_custom_dose_field")
-                                        .submitLabel(.done)
-                                        .onChange(of: glp1Dose) { _, newValue in
-                                            validateGlp1Dose(newValue)
-                                        }
-
-                                    Text(unit)
-                                        .font(.appBodySmall)
-                                        .foregroundColor(.appTextSecondary)
-                                }
-                            }
-
-                            if let error = glp1Error {
-                                Text(error)
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.error)
-                            } else {
-                                Text(options.isEmpty ? Glp1DoseLogCopy.enterRecordedDose : Glp1DoseLogCopy.usePreviousDose)
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextTertiary)
-                            }
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Notes")
-                                    .font(.appBodySmall)
-                                    .foregroundColor(.appTextSecondary)
-
-                                TextField("Optional context", text: $glp1DoseNotes)
-                                    .font(.appBody)
-                                    .modernTextFieldStyle()
-                                    .accessibilityLabel("GLP-1 dose notes")
-                            }
-                        }
-                        .onAppear {
-                            if glp1Dose.isEmpty {
-                                updateGlp1DoseFromSelection()
-                                glp1DoseUnit = unit
-                            }
-                        }
-                    }
-                }
-            }
-
-            glp1DoseHistorySection
-
-            Spacer()
-        }
-        .padding(.horizontal)
         .sheet(isPresented: $isPresentingGlp1AddMedication) {
             if let userId = glp1UserId {
-                    Glp1AddMedicationView(userId: userId) { medication in
-                        glp1Medications.append(medication)
-                        selectedGlp1MedicationId = medication.id
-                        applyResolvedGlp1DoseDraft(for: medication)
-                    }
+                Glp1AddMedicationView(userId: userId) { medication in
+                    glp1DraftMedication = nil
+                    glp1Medications.append(medication)
+                    selectGlp1Medication(medication)
+                    glp1ShowingMedicines = false
+                }
             }
         }
-        // The confirmation-dialog Cancel button measured 36 points wide.
-        .alert(
-            "Delete dose?",
-            isPresented: glp1DeleteConfirmationBinding
-        ) {
+        .alert("Delete dose?", isPresented: glp1DeleteConfirmationBinding) {
             if let log = pendingDeleteGlp1DoseLog {
                 Button("Delete dose", role: .destructive) {
                     deleteGlp1Dose(log)
@@ -497,715 +80,362 @@ var body: some View {
                 Text("This removes \(Glp1DoseHistoryFormatter.doseText(log)) from your dose history.")
             }
         }
-    }
-
-var glp1DoseHistorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Recent doses")
-                    .font(.appBodySmall)
-                    .foregroundColor(.appTextSecondary)
-
-                Spacer()
-
-                if glp1DoseLogs.count > recentGlp1DoseLogs.count {
-                    Text("\(glp1DoseLogs.count) total")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextTertiary)
-                }
+        .onAppear {
+            if weightUnit.isEmpty {
+                weightUnit = currentSystem.weightUnit
             }
-
-            if recentGlp1DoseLogs.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("No doses logged yet")
-                        .font(.appBody)
-                        .foregroundColor(.appText)
-
-                    Text("Save a dose here and it will appear in your history.")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextSecondary)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.appCard)
-                .cornerRadius(Constants.cornerRadius)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(recentGlp1DoseLogs) { log in
-                        glp1DoseHistoryRow(log)
-
-                        if log.id != recentGlp1DoseLogs.last?.id {
-                            Divider()
-                                .background(Color.appBorder)
-                        }
-                    }
-                }
-                .background(Color.appCard)
-                .cornerRadius(Constants.cornerRadius)
-            }
+            loadGlp1MedicationsIfNeeded()
+            AppServicePorts.analyticsTracker.track(event: "add_entry_view")
         }
-        .accessibilityIdentifier("glp1DoseHistorySection")
-    }
-
-func glp1DoseHistoryRow(_ log: Glp1DoseLog) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(log.brand ?? "GLP-1")
-                    .font(.appBody)
-                    .foregroundColor(.appText)
-                    .lineLimit(1)
-
-                Text("\(Glp1DoseHistoryFormatter.doseText(log)) • \(Glp1DoseHistoryFormatter.dateText(log.takenAt))")
-                    .font(.appBodySmall)
-                    .foregroundColor(.appTextSecondary)
-                    .lineLimit(1)
-
-                if let notes = log.notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(notes)
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextTertiary)
-                        .lineLimit(2)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            Button("Edit") {
-                editGlp1Dose(log)
-            }
-            .font(.appBodySmall)
-            .foregroundColor(.appPrimary)
-            .buttonStyle(.borderless)
-            .accessibilityIdentifier("glp1DoseHistoryEditButton")
-
-            Button(role: .destructive) {
-                pendingDeleteGlp1DoseLog = log
-            } label: {
-                Image(systemName: "trash")
-                    .font(.appBodySmall)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Delete dose")
-            .accessibilityIdentifier("glp1DoseHistoryDeleteButton")
+        .task(id: authManager.currentUser?.id) {
+            await checkInHistory.load(userId: authManager.currentUser?.id)
+            applyCheckInHistoryDefaults()
         }
-        .padding(16)
+        .onChange(of: selectedTab) { _, _ in
+            checkInPanel = .keypad
+            checkInSaveFailed = false
+            loadGlp1MedicationsIfNeeded()
+        }
+        .nativeSheetChrome(for: .addEntry, detent: $sheetDetent)
     }
 
-// MARK: - Weight Entry View
-    @ViewBuilder
-    var weightEntryView: some View {
-        if isHomeV2LogEntry {
-            homeV2WeightEntryView
-        } else {
-            standardWeightEntryView
+    @ViewBuilder var checkInExtra: some View {
+        switch checkInTab {
+        case .photos:
+            photoEntryView
+        case .glp1:
+            glp1ExtraContent
+        case .weight, .bodyFat:
+            EmptyView()
         }
     }
 
-    private var homeV2WeightEntryView: some View {
-        VStack(spacing: 24) {
-            let valueLayout = usesAccessibleWeightLayout
-                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: HomeV2Tokens.Space.tight))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: HomeV2Tokens.Space.row))
-            valueLayout {
-                TextField("0.0", text: $weight)
-                    .keyboardType(.decimalPad)
-                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                    .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
-                    .textFieldStyle(.plain)
-                    .foregroundStyle(Color.jovieText)
-                    .tint(.jovieText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                    .accessibilityLabel("Weight value")
-                    .accessibilityHint("Enter your weight")
-                    .accessibilityIdentifier("home_v2_log_sheet_value")
-                    .submitLabel(.done)
-                    .onChange(of: weight) { _, newValue in
-                        validateWeight(newValue)
-                    }
+    // MARK: - Model
 
-                Picker("Weight unit", selection: $weightUnit) {
-                    Text("kg").tag("kg")
-                    Text("lbs").tag("lbs")
-                }
-                .pickerStyle(.menu)
-                .tint(.jovieTextSecondary)
-                .frame(minWidth: 72, minHeight: JovieTokens.minimumHitTarget)
-                .layoutPriority(1)
-                .accessibilityValue(weightUnit)
-                .accessibilityIdentifier("home_v2_log_sheet_unit")
-                .onChange(of: weightUnit) { previous, current in
-                    updateWeightUnit(from: previous, to: current)
-                }
-            }
-
-            HStack(spacing: 24) {
-                homeV2WeightStepButton(direction: -1, symbol: "minus", label: "Decrease weight")
-                homeV2WeightStepButton(direction: 1, symbol: "plus", label: "Increase weight")
-            }
-
-            Group {
-                if let error = weightError {
-                    Text(error)
-                        .foregroundStyle(Color.error)
-                        .accessibilityLabel("Weight validation error: \(error)")
-                } else {
-                    Text("Use your scale reading for this date.")
-                        .foregroundStyle(Color.jovieTextSecondary)
-                }
-            }
-            .font(.appBodySmall)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if usesAccessibleWeightLayout {
-                entryDatePicker
-            }
-
-            Button {
-                selectedTab = 1
-            } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Add body fat")
-                            .font(.body)
-                            .foregroundStyle(Color.jovieText)
-                        Text("Optional estimate or measurement")
-                            .font(.caption)
-                            .foregroundStyle(Color.jovieTextSecondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.body)
-                        .foregroundStyle(Color.jovieTextSecondary)
-                }
-                .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_v2_log_sheet_details")
-        }
-        .padding(.horizontal, JovieTokens.screenInset)
-        .padding(.vertical, 24)
-    }
-
-    private func homeV2WeightStepButton(direction: Int, symbol: String, label: String) -> some View {
-        Button { stepWeight(by: direction) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.jovieText)
-                .frame(width: 48, height: 48)
-                .background(Color.jovieText.opacity(0.08), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(direction < 0 ? "home_v2_log_sheet_minus" : "home_v2_log_sheet_plus")
-    }
-
-    private var standardWeightEntryView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Enter your weight")
-                .font(.appHeadline)
-                .padding(.top)
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                    TextField("0.0", text: $weight)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 48, weight: .bold, design: .rounded))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .modernTextFieldStyle()
-                        .accessibilityLabel("Weight value")
-                        .accessibilityHint("Enter your weight")
-                        .submitLabel(.done)
-                        .onChange(of: weight) { _, newValue in
-                            validateWeight(newValue)
-                        }
-
-                    Picker("Unit", selection: $weightUnit) {
-                        Text("kg").tag("kg")
-                        Text("lbs").tag("lbs")
-                    }
-                    .pickerStyle(MenuPickerStyle())
-                    .frame(width: 80)
-                    .accessibilityLabel("Weight unit")
-                    .onChange(of: weightUnit) { previous, current in
-                        updateWeightUnit(from: previous, to: current)
-                    }
-                }
-
-                // Helper text
-                if let error = weightError {
-                    Text(error)
-                        .font(.appBodySmall)
-                        .foregroundColor(.error)
-                        .accessibilityLabel("Weight validation error: \(error)")
-                } else {
-                    Text("Use today's scale weight.")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextTertiary)
-                }
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal)
-    }
-
-// MARK: - Body Fat Entry View
-    var bodyFatEntryView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Enter body fat percentage")
-                .font(.appHeadline)
-                .padding(.top)
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    TextField("0.0", text: $bodyFat, onEditingChanged: { isBodyFatFieldEditing = $0 })
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 48, weight: .bold, design: .rounded))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .modernTextFieldStyle()
-                        .accessibilityLabel("Body fat percentage value")
-                        .accessibilityHint("Enter your body fat percentage")
-                        .submitLabel(.done)
-                        .onChange(of: bodyFat) { _, newValue in
-                            validateBodyFat(newValue)
-                        }
-
-                    Text("%")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundColor(.appTextSecondary)
-                }
-                .id(bodyFatValueScrollID)
-
-                // Helper text
-                if let error = bodyFatError {
-                    Text(error)
-                        .font(.appBodySmall)
-                        .foregroundColor(.error)
-                        .accessibilityLabel("Body fat validation error: \(error)")
-                } else {
-                    Text("Valid range: 3-60%")
-                        .font(.appBodySmall)
-                        .foregroundColor(.appTextTertiary)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Measurement Method")
-                    .font(.appBodySmall)
-                    .foregroundColor(.appTextSecondary)
-
-                Group {
-                    if usesAccessibleBodyFatLayout {
-                        accessibleBodyFatMethodSummary
-                    } else {
-                        bodyFatMethodPicker
-                            .pickerStyle(MenuPickerStyle())
-                            .accessibilityLabel("Body fat measurement method")
-                            .accessibilityValue(BodyFatEntryMethod.selectionTitle(bodyFatMethod))
-                            .accessibilityIdentifier("home_v2_body_fat_method")
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                // A Menu around the picker draws only the current value at the
-                // largest text size, so DEXA is not a visible choice. List every
-                // method in the sheet, which already scrolls above Save.
-                if usesAccessibleBodyFatLayout {
-                    accessibleBodyFatMethodChoices
-                }
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal)
-    }
-
-    private var accessibleBodyFatMethodSummary: some View {
-        Button {
-            // The rows below change the method. This row reports the current one.
-        } label: {
-            Text(BodyFatEntryMethod.selectionTitle(bodyFatMethod))
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel("Body fat measurement method")
-        .accessibilityValue(BodyFatEntryMethod.selectionTitle(bodyFatMethod))
-        .accessibilityHint("Measurement choices are listed below")
-        .accessibilityIdentifier("home_v2_body_fat_method")
-    }
-
-    private var accessibleBodyFatMethodChoices: some View {
-        ForEach(BodyFatEntryMethod.accessibleChoices(selected: bodyFatMethod)) { choice in
-            Button {
-                bodyFatMethod = choice.value
-            } label: {
-                HStack(spacing: 12) {
-                    Text(choice.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    if BodyFatEntryMethod.selectionTitle(bodyFatMethod) == choice.title {
-                        Image(systemName: "checkmark")
-                            .accessibilityHidden(true)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(choice.title)
-        }
-    }
-
-    private var bodyFatMethodPicker: some View {
-        Picker("Method", selection: $bodyFatMethod) {
-            if BodyFatEntryMethod.needsPreservedOption(bodyFatMethod) {
-                Text(BodyFatEntryMethod.selectionTitle(bodyFatMethod)).tag(bodyFatMethod)
-            }
-            ForEach(BodyFatEntryMethod.allCases, id: \.rawValue) { method in
-                Text(method.title).tag(Optional(method.rawValue))
-            }
-        }
-    }
-}
-
-/// Compact date control for the accessibility body-fat sheet.
-///
-/// UIDatePicker's compact style presents `_UIDatePickerContainerViewController`.
-/// At the largest text size that container is a modal whose frame is what
-/// XCUITest reports for the date picker, and it covers the sheet title so the
-/// title tap has no hit point. This control refuses that modal, expands an
-/// inline calendar in the sheet, and collapses it from the sheet's navigation
-/// bar (the title tap).
-private struct AccessibleBodyFatDatePicker: UIViewControllerRepresentable {
-    @Binding var date: Date
-    @Binding var expanded: Bool
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(date: $date)
-    }
-
-    func makeUIViewController(context: Context) -> AccessibleBodyFatDateController {
-        let controller = AccessibleBodyFatDateController()
-        controller.picker.addTarget(
-            context.coordinator,
-            action: #selector(Coordinator.dateChanged(_:)),
-            for: .valueChanged
+    var checkInModel: CheckInScreenModel {
+        var model = CheckInScreenModel(
+            tabs: CheckInTab.visible(includesGlp1: includesGlp1Entry),
+            tab: checkInTab,
+            tabsEnabled: !isSavingEntry && !isProcessingPhotos,
+            header: checkInHeaderModel,
+            action: checkInActionModel,
+            contentIdentifier: isHomeV2WeightEntry ? "home_v2_log_sheet_content" : "add_entry_content"
         )
-        return controller
-    }
-
-    func updateUIViewController(_ controller: AccessibleBodyFatDateController, context: Context) {
-        context.coordinator.date = $date
-        let expandedBinding = $expanded
-        controller.onExpand = { expandedBinding.wrappedValue = true }
-        controller.onCollapse = { expandedBinding.wrappedValue = false }
-        if !Calendar.current.isDate(controller.picker.date, inSameDayAs: date) {
-            controller.picker.date = date
+        switch checkInTab {
+        case .weight, .bodyFat:
+            applyMeasurement(to: &model)
+        case .glp1:
+            applyGlp1(to: &model)
+        case .photos:
+            break
         }
-        let style: UIDatePickerStyle = expanded ? .inline : .compact
-        guard controller.picker.preferredDatePickerStyle != style else { return }
-        UIView.performWithoutAnimation {
-            controller.picker.preferredDatePickerStyle = style
-            controller.picker.layoutIfNeeded()
+        if checkInPanel == .calendar {
+            model.chart = nil
+            model.lower = .calendar(
+                month: checkInMonth ?? CheckInCalendarMonth.make(containing: selectedDate),
+                selectedKey: BodyMetricLocalDate.key(for: selectedDate),
+                loggedDays: checkInHistory.history.loggedDays
+            )
         }
-        controller.syncCompactTapGuard()
+        return model
     }
 
-    func sizeThatFits(
-        _ proposal: ProposedViewSize,
-        uiViewController: AccessibleBodyFatDateController,
-        context: Context
-    ) -> CGSize? {
-        let width = proposal.width ?? uiViewController.view.bounds.width
-        let resolved = width > 1 ? width : 320
-        return CGSize(width: resolved, height: uiViewController.measuredHeight(for: resolved))
+    var checkInHeaderModel: CheckInHeaderModel {
+        CheckInHeaderModel(
+            title: CheckInCopy.headerTitle(for: selectedDate),
+            titleIdentifier: isHomeV2LogEntry ? "home_v2_log_sheet" : "add_entry_title",
+            date: selectedDate,
+            isToday: Calendar.current.isDateInToday(selectedDate),
+            dateIdentifier: isHomeV2LogEntry ? "home_v2_log_sheet_date" : "add_entry_date",
+            canClose: canDismissCheckIn
+        )
     }
 
-    final class Coordinator: NSObject {
-        var date: Binding<Date>
-
-        init(date: Binding<Date>) {
-            self.date = date
+    var checkInActionModel: CheckInActionModel {
+        let choosesMedicine = checkInTab == .glp1 && glp1ShowsMedicines
+        let title: String
+        if checkInTab == .photos {
+            title = saveButtonText
+        } else if choosesMedicine {
+            title = CheckInCopy.next
+        } else {
+            title = CheckInCopy.saveTitle(for: selectedDate, isRetry: checkInSaveFailed)
         }
+        let isEnabled = choosesMedicine
+            ? glp1PendingMedicine != nil || glp1SelectedMedication != nil
+            : NativeSheetPresentationPolicy.canSubmitAddEntry(
+                canSave: canSave, isSaving: isSavingEntry, isProcessing: isProcessingPhotos
+            )
+        return CheckInActionModel(
+            title: title,
+            isEnabled: isEnabled,
+            isBusy: isSavingEntry || isProcessingPhotos,
+            identifier: isHomeV2LogEntry ? "home_v2_log_sheet_save" : "add_entry_save_button"
+        )
+    }
 
-        @objc func dateChanged(_ picker: UIDatePicker) {
-            date.wrappedValue = picker.date
+    func applyMeasurement(to model: inout CheckInScreenModel) {
+        let isWeight = checkInTab == .weight
+        let text = isWeight ? weight : bodyFat
+        let rangeMessage = CheckInLimits.rangeMessage(tab: checkInTab, text: text, unit: resolvedWeightUnit)
+        let accent = isWeight ? HomeV2Tokens.Metric.weight : HomeV2Tokens.Metric.bodyFat
+        model.number = CheckInNumberModel(
+            text: text,
+            placeholder: "0",
+            unit: isWeight ? CheckInCopy.unitLabel(resolvedWeightUnit) : "%",
+            size: isWeight ? HomeV2Tokens.TypeSize.bigNumberWeight : HomeV2Tokens.TypeSize.bigNumberBodyFat,
+            accent: accent,
+            showsCaret: checkInPanel == .keypad,
+            label: isWeight ? CheckInCopy.weightValue : CheckInCopy.bodyFatValue,
+            identifier: measurementValueIdentifier(isWeight: isWeight),
+            spokenValue: text.isEmpty ? CheckInCopy.empty : text,
+            unitIdentifier: isWeight ? (isHomeV2LogEntry ? "home_v2_log_sheet_unit" : "add_entry_weight_unit") : nil
+        )
+        model.caption = measurementCaption(isWeight: isWeight, rangeMessage: rangeMessage)
+        let history = checkInHistory.history
+        let trend = isWeight ? history.weightTrend : history.bodyFatTrend
+        if !trend.isEmpty {
+            model.chart = .trend(CheckInTrendModel(
+                model: trend,
+                accent: accent,
+                isDimmed: rangeMessage != nil,
+                label: isWeight ? CheckInCopy.weightTrend : CheckInCopy.bodyFatTrend
+            ))
+        }
+        if !isWeight, checkInPanel == .sources {
+            model.lower = .sources(
+                choices: CheckInSource.choices(selected: bodyFatMethod),
+                selected: bodyFatMethod,
+                dated: history.lastDateByMethod
+            )
+        } else {
+            model.lower = .keypad(allowsDecimal: true)
         }
     }
-}
 
-private final class AccessibleBodyFatDateTapProxy: NSObject {
-    weak var controller: AccessibleBodyFatDateController?
-
-    @objc func titleAreaTapped() {
-        controller?.collapseFromTitle()
+    func measurementCaption(isWeight: Bool, rangeMessage: String?) -> CheckInCaptionModel {
+        let normal: String
+        if isWeight {
+            let reading = checkInHistory.history.latest(before: selectedDate, with: \.weightKilograms)
+            let previous = reading.flatMap { reading in
+                reading.weightKilograms.map { CheckInPreviousReading(date: reading.date, value: displayWeight($0)) }
+            }
+            normal = CheckInCopy.weightChange(
+                current: HomeV2WeightStepPolicy.parse(weight), previous: previous, unit: resolvedWeightUnit
+            )
+        } else if checkInPanel == .sources {
+            normal = CheckInCopy.whereFrom
+        } else {
+            normal = CheckInCopy.bodyFatSource(method: bodyFatMethod, isFromLastTime: bodyFatMethodIsFromLastTime)
+        }
+        let text = CheckInCopy.caption(saveFailed: checkInSaveFailed, rangeMessage: rangeMessage, normal: normal)
+        guard !isWeight else {
+            let identifier = isHomeV2LogEntry ? "home_v2_log_sheet_caption" : "add_entry_caption"
+            return CheckInCaptionModel(text: text, identifier: identifier)
+        }
+        return CheckInCaptionModel(
+            text: text,
+            identifier: "home_v2_body_fat_method",
+            isButton: true,
+            label: text == normal ? CheckInCopy.methodLabel : text,
+            value: CheckInSource.title(for: bodyFatMethod)
+        )
     }
 
-    @objc func compactControlTapped() {
-        controller?.userTappedCompactControl()
+    func measurementValueIdentifier(isWeight: Bool) -> String {
+        guard isWeight else { return "add_entry_body_fat_value" }
+        return isHomeV2LogEntry ? "home_v2_log_sheet_value" : "add_entry_weight_value"
     }
-}
 
-private final class AccessibleBodyFatDateController: UIViewController, UIGestureRecognizerDelegate {
-    let picker = UIDatePicker()
-    var onExpand: (() -> Void)?
-    var onCollapse: (() -> Void)?
-    private let tapProxy = AccessibleBodyFatDateTapProxy()
+    func displayWeight(_ kilograms: Double) -> Double {
+        HomeV2WeightStepPolicy.rounded(resolvedWeightUnit == "kg" ? kilograms : kilograms.kgToLbs)
+    }
 
-    private var titleCollapseRecognizers: [UITapGestureRecognizer] = []
-    private var compactTapRecognizer: UITapGestureRecognizer?
-    private var suppressFollowUpsScheduled = false
-    private var showingInlineCalendar = false
-    private var lastCompactTouch = Date.distantPast
-    /// Set when the sheet title collapses the calendar so a late system
-    /// presentation cannot open it again before the reachability check.
-    private var collapsedByTitle = false
+    // MARK: - Actions
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        tapProxy.controller = self
-        view.backgroundColor = .clear
-        picker.preferredDatePickerStyle = .compact
-        picker.datePickerMode = .date
+    var checkInActions: CheckInActions {
+        CheckInActions(
+            close: closeCheckIn,
+            selectTab: { selectedTab = $0.rawValue },
+            toggleCalendar: toggleCheckInCalendar,
+            press: pressCheckInKey,
+            adjust: adjustCheckInValue,
+            toggleUnit: toggleCheckInUnit,
+            tapCaption: tapCheckInCaption,
+            selectSource: selectCheckInSource,
+            shiftMonth: shiftCheckInMonth,
+            selectDay: selectCheckInDay,
+            selectDose: selectGlp1Dose,
+            selectMedicine: { glp1PendingMedicine = $0 },
+            primary: checkInPrimary
+        )
+    }
+
+    func closeCheckIn() {
+        guard canDismissCheckIn else { return }
+        dismiss()
+    }
+
+    func checkInPrimary() {
+        if checkInTab == .glp1, glp1ShowsMedicines {
+            confirmGlp1Medicine()
+        } else {
+            saveEntry()
+        }
+    }
+
+    func toggleCheckInCalendar() {
+        guard checkInPanel != .calendar else {
+            checkInPanel = .keypad
+            return
+        }
+        checkInMonth = CheckInCalendarMonth.make(containing: selectedDate)
+        checkInPanel = .calendar
+    }
+
+    func shiftCheckInMonth(_ months: Int) {
+        checkInMonth = (checkInMonth ?? CheckInCalendarMonth.make(containing: selectedDate)).shifted(by: months)
+    }
+
+    func selectCheckInDay(_ day: Date) {
         let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: Date())
-        picker.maximumDate = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: startOfToday)
-        picker.accessibilityLabel = "Date"
-        picker.translatesAutoresizingMaskIntoConstraints = false
-        picker.addTarget(self, action: #selector(editingBegan), for: .editingDidBegin)
-        view.addSubview(picker)
-        NSLayoutConstraint.activate([
-            picker.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            picker.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            picker.topAnchor.constraint(equalTo: view.topAnchor),
-            picker.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        syncCompactTapGuard()
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        installTitleCollapseGestureIfNeeded()
-    }
-
-    override func willMove(toParent parent: UIViewController?) {
-        super.willMove(toParent: parent)
-        if parent == nil {
-            removeTitleCollapseGestures()
+        let now = Date()
+        if calendar.isDate(day, inSameDayAs: now) {
+            selectedDate = now
+        } else {
+            let time = calendar.dateComponents([.hour, .minute, .second], from: now)
+            selectedDate = calendar.date(
+                bySettingHour: time.hour ?? 12, minute: time.minute ?? 0, second: time.second ?? 0, of: day
+            ) ?? day
         }
+        checkInPanel = .keypad
+        checkInSaveFailed = false
+        applyCheckInDayDefaults()
     }
 
-    deinit {
-        for recognizer in titleCollapseRecognizers {
-            recognizer.view?.removeGestureRecognizer(recognizer)
-        }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        installTitleCollapseGestureIfNeeded()
-        syncCompactTapGuard()
-    }
-
-    func measuredHeight(for width: CGFloat) -> CGFloat {
-        let resolved = max(width, 1)
-        let measured = picker.systemLayoutSizeFitting(
-            CGSize(width: resolved, height: 0),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        ).height
-        let height = max(measured, picker.intrinsicContentSize.height)
-        return height.isFinite && height > 1 ? height : 44
-    }
-
-    override func present(
-        _ viewControllerToPresent: UIViewController,
-        animated flag: Bool,
-        completion: (() -> Void)? = nil
-    ) {
-        if Self.isSystemDateCalendar(viewControllerToPresent) {
-            if !collapsedByTitle {
-                suppressSystemCalendar()
-            }
-            completion?()
+    func pressCheckInKey(_ key: CheckInKey) {
+        switch checkInTab {
+        case .weight:
+            var entry = CheckInNumberEntry(text: weight, isPristine: weightIsPristine)
+            entry.press(key)
+            weight = entry.text
+            weightIsPristine = entry.isPristine
+            validateWeight(weight)
+        case .bodyFat:
+            var entry = CheckInNumberEntry(text: bodyFat, isPristine: bodyFatIsPristine)
+            entry.press(key)
+            bodyFat = entry.text
+            bodyFatIsPristine = entry.isPristine
+            validateBodyFat(bodyFat)
+        case .glp1:
+            var entry = CheckInNumberEntry(text: glp1Dose, isPristine: glp1DoseIsPristine, fractionDigits: 2, integerDigits: 4)
+            entry.press(key)
+            glp1Dose = entry.text
+            glp1DoseIsPristine = entry.isPristine
+            glp1IsRestDay = false
+            validateGlp1Dose(glp1Dose)
+        case .photos:
             return
         }
-        super.present(viewControllerToPresent, animated: flag, completion: completion)
+        checkInSaveFailed = false
+        HapticManager.shared.selection()
     }
 
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
-
-    private func suppressSystemCalendar() {
-        collapsedByTitle = false
-        showingInlineCalendar = true
-        UIView.performWithoutAnimation {
-            picker.preferredDatePickerStyle = .inline
-            picker.layoutIfNeeded()
-        }
-        onExpand?()
-        dismissSystemDateCalendars()
-        guard !suppressFollowUpsScheduled else { return }
-        suppressFollowUpsScheduled = true
-        for delay in [0.0, 0.35, 0.8] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                self?.dismissSystemDateCalendars()
-            }
-        }
-    }
-
-    fileprivate func collapseFromTitle() {
-        guard showingInlineCalendar else { return }
-        collapsedByTitle = true
-        showingInlineCalendar = false
-        suppressFollowUpsScheduled = false
-        UIView.performWithoutAnimation {
-            picker.preferredDatePickerStyle = .compact
-            picker.layoutIfNeeded()
-        }
-        dismissSystemDateCalendars()
-        onCollapse?()
-        syncCompactTapGuard()
-    }
-
-    fileprivate func userTappedCompactControl() {
-        lastCompactTouch = Date()
-        collapsedByTitle = false
-        suppressSystemCalendar()
-    }
-
-    @objc private func editingBegan() {
-        guard !collapsedByTitle else { return }
-        guard Date().timeIntervalSince(lastCompactTouch) < 1 else { return }
-        guard picker.preferredDatePickerStyle == .compact else { return }
-        suppressSystemCalendar()
-    }
-
-    func syncCompactTapGuard() {
-        let wantsGuard = picker.preferredDatePickerStyle == .compact
-        if wantsGuard {
-            guard compactTapRecognizer == nil else { return }
-            let tap = UITapGestureRecognizer(
-                target: tapProxy,
-                action: #selector(AccessibleBodyFatDateTapProxy.compactControlTapped)
-            )
-            tap.cancelsTouchesInView = false
-            tap.delaysTouchesBegan = false
-            tap.delaysTouchesEnded = false
-            tap.delegate = self
-            picker.addGestureRecognizer(tap)
-            compactTapRecognizer = tap
+    func adjustCheckInValue(_ direction: Int) {
+        switch checkInTab {
+        case .weight:
+            stepWeight(by: direction)
+            weightIsPristine = false
+        case .bodyFat:
+            let limits = CheckInLimits.bodyFat
+            let current = HomeV2WeightStepPolicy.parse(bodyFat) ?? limits.lowerBound
+            let next = min(max(current + Double(direction) * HomeV2WeightStepPolicy.step, limits.lowerBound), limits.upperBound)
+            bodyFat = HomeV2WeightStepPolicy.text(next)
+            bodyFatIsPristine = false
+            validateBodyFat(bodyFat)
+        case .photos, .glp1:
             return
         }
-        if let tap = compactTapRecognizer {
-            tap.view?.removeGestureRecognizer(tap)
-            compactTapRecognizer = nil
-        }
+        checkInSaveFailed = false
     }
 
-    private func removeTitleCollapseGestures() {
-        for recognizer in titleCollapseRecognizers {
-            recognizer.view?.removeGestureRecognizer(recognizer)
-        }
-        titleCollapseRecognizers = []
+    func toggleCheckInUnit() {
+        let previous = resolvedWeightUnit
+        let next = previous == "kg" ? "lbs" : "kg"
+        weightUnit = next
+        updateWeightUnit(from: previous, to: next)
     }
 
-    private func installTitleCollapseGestureIfNeeded() {
-        guard parent != nil, view.window != nil else { return }
-        var hosts: [UIView] = []
-        if let bar = sheetNavigationBar() {
-            hosts.append(bar)
-        }
-        if let window = view.window, let title = findView(in: window, identifier: "home_v2_log_sheet") {
-            title.isUserInteractionEnabled = true
-            if !hosts.contains(where: { $0 === title }) {
-                hosts.append(title)
+    func tapCheckInCaption() {
+        switch checkInTab {
+        case .bodyFat:
+            checkInPanel = checkInPanel == .sources ? .keypad : .sources
+        case .glp1:
+            glp1PendingMedicine = glp1SelectedMedication.flatMap { current in
+                CheckInMedicineChoice.all.first { $0.matches(current) }?.id
             }
+            glp1ShowingMedicines = true
+        case .weight, .photos:
+            break
         }
-        let attached = titleCollapseRecognizers.compactMap(\.view)
-        let missing = hosts.contains { host in !attached.contains(where: { $0 === host }) }
-        guard missing || titleCollapseRecognizers.isEmpty else { return }
-        for recognizer in titleCollapseRecognizers {
-            recognizer.view?.removeGestureRecognizer(recognizer)
+    }
+
+    func selectCheckInSource(_ method: String?) {
+        bodyFatMethod = method
+        bodyFatMethodIsFromLastTime = false
+        bodyFatMethodTouched = true
+        checkInPanel = .keypad
+        checkInSaveFailed = false
+    }
+
+    // MARK: - History defaults
+
+    /// After history loads, an empty number starts on the latest reading and a
+    /// new body fat reading starts on the last method. Prefilled values stay.
+    func applyCheckInHistoryDefaults() {
+        let history = checkInHistory.history
+        if weight.isEmpty, let kilograms = weightReading(in: history)?.weightKilograms {
+            weight = HomeV2WeightStepPolicy.text(displayWeight(kilograms))
+            weightIsPristine = true
         }
-        titleCollapseRecognizers = hosts.map { host in
-            let recognizer = UITapGestureRecognizer(
-                target: tapProxy,
-                action: #selector(AccessibleBodyFatDateTapProxy.titleAreaTapped)
+        if bodyFat.isEmpty, !bodyFatMethodTouched {
+            applyBodyFatDefault(from: history)
+        }
+    }
+
+    /// Another day: untouched numbers follow that day's reading.
+    func applyCheckInDayDefaults() {
+        let history = checkInHistory.history
+        if weightIsPristine, let kilograms = weightReading(in: history)?.weightKilograms {
+            weight = HomeV2WeightStepPolicy.text(displayWeight(kilograms))
+            validateWeight(weight)
+        }
+        if bodyFatIsPristine, !bodyFatMethodTouched {
+            applyBodyFatDefault(from: history)
+        }
+    }
+
+    private func weightReading(in history: CheckInHistory) -> CheckInReading? {
+        history.latest(on: selectedDate, with: \.weightKilograms)
+            ?? history.latest(before: selectedDate, with: \.weightKilograms)
+    }
+
+    private func applyBodyFatDefault(from history: CheckInHistory) {
+        if let day = history.latest(on: selectedDate, with: \.bodyFat), let value = day.bodyFat {
+            bodyFat = HomeV2WeightStepPolicy.text(value)
+            bodyFatMethod = day.bodyFatMethod
+            bodyFatMethodIsFromLastTime = false
+        } else if let previous = history.latest(before: selectedDate, with: \.bodyFat), let value = previous.bodyFat {
+            let initial = CheckInSource.initialMethod(
+                existingBodyFat: nil, recordedMethod: nil, lastMethod: previous.bodyFatMethod ?? history.lastBodyFatMethod
             )
-            recognizer.cancelsTouchesInView = false
-            recognizer.delaysTouchesBegan = false
-            recognizer.delaysTouchesEnded = false
-            recognizer.delegate = self
-            host.addGestureRecognizer(recognizer)
-            return recognizer
+            bodyFat = HomeV2WeightStepPolicy.text(value)
+            bodyFatMethod = initial.method
+            bodyFatMethodIsFromLastTime = initial.isFromLastTime
+        } else {
+            return
         }
-    }
-
-    private func sheetNavigationBar() -> UINavigationBar? {
-        if let bar = navigationController?.navigationBar, bar.window != nil {
-            return bar
-        }
-        guard let window = view.window else { return nil }
-        return firstNavigationBar(in: window)
-    }
-
-    private func findView(in view: UIView, identifier: String) -> UIView? {
-        if view.accessibilityIdentifier == identifier { return view }
-        for subview in view.subviews {
-            if let match = findView(in: subview, identifier: identifier) { return match }
-        }
-        return nil
-    }
-
-    private func firstNavigationBar(in view: UIView) -> UINavigationBar? {
-        if let bar = view as? UINavigationBar { return bar }
-        for subview in view.subviews {
-            if let bar = firstNavigationBar(in: subview) { return bar }
-        }
-        return nil
-    }
-
-    private func dismissSystemDateCalendars() {
-        guard let root = view.window?.rootViewController else { return }
-        dismissSystemDateCalendars(from: root)
-    }
-
-    private func dismissSystemDateCalendars(from controller: UIViewController) {
-        if let presented = controller.presentedViewController {
-            if Self.isSystemDateCalendar(presented) {
-                presented.dismiss(animated: false)
-            } else {
-                dismissSystemDateCalendars(from: presented)
-            }
-        }
-        for child in controller.children where child !== self {
-            dismissSystemDateCalendars(from: child)
-        }
-    }
-
-    private static func isSystemDateCalendar(_ controller: UIViewController) -> Bool {
-        if NSStringFromClass(type(of: controller)).contains("_UIDatePicker") {
-            return true
-        }
-        return controller.children.contains(where: isSystemDateCalendar)
+        bodyFatIsPristine = true
+        validateBodyFat(bodyFat)
     }
 }

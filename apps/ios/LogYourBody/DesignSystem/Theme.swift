@@ -35,29 +35,6 @@ enum JoviePalette {
     static let creamHex = "#F5F4F0"
 }
 
-/// Jovie design-system palette for the v2 surfaces (mirrors the LogYourBody
-/// iOS .pen tokens). `JoviePalette` keeps serving the gate-off screens.
-enum HomeV2Palette {
-    static let canvas = Color(hex: "#030406")
-    static let shell = Color(hex: "#07080A")
-    static let card = Color(hex: "#131417")
-    static let elevated = Color(hex: "#1A1B1E")
-    static let floating = Color(hex: "#232427")
-    static let ink = Color(hex: "#F5F7FB")
-    static let secondary = Color(hex: "#A0A5AF")
-    static let muted = Color(hex: "#8F95A0")
-    static let quiet = Color(hex: "#858D9B")
-    static let border = Color(hex: "#A8B0C3").opacity(0.10)
-    static let borderStrong = Color(hex: "#A8B0C3").opacity(0.20)
-    static let ion = Color(hex: "#11AFFF")
-    static let ultra = Color(hex: "#A67BFF")
-    static let mint = Color(hex: "#3FFA8B")
-    static let orange = Color(hex: "#FF7800")
-    static let red = Color(hex: "#F72A36")
-    static let ctaFill = Color(hex: "#F8FAFD")
-    static let ctaInk = Color(hex: "#030407")
-}
-
 enum ChatComposerGeometry {
     static let multilineTextHeightThreshold = JovieTokens.sectionGap
 

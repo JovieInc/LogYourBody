@@ -11,61 +11,19 @@ import SwiftUI
 import UIKit
 @testable import LogYourBody
 
-
 final class PaidWeightLoggerMVPPolicyTests: XCTestCase {
     func testWeightSaveRequiresValidInput() {
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(
-                weightText: "",
-                unit: "lbs",
-                isSaving: false
-            )
-        )
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(
-                weightText: "12",
-                unit: "lbs",
-                isSaving: false
-            )
-        )
-        XCTAssertFalse(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(
-                weightText: "999",
-                unit: "lbs",
-                isSaving: false
-            )
-        )
-        XCTAssertTrue(
-            PaidWeightLoggerMVPPolicy.canSaveWeight(
-                weightText: "182.4",
-                unit: "lbs",
-                isSaving: false
-            )
-        )
+        for weight in ["", "12", "999"] {
+            XCTAssertFalse(LogWeightFormValidator.validate(weight: weight, bodyFat: "", unit: "lbs").isValid, weight)
+        }
+        XCTAssertTrue(LogWeightFormValidator.validate(weight: "182.4", bodyFat: "", unit: "lbs").isValid)
     }
 
     func testWeightValidationMessageExplainsInvalidRange() {
         XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.validationMessage(weightText: "12", unit: "lbs"),
+            LogWeightFormValidator.fieldError(for: "12", field: .weight, unit: "lbs"),
             "Enter a weight between 70 and 660 lbs"
         )
-        XCTAssertNil(
-            PaidWeightLoggerMVPPolicy.validationMessage(weightText: "182.4", unit: "lbs")
-        )
-    }
-
-    func testSyncStatusCopyAvoidsRawPendingState() {
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .idle, pendingCount: 1),
-            "Pending sync"
-        )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .offline, pendingCount: 1),
-            "Saved offline"
-        )
-        XCTAssertEqual(
-            PaidWeightLoggerMVPPolicy.syncStatusText(status: .error("No auth session"), pendingCount: 1),
-            "Sync needs retry"
-        )
+        XCTAssertNil(LogWeightFormValidator.fieldError(for: "182.4", field: .weight, unit: "lbs"))
     }
 }
