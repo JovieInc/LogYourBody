@@ -322,14 +322,14 @@ class RevenueCatManager: NSObject, ObservableObject {
     /// Set before `currentOffering`, whose change redraws the plans.
     var trialEligibleProductIDs: Set<String> = []
 
-    /// Loading state for purchases
     @Published var isPurchasing: Bool = false
 
     /// One purchase or restore provider call at a time. Admission is synchronous.
     let billingAdmission = BillingProviderAdmission()
 
-    /// Error message for display
+    /// What went wrong, in words and as what the plans screen says to do about it.
     @Published var errorMessage: String?
+    var billingProblem: PaywallProblem?
 
     /// Last successfully loaded offering shape, used only for display when offerings fail to load.
     @Published var cachedPaywallOfferingDisplay: CachedPaywallOfferingDisplay?

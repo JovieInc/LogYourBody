@@ -97,7 +97,6 @@ extension SetupDrawer where Extra == EmptyView {
 /// The drawer's one main action: 32 high, as wide as the drawer allows.
 struct HomeV2WideButton: View {
     let title: String
-    var isBusy = false
     let action: () -> Void
 
     var body: some View {
@@ -107,10 +106,6 @@ struct HomeV2WideButton: View {
                     size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline
                 )
                 .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
-                .opacity(isBusy ? 0 : 1)
-                .overlay {
-                    if isBusy { ProgressView().tint(HomeV2Tokens.Colors.ctaInk) }
-                }
                 .padding(.horizontal, HomeV2Tokens.Space.compact)
                 .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
                 .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
@@ -118,7 +113,6 @@ struct HomeV2WideButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(isBusy)
         .padding(.horizontal, HomeV2Tokens.Space.row)
     }
 }

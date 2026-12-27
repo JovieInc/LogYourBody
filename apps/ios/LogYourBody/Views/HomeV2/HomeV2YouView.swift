@@ -8,8 +8,8 @@ import UIKit
 /// The You page behind Today's profile photo (LYB-433, nm-you and nm-you2).
 /// Every setting from Settings lives here; changes save as they are made.
 struct HomeV2YouView: View {
-    /// Set when the page opens from the plans; the Plan row goes back to them.
-    var onOpenPlans: (() -> Void)?
+    /// Set when the page opens from the plans: no plan, so only the account rows.
+    var isAccountOnly = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var store = HomeV2YouStore()
@@ -116,7 +116,7 @@ struct HomeV2YouView: View {
     private var availability: HomeV2YouAvailability {
         HomeV2YouAvailability(
             showsPhotoImport: BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: store.progressPhotoCount),
-            isAccountOnly: onOpenPlans != nil
+            isAccountOnly: isAccountOnly
         )
     }
 
@@ -310,7 +310,7 @@ struct HomeV2YouView: View {
                 }
             } else {
                 Button {
-                    if let onOpenPlans { onOpenPlans() } else { showingPaywall = true }
+                    showingPaywall = true
                 } label: {
                     HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
                 }

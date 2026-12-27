@@ -368,6 +368,7 @@ struct HomeV2TodayLoadedPage: View {
 /// press, and nothing for VoiceOver to read twice.
 struct HomeV2TodayBackdrop: View {
     let content: HomeV2TodayContent
+    var isEmpty = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -378,6 +379,16 @@ struct HomeV2TodayBackdrop: View {
                 HomeV2TodayLoadedPage(
                     content: content, scrubIndex: .constant(nil), backdropChartHeight: HomeV2TodayLayout.backdropChartHeight
                 )
+            } else if isEmpty {
+                Text(HomeV2TodayCopy.firstNumber)
+                    .font(HomeV2Tokens.Editor.display(
+                        size: HomeV2TodayLayout.firstNumberSize, weight: .regular, relativeTo: .title2
+                    ))
+                    .foregroundStyle(HomeV2Tokens.Colors.ink.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: HomeV2TodayLayout.firstNumberWidth, alignment: .leading)
+                    .padding(.horizontal, HomeV2Tokens.Space.inset)
+                    .padding(.top, HomeV2Tokens.Space.row)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -396,6 +407,7 @@ struct HomeV2TodayBackdrop: View {
 /// The person's own Today behind the plans, built once off the main actor.
 struct PaywallBackdrop: Equatable, Sendable {
     var content = HomeV2TodayContent.empty
+    /// Nil until their days were counted.
     var loggedDays: Int?
 
     static func load(userID: String, heightCm: Double?, system: MeasurementSystem) async -> PaywallBackdrop {
@@ -412,7 +424,7 @@ struct PaywallBackdrop: Equatable, Sendable {
         now: Date = Date(), calendar: Calendar = .current
     ) -> PaywallBackdrop {
         let logged = metrics.filter { $0.weight != nil || $0.bodyFatPercentage != nil }
-        guard let newest = logged.map(\.date).max() else { return PaywallBackdrop() }
+        guard let newest = logged.map(\.date).max() else { return PaywallBackdrop(loggedDays: 0) }
         let samples = HomeV2TodaySample.samples(from: logged, owner: userID, heightCm: heightCm, now: newest)
         var content = HomeV2TodayBuilder.build(
             HomeV2TodayInput(samples: samples, system: system, now: newest, calendar: calendar)
