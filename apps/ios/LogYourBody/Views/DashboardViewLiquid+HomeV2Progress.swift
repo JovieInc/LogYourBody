@@ -430,10 +430,7 @@ struct ProgressGraph: View {
             GeometryReader { proxy in
                 let width = max(1, proxy.size.width - 24)
                 ForEach(plot.ticks, id: \.x) { tick in
-                    Text(tick.text)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(width: min(64, width / CGFloat(plot.ticks.count)))
-                        .position(x: min(width - 10, max(32, width * tick.x / 369)), y: 11)
+                    tickLabel(tick.text, x: tick.x, width: width)
                 }
             }
             .frame(height: 22)
@@ -458,6 +455,17 @@ struct ProgressGraph: View {
     private func describe(_ index: Int) -> String {
         let point = plot.points[index]
         return "\(point.date.formatted()) \(period.value(point)) \(period.unit)"
+    }
+
+    /// Typed steps, because release builds time out inferring this as one expression.
+    private func tickLabel(_ text: String, x: CGFloat, width: CGFloat) -> some View {
+        let labelWidth: CGFloat = min(64, width / CGFloat(plot.ticks.count))
+        let scaled: CGFloat = width * x / 369
+        let center: CGFloat = min(width - 10, max(32, scaled))
+        return Text(text)
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .frame(width: labelWidth)
+            .position(x: center, y: 11)
     }
 
     private func annotation(_ text: String, x: CGFloat, width: CGFloat, y: CGFloat) -> some View {
