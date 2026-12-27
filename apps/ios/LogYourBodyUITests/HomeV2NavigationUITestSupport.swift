@@ -56,3 +56,285 @@ extension XCUIApplication {
         XCTAssertFalse(descendants(matching: .any)["home_v2_entries"].exists, "Not left on Entries", file: file, line: line)
     }
 }
+
+class ProgressCaptureTests: XCTestCase {
+    @MainActor func testnormalweight() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-weight"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-weight-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalffmi() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-ffmi"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-ffmi-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalsteps() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-steps"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-steps-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalbodyFat() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-bodyFat"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-bodyFat-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalsparse() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-sparse"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-sparse-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalempty() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-empty"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-empty-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalselected() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-selected"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-selected-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalloading() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-loading"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-loading-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testnormalerror() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-error"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-error-normal"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestweight() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-weight",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-weight-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestffmi() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-ffmi",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-ffmi-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargeststeps() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-steps",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-steps-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestbodyFat() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-bodyFat",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-bodyFat-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestsparse() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-sparse",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-sparse-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestempty() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-empty",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-empty-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestselected() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-selected",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-selected-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargestloading() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-loading",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-loading-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor func testlargesterror() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture",
+                               "-lybUITestSuppressWhatsNew", "-capture438-error",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let button = app.buttons["home_v2_body_fat_graphic"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.buttons["home_v2_progress_back"].waitForExistence(timeout: 8))
+        sleep(2)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "progress-error-largest"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

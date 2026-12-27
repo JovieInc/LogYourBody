@@ -458,3 +458,37 @@ struct ProgressRanges: View {
         }
     }
 }
+
+#if DEBUG
+extension ProgressPeriod {
+    static func fixture(_ metric: HomeV2ProgressMetric, state: String, now: Date) -> ProgressPeriod {
+        var data = [ProgressPoint]()
+        var fat = [ProgressPoint]()
+        var sources = [Date: String]()
+        for i in 0...29 {
+            if state == "empty" || (state == "sparse" && i < 27) { continue }
+            if metric != .steps && (5...20).contains(i) && state != "sparse" { continue }
+            let date = now.addingTimeInterval(Double(i - 29) * 86_400)
+            let weight = 165 + Double(i) / 4 + sin(Double(i))
+            let percent = 17 - Double(i) / 20
+            let value: Double
+            switch metric {
+            case .weight: value = weight
+            case .bodyFat: value = percent
+            case .ffmi: value = 20 + Double(i) / 20
+            case .steps: value = Double(6_500 + (i * 937) % 5_200)
+            }
+            data.append(ProgressPoint(date: date, value: value))
+            fat.append(ProgressPoint(date: date, value: percent))
+            sources[date] = "Smart scale"
+        }
+        let summary = MetricObservationSummary(points: data, range: .month1, now: now)
+        var result = ProgressPeriod(metric: metric, summary: summary, sources: sources, weightUnit: "lb", truth: false)
+        result.composition = ProgressComposition.make(weights: data, fat: fat)
+        result.lean = "145.4 lb"
+        result.height = "5′ 10″"
+        result.card = result.snapshot()
+        return result
+    }
+}
+#endif

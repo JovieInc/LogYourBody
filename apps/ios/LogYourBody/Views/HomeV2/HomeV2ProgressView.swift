@@ -273,6 +273,22 @@ struct HomeV2ProgressView: View {
         focusedSnapshot = nil
         failed = false
         loaded = ""
+        #if DEBUG
+        if let flag = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-capture438-") }) {
+            let state = String(flag.dropFirst("-capture438-".count))
+            if state == "loading" { return }
+            if state == "error" { failed = true; return }
+            let item = HomeV2ProgressMetric(rawValue: state) ?? (state == "sparse" ? .ffmi : .weight)
+            metric = item
+            range = .month1
+            let demo = await Task.detached { ProgressPeriod.fixture(item, state: state, now: Date()) }.value
+            guard !Task.isCancelled else { return }
+            periods = [item: demo]
+            loaded = request
+            if state == "selected" { selection = 7 }
+            return
+        }
+        #endif
         if case .failed = storeState { failed = true; return }
         guard input.ready, storeState == .ready else { return }
         let key = request

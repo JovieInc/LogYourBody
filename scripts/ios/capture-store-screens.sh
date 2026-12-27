@@ -12,8 +12,7 @@ SETTLE_LIMIT_SECONDS=60
 
 # name|simulator device type|expected pixels
 DEVICES=(
-  "iphone-6.9|iPhone 17 Pro Max|1320x2868"
-  "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
+  "iphone-6.1|iPhone 16|1179x2556"
 )
 
 # name|launch arguments
@@ -31,6 +30,24 @@ SCREENS=(
 
 # UI test|screenshots it attaches
 WALKS=(
+  "ProgressCaptureTests/testnormalweight|progress-weight-normal"
+  "ProgressCaptureTests/testnormalffmi|progress-ffmi-normal"
+  "ProgressCaptureTests/testnormalsteps|progress-steps-normal"
+  "ProgressCaptureTests/testnormalbodyFat|progress-bodyFat-normal"
+  "ProgressCaptureTests/testnormalsparse|progress-sparse-normal"
+  "ProgressCaptureTests/testnormalempty|progress-empty-normal"
+  "ProgressCaptureTests/testnormalselected|progress-selected-normal"
+  "ProgressCaptureTests/testnormalloading|progress-loading-normal"
+  "ProgressCaptureTests/testnormalerror|progress-error-normal"
+  "ProgressCaptureTests/testlargestweight|progress-weight-largest"
+  "ProgressCaptureTests/testlargestffmi|progress-ffmi-largest"
+  "ProgressCaptureTests/testlargeststeps|progress-steps-largest"
+  "ProgressCaptureTests/testlargestbodyFat|progress-bodyFat-largest"
+  "ProgressCaptureTests/testlargestsparse|progress-sparse-largest"
+  "ProgressCaptureTests/testlargestempty|progress-empty-largest"
+  "ProgressCaptureTests/testlargestselected|progress-selected-largest"
+  "ProgressCaptureTests/testlargestloading|progress-loading-largest"
+  "ProgressCaptureTests/testlargesterror|progress-error-largest"
   "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
   "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
   "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
