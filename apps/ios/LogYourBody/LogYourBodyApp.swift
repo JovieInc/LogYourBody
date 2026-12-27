@@ -123,47 +123,47 @@ enum EntryDeepLinkRoutingPolicy {
     }
 }
 
+/// Looks like the launch screen, so opening the app is one picture.
 private struct PersistentStoreLoadingView: View {
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            ProgressView("Preparing your data…")
-                .tint(.white)
-                .foregroundStyle(.white)
-        }
-        .accessibilityIdentifier("persistent_store_loading_view")
+        LoadingScreen(progress: .constant(0.46), loadingStatus: .constant(""), onComplete: {})
+            .accessibilityIdentifier("persistent_store_loading_view")
     }
 }
 
 private struct PersistentStoreRecoveryView: View {
     let retry: () -> Void
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            VStack(spacing: 20) {
-                Image(systemName: "externaldrive.badge.exclamationmark")
-                    .font(.system(size: 42))
-                    .foregroundStyle(Color.appWarning)
-                    .accessibilityHidden(true)
-
-                Text("Your data couldn’t be opened")
-                    .font(.title2.weight(.semibold))
-                    .multilineTextAlignment(.center)
-
-                Text("Your existing data has not been changed. Try again, then contact support if the problem continues.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                Button("Try Again", action: retry)
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("persistent_store_retry_button")
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: HomeV2Tokens.Space.margin) {
+                    LaunchMark().opacity(0.35).padding(.top, max(proxy.size.height * 0.24 - SplashBGeometry.markSize / 2, 0))
+                    Text("Your data didn’t open")
+                        .font(HomeV2Tokens.Editor.display(size: 24, weight: .medium, relativeTo: .title2))
+                        .foregroundStyle(HomeV2Tokens.Colors.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Nothing was changed. Try again, and if it still won’t open, restart your iPhone.")
+                        .scaledSystemFont(size: 14, relativeTo: .subheadline)
+                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, HomeV2Tokens.Space.margin)
             }
-            .padding(28)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .foregroundStyle(.white)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SetupActionBar(
+                quiet: SetupAction(title: PaywallCopy.getHelp, identifier: "persistent_store_help_button") {
+                    if let url = SignInCopy.supportURL { openURL(url) }
+                },
+                main: SetupAction(title: SetupCopy.tryAgain, identifier: "persistent_store_retry_button", action: retry)
+            )
+        }
+        .background(Color("LaunchScreenBackground").ignoresSafeArea())
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("persistent_store_recovery_view")
     }
 }

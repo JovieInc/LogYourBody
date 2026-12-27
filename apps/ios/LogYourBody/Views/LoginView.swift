@@ -91,6 +91,8 @@ enum SignInLayout {
     static let troubleInset: CGFloat = 16
     static let troubleSize: CGFloat = 12
     static let legalSize: CGFloat = 11
+    static let problemTitleSize: CGFloat = 24
+    static let problemDetailSize: CGFloat = 14
     static let photoHeightRatio: CGFloat = 1.13
     static let minimumPhotoPeek: CGFloat = 96
 
@@ -99,6 +101,8 @@ enum SignInLayout {
     static let legalInk = HomeV2Palette.signInLegal
     static let appleFill = Color.white
     static let appleInk = Color.black
+    static let waitingFill = HomeV2Palette.floating
+    static let waitingInk = HomeV2Palette.ink.opacity(0.86)
 
     /// Each missing method lowers the drawer by one row, so one row sits at 680 and three at 592.
     static func referenceDrawerTop(rowCount: Int) -> CGFloat {
@@ -114,7 +118,7 @@ enum SignInCopy {
     /// Read by VoiceOver as the screen heading; the drawer never shows it.
     static let title = "Log in to \(ProductRegistry.appName)"
     static let continueWithApple = "Continue with Apple"
-    static let openingApple = "Opening Apple…"
+    static let openingApple = "Opening Apple"
     static let trouble = "Trouble signing in?"
     static let retry = "Try again"
     static let legal = "By continuing you agree to the [Terms](lyb-legal://terms) and [Privacy Policy](lyb-legal://privacy)."
@@ -126,6 +130,28 @@ enum SignInCopy {
             text[run.range].underlineStyle = .single
         }
         return text
+    }
+}
+
+/// Why there is no account yet, and what to do about it.
+enum SignInProblem: Equatable {
+    case notFinished
+    case locked
+    /// Our side isn't set up to sign anyone in, so Apple isn't offered.
+    case notReady
+
+    var title: String { self == .notReady ? "Sign-in isn’t ready" : "Sign-in didn’t finish" }
+
+    var detail: String {
+        switch self {
+        case .notFinished: "Check your connection, then try Apple again."
+        case .locked: "Unlock your iPhone, then try Apple again."
+        case .notReady: "This one’s on us. Give it a minute, then try again."
+        }
+    }
+
+    init(_ error: Error) {
+        self = error is KeychainError ? .locked : .notFinished
     }
 }
 
@@ -141,7 +167,8 @@ struct LoginView: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.openURL) private var openURL
     @State private var isLoading = false
-    @State private var errorText: String?
+    @State private var failure: SignInProblem?
+    @State private var isRetrying = false
     @State private var legalDocument: LegalDocumentView.LegalDocumentType?
 
     var body: some View {
@@ -208,10 +235,15 @@ struct LoginView: View {
         VStack(spacing: 0) {
             spokenHeading
 
-            statusLine
-                .frame(maxWidth: SignInLayout.rowWidth)
+            if let problem {
+                words(for: problem)
+            }
 
-            appleRow
+            if problem == .notReady {
+                retryRow
+            } else {
+                appleRow
+            }
 
             troubleRow
                 .padding(.top, -(SignInLayout.rowTarget - SignInLayout.rowVisibleHeight) / 2)
@@ -243,25 +275,42 @@ struct LoginView: View {
             }
     }
 
+    private var problem: SignInProblem? {
+        isRetrying || authManager.authProviderInitError != nil ? .notReady : failure
+    }
+
     /// Takes no space until there is something to say, then the drawer grows.
-    @ViewBuilder
-    private var statusLine: some View {
-        if let providerError = authManager.authProviderInitError {
-            Button {
-                Task { await authManager.retryAuthProviderInitialization() }
-            } label: {
-                Text("\(providerError) \(SignInCopy.retry)")
-                    .statusText(color: HomeV2Tokens.Colors.red)
-            }
-            .buttonStyle(.plain)
-            .padding(.bottom, SignInLayout.statusGap)
-            .accessibilityIdentifier("sign_in_retry")
-        } else if let errorText {
-            Text(errorText)
-                .statusText(color: HomeV2Tokens.Colors.red)
-                .padding(.bottom, SignInLayout.statusGap)
-                .accessibilityIdentifier("sign_in_error")
+    private func words(for problem: SignInProblem) -> some View {
+        VStack(spacing: HomeV2Tokens.Space.tight / 2) {
+            Text(problem.title)
+                .font(HomeV2Tokens.Editor.display(size: SignInLayout.problemTitleSize, weight: .medium, relativeTo: .title2))
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(problem.detail)
+                .scaledSystemFont(size: SignInLayout.problemDetailSize, relativeTo: .subheadline)
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
         }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: SignInLayout.rowWidth)
+        .padding(.bottom, SignInLayout.statusGap)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sign_in_error")
+    }
+
+    private var retryRow: some View {
+        Button {
+            isRetrying = true
+            Task {
+                await authManager.retryAuthProviderInitialization()
+                isRetrying = false
+            }
+        } label: {
+            SignInRowLabel(title: SignInCopy.retry, isWaiting: isRetrying)
+        }
+        .buttonStyle(.plain)
+        .disabled(isRetrying)
+        .accessibilityIdentifier("sign_in_retry")
     }
 
     private var appleRow: some View {
@@ -269,14 +318,14 @@ struct LoginView: View {
             isLoading: $isLoading,
             identifier: "continueWithAppleButton",
             onAttempt: {
-                errorText = nil
+                failure = nil
                 AppServicePorts.analyticsTracker.track(
                     event: "login_attempt",
                     properties: ["method": "apple"]
                 )
             },
             onFailure: { error in
-                errorText = authManager.loginErrorMessage(for: error)
+                failure = SignInProblem(error)
                 AppServicePorts.analyticsTracker.track(
                     event: "login_failed",
                     properties: ["method": "apple"]
@@ -286,8 +335,7 @@ struct LoginView: View {
                 SignInRowLabel(
                     systemImage: "apple.logo",
                     title: isLoading ? SignInCopy.openingApple : SignInCopy.continueWithApple,
-                    fill: SignInLayout.appleFill,
-                    ink: SignInLayout.appleInk
+                    isWaiting: isLoading
                 )
             }
         )
@@ -339,37 +387,34 @@ struct LoginView: View {
 
 /// One sign-in row: 32pt visible, inside a 44pt tap target.
 private struct SignInRowLabel: View {
-    let systemImage: String
+    var systemImage: String?
     let title: String
-    let fill: Color
-    let ink: Color
+    var isWaiting = false
     @ScaledMetric(relativeTo: .body) private var visibleHeight = SignInLayout.rowVisibleHeight
 
     var body: some View {
         HStack(spacing: JovieTokens.tightGap) {
-            Image(systemName: systemImage)
-                .scaledSystemFont(size: SignInLayout.rowLabelSize, weight: .semibold, relativeTo: .body)
+            if isWaiting {
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(SignInLayout.waitingInk)
+            } else if let systemImage {
+                Image(systemName: systemImage)
+                    .scaledSystemFont(size: SignInLayout.rowLabelSize, weight: .semibold, relativeTo: .body)
+            }
             Text(title)
                 .scaledSystemFont(size: SignInLayout.rowLabelSize, weight: .medium, relativeTo: .body)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }
-        .foregroundStyle(ink)
+        .foregroundStyle(isWaiting ? SignInLayout.waitingInk : SignInLayout.appleInk)
         .padding(.horizontal, JovieTokens.compactInset)
         .frame(maxWidth: SignInLayout.rowWidth, minHeight: visibleHeight)
-        .background(fill, in: Capsule(style: .continuous))
+        .background(
+            isWaiting ? SignInLayout.waitingFill : SignInLayout.appleFill, in: Capsule(style: .continuous)
+        )
         .frame(minHeight: SignInLayout.rowTarget)
         .contentShape(Rectangle())
-    }
-}
-
-private extension Text {
-    func statusText(color: Color) -> some View {
-        scaledSystemFont(size: SignInLayout.troubleSize, relativeTo: .caption)
-            .foregroundStyle(color)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
