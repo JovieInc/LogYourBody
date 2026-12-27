@@ -12,7 +12,7 @@ SETTLE_LIMIT_SECONDS=60
 
 # name|simulator device type|expected pixels
 DEVICES=(
-  "iphone-6.1|iPhone 16|1179x2556"
+  "iphone-6.9|iPhone 17 Pro Max|1320x2868"
 )
 
 # name|launch arguments
@@ -98,6 +98,17 @@ for device in "${DEVICES[@]}"; do
     --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
   xcrun simctl install "$udid" "$APP"
 
+  # Also exercise real Progress entry, sharing, provenance and scrolling on the standard launch device.
+  xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
+    -destination "platform=iOS Simulator,name=iPhone 16" -derivedDataPath "$DERIVED_DATA" \
+    -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+    -only-testing:LogYourBodyTests/HomeV2ProgressPolicyTests \
+    -only-testing:LogYourBodyUITests/LogYourBodyUITests/testProgressShareKeepsSelectedMetricAndVisibleValue \
+    -only-testing:LogYourBodyUITests/LogYourBodyUITests/testHomeV2SparseProgressKeepsRangesAndNamesEachMetric \
+    -only-testing:LogYourBodyUITests/LogYourBodyUITests/testHomeV2SparseProgressAtLargestTextKeepsRangeAndLogActionsReachable \
+    -only-testing:LogYourBodyUITests/LogYourBodyUITests/testHomeV2EmptyProgressKeepsMetricRangesAndLoggingReachable \
+    test-without-building 2>&1 | tee "$OUT_DIR/progress-tests.log" || fail "Progress simulator tests failed"
+  grep -E 'Test Case .* (passed|failed) |: error:' "$OUT_DIR/progress-tests.log" | tail -35
   for screen in "${SCREENS[@]}"; do
     IFS='|' read -r screen_name arguments <<< "$screen"
     file="$OUT_DIR/$device_name-$screen_name.png"
