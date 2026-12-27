@@ -229,3 +229,8 @@
 .lyb-landing :is(h1, h2, h3, h4) {
   font-family: var(--font-display);
 }
+
+/* Keep final words together across marketing cards and legal sections. */
+.lyb-marketing h3 {
+  text-wrap: balance;
+}
