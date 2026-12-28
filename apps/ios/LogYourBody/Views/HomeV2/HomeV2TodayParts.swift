@@ -231,6 +231,7 @@ struct HomeV2TodayChart: View {
 enum HomeV2TodayLayout {
     /// The weekly photo is a little wider than tall, as drawn.
     static let photoAspectRatio: CGFloat = 5.0 / 4.0
+    static let searchEmptyTop: CGFloat = 120
     static let firstPhotoAspectRatio: CGFloat = 3.0 / 4.0
     static let photoLoadWidth: CGFloat = 400
     static let photoChartHeight: CGFloat = 44

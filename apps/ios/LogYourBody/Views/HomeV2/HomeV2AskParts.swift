@@ -52,73 +52,21 @@ struct HomeV2AskNextSession: View {
     }
 }
 
-/// Earlier questions, the person's own, with search. Shown only when there
-/// is at least one, or while searching.
+/// Earlier questions, the person's own, each with the day it was asked.
 struct HomeV2AskEarlier: View {
     let questions: [HomeV2AskEarlierPolicy.Question]
-    let hasQuestions: Bool
-    let isSearching: Bool
-    @Binding var query: String
     let onSelect: (HomeV2AskEarlierPolicy.Question) -> Void
-    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if hasQuestions {
-                HomeV2AskSectionTitle(text: HomeV2AskCopy.earlier)
-                    .padding(.bottom, HomeV2Tokens.Space.tight)
-            }
-            if isSearching {
-                searchField
-            }
-            if questions.isEmpty {
-                Text(hasQuestions ? HomeV2AskCopy.noMatches : HomeV2AskCopy.noQuestions)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .frame(minHeight: JovieTokens.minimumHitTarget)
-                    .accessibilityIdentifier("home_v2_ask_no_matches")
-            }
+            HomeV2AskSectionTitle(text: HomeV2AskCopy.earlier)
+                .padding(.bottom, HomeV2Tokens.Space.tight)
             ForEach(questions) { question in
-                Button {
-                    onSelect(question)
-                } label: {
-                    Text(question.text)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home_v2_ask_earlier_question")
+                HomeV2AskQuestionRow(question: question) { onSelect(question) }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_v2_ask_earlier")
-        .onAppear { if isSearching { isSearchFocused = true } }
-        .onChange(of: isSearching) { _, searching in
-            isSearchFocused = searching
-            if !searching { query = "" }
-        }
-    }
-
-    private var searchField: some View {
-        HStack(spacing: HomeV2Tokens.Space.tight) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                .accessibilityHidden(true)
-            TextField(HomeV2AskCopy.searchPrompt, text: $query)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .focused($isSearchFocused)
-                .submitLabel(.search)
-                .accessibilityIdentifier("home_v2_ask_search_field")
-        }
-        .padding(.horizontal, HomeV2Tokens.Space.row)
-        .frame(minHeight: JovieTokens.minimumHitTarget)
-        .background(HomeV2Tokens.Colors.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.bottom, HomeV2Tokens.Space.tight)
     }
 }
 
