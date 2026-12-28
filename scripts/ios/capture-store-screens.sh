@@ -52,6 +52,7 @@ SCREENS=(
 
 # UI test|screenshots it attaches
 WALKS=(
+  "LogYourBodyUITests/testPaywallFixtureShowsRestoreAndLogoutEscapePaths|paywall-your-page"
   "OnboardingGoldenPathUITests/testBodyScoreOnboardingGoldenPathReachesReveal|setup-weight first-run-manual-reveal"
   "OnboardingGoldenPathUITests/testWhyWeAskOpensFromItsWholeTargetAndCloses|setup-why-we-ask"
   "OnboardingGoldenPathUITests/testHeightKeypadRefusesAnImpossibleHeightAndRecovers|setup-profile-first setup-height-out-of-range setup-height"

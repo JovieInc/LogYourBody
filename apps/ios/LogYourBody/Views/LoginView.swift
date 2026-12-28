@@ -215,7 +215,12 @@ struct LoginView: View {
             AppServicePorts.analyticsTracker.track(event: "login_view")
             if CaptureState.name == "sign-in-opening" { isLoading = true }
             if CaptureState.name == "sign-in-failed" { failure = .notFinished }
-            if CaptureState.name == "sign-in-not-ready" { authManager.authProviderInitError = "Made-up outage" }
+            if CaptureState.name == "sign-in-not-ready" {
+                Task {
+                    try? await Task.sleep(for: .seconds(6))
+                    authManager.authProviderInitError = "Made-up outage"
+                }
+            }
         }
         .worldClassScreen(.signIn)
     }
