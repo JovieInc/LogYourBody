@@ -2968,6 +2968,32 @@ final class LogYourBodyUITests: XCTestCase {
         attachScreenshot(named: "progress-ffmi-share-restored-after-provenance", from: app)
     }
 
+    func testRecordTheCharts() throws {
+        let app = XCUIApplication()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybCaptureReadings"])
+        func read(_ chart: XCUIElement, from: CGFloat, to: CGFloat, speed: CGFloat) {
+            chart.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.45))
+                .press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.45)),
+                       withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: 0.9)
+        }
+        let today = app.descendants(matching: .any)["home_v2_today_chart"]
+        XCTAssertTrue(today.waitForExistence(timeout: 40))
+        read(today, from: 0.9, to: 0.2, speed: 110)
+        app.buttons["home_v2_body_fat_graphic"].tap()
+        let weight = app.buttons["home_v2_progress_tab_weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 10))
+        weight.tap()
+        app.buttons["home_v2_range_3M"].tap()
+        let chart = app.descendants(matching: .any)["home_v2_trend_chart"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        read(chart, from: 0.9, to: 0.2, speed: 90)
+        read(chart, from: 0.3, to: 0.7, speed: 60)
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.4)
+        attachScreenshot(named: "charts-recorded", from: app)
+    }
+
     func testHomeV2ProgressIsOneMetricWorkspace() throws {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
