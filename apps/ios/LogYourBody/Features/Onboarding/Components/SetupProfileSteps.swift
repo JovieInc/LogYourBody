@@ -114,7 +114,7 @@ struct SetupChartStep: View {
             ForEach(BiologicalSex.allCases) { sex in
                 SetupChoiceRow(title: sex.description, identifier: "setup_chart_\(sex.rawValue)") { onChoose(sex) }
             }
-            SetupChoiceRow(title: SetupCopy.skip, identifier: "setup_chart_skip") { onChoose(nil) }
+            SetupChoiceRow(title: SetupCopy.skip, showsChevron: false, identifier: "setup_chart_skip") { onChoose(nil) }
         }
     }
 }

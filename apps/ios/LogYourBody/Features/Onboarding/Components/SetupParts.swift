@@ -141,7 +141,6 @@ struct SetupBigNumber: View {
         HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.tight / 2) {
             Text(model.text.isEmpty ? "0" : model.text)
                 .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: model.size).weight(.semibold))
-                .monospacedDigit()
                 .kerning(-model.size * 0.03)
                 .foregroundStyle(model.text.isEmpty ? HomeV2Tokens.Colors.tertiary : model.ink)
             if let unit = model.unit {
@@ -254,8 +253,10 @@ struct SetupTextField: View {
 }
 
 /// A choice that opens the next screen: a glyph, its words and a chevron.
+/// Skipping isn't an answer, so it has no chevron.
 struct SetupChoiceRow: View {
     let title: String
+    var showsChevron = true
     var systemImage: String?
     let identifier: String
     let action: () -> Void
@@ -275,9 +276,11 @@ struct SetupChoiceRow: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: HomeV2Tokens.Space.tight)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: HomeV2Tokens.TypeSize.caption, weight: .regular))
-                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: HomeV2Tokens.TypeSize.caption, weight: .regular))
+                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                }
             }
             .padding(.horizontal, HomeV2Tokens.Space.inset)
             .frame(maxWidth: .infinity, minHeight: HomeV2Tokens.rowHeight)

@@ -103,6 +103,7 @@ struct PaywallWords: View {
     let title: String
     let detail: String
     let detailIdentifier: String
+    @ScaledMetric(relativeTo: .subheadline) private var detailWidth = SetupLayout.detailWidth
 
     var body: some View {
         VStack(spacing: HomeV2Tokens.Space.tight / 2) {
@@ -117,6 +118,7 @@ struct PaywallWords: View {
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: detailWidth)
                 .padding(.horizontal, HomeV2Tokens.Space.row)
                 .accessibilityIdentifier(detailIdentifier)
         }
