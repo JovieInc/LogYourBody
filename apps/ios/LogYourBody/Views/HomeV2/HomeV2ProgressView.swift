@@ -158,6 +158,7 @@ enum HomeV2ProgressPolicy {
 struct HomeV2ProgressView: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var metric: HomeV2ProgressMetric
     @Binding var range: TimeRange
     let input: ProgressInput
@@ -169,6 +170,8 @@ struct HomeV2ProgressView: View {
 
     @State private var periods = [HomeV2ProgressMetric: ProgressPeriod]()
     @State private var selection: Int?
+    /// The reading the finger has come to rest on. Everything but the number waits for it.
+    @State private var settled: ProgressPoint?
     @State private var showsMetricShare = false
     @State private var showsProvenance = false
     @State private var showsReadings = false
@@ -189,7 +192,7 @@ struct HomeV2ProgressView: View {
         return period.points[selection]
     }
     private var provenance: HomeV2ProvenanceDetail? {
-        guard let period, let point = focus ?? period.current else { return nil }
+        guard let period, let point = settled ?? period.current else { return nil }
         return period.provenance(point)
     }
     private var payload: BodyScoreSharePayload? {
@@ -239,8 +242,12 @@ struct HomeV2ProgressView: View {
         .task(id: request) { await load() }
         .task(id: focus?.id) {
             guard let focus, let period else { return }
+            try? await Task.sleep(for: HomeV2ChartGuide.rest)
+            guard !Task.isCancelled else { return }
             let snapshot = await Task.detached { period.snapshot(focus) }.value
-            if !Task.isCancelled { focusedSnapshot = snapshot }
+            guard !Task.isCancelled else { return }
+            focusedSnapshot = snapshot
+            withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { settled = focus }
         }
         .sheet(isPresented: $showsProvenance) {
             if let provenance { HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance) }
@@ -266,8 +273,7 @@ struct HomeV2ProgressView: View {
                 try await input.prepare(range: range, now: Date())
             }.value
             guard !Task.isCancelled, key == request else { return }
-            selection = nil
-            focusedSnapshot = nil
+            forgetReading()
             periods = result
             loadedSystem = input.system
         } catch {
@@ -275,12 +281,18 @@ struct HomeV2ProgressView: View {
         }
     }
 
+    private func forgetReading() {
+        selection = nil
+        settled = nil
+        focusedSnapshot = nil
+    }
+
     private var header: some View {
         HomeV2ScreenHeader(title: HomeV2ProgressCopy.title) {
             HomeV2HeaderIconButton(systemImage: "arrow.left", label: HomeV2AskCopy.back,
                                    identifier: "home_v2_progress_back", action: back)
         } trailing: {
-            if payload != nil && !showsProvenance {
+            if payload != nil || focus != nil, !showsProvenance {
                 HomeV2HeaderIconButton(systemImage: "square.and.arrow.up", label: "Share \(metric.title)",
                                        identifier: "home_v2_progress_share") { showsMetricShare = true }
             }
@@ -298,8 +310,7 @@ struct HomeV2ProgressView: View {
         return layout {
             ForEach(HomeV2ProgressMetric.allCases) { item in
                 Button {
-                    selection = nil
-                    focusedSnapshot = nil
+                    forgetReading()
                     metric = item
                     HapticManager.shared.selection()
                 } label: {
@@ -319,61 +330,45 @@ struct HomeV2ProgressView: View {
     }
 
     private func content(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
-        let comparison = period.comparison(focus)
-        return VStack(alignment: .leading, spacing: 0) {
-            number(period, point: point)
-            Text(comparison).font(.subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .accessibilityIdentifier("home_v2_progress_delta")
+        VStack(alignment: .leading, spacing: 0) {
+            ProgressHeadline(period: period, point: point, focus: focus, isMoving: focus?.id != settled?.id)
             ProgressGraph(period: period, selection: Binding(get: { selection }, set: {
                 if selection != $0 { focusedSnapshot = nil; selection = $0 }
-            }))
+            }), onRelease: {
+                withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
+            })
             .id(metric).padding(.horizontal, -20).padding(.top, 20)
-            if let card = focus == nil ? period.card : focusedSnapshot, input.truth {
+            if let card = period.card, input.truth {
                 Text(observationNote(card, averaged: metric == .weight && !period.plot.sparse))
                     .font(.footnote).foregroundStyle(HomeV2Tokens.Colors.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("home_v2_progress_observation_context")
+                    .opacity(focus == nil ? 1 : 0)
             }
             ProgressRanges(range: $range).padding(.vertical, 4)
-            if let focus {
-                heading(focus.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                row(period.source(focus), focus.date.formatted(date: .omitted, time: .shortened))
-            } else if period.plot.sparse {
-                sparse(period)
-                if let provenance {
-                    sourceButton(provenance.chip).frame(minHeight: 44).foregroundStyle(.gray)
+            Group {
+                if period.plot.sparse {
+                    sparse(period)
+                    if let provenance { sourceButton(provenance.chip).frame(minHeight: 44).foregroundStyle(.gray) }
+                } else {
+                    details(period, point: period.current ?? point)
                 }
-            } else {
-                details(period, point: point)
             }
+            .modifier(ProgressReadingRest(isResting: settled == nil) {
+                if let settled {
+                    heading(settled.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                    row(period.source(settled), settled.date.formatted(date: .omitted, time: .shortened))
+                }
+            })
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
     }
 
-    private func number(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(period.value(point))
-                .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: 84).weight(.semibold))
-                .kerning(-2.5).lineLimit(1).minimumScaleFactor(0.2)
-                .accessibilityHint("\(metric.title), \(period.summary.range.accessibilityLabel)")
-                .accessibilityIdentifier("home_v2_progress_value")
-            if !period.unit.isEmpty {
-                Text(period.unit)
-                    .font(HomeV2Tokens.Editor.display(
-                        size: metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
-                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                    .lineLimit(1).minimumScaleFactor(0.5)
-            }
-        }
-        .padding(.top, 12)
-    }
-
     /// Nothing in this range: the last reading stays up, and one press goes to where the rest are.
     private func quiet(_ period: ProgressPeriod, last: ProgressPoint) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            number(period, point: last)
+            ProgressNumber(period: period, point: last)
             Text(HomeV2ProgressCopy.lastOne(last.date)).font(.subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .accessibilityIdentifier("home_v2_progress_delta")

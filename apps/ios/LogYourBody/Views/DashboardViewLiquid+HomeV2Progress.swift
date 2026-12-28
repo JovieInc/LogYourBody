@@ -300,6 +300,8 @@ struct ProgressPlot {
     let ticks: [Tick]
     let low: ProgressPoint?
     let points: [ProgressPoint]
+    /// The low and the newest reading: always within reach, and felt a little more. Steps have no low to look for.
+    let landmarks: [Int]
     var positions: [CGPoint] = []
     var runs: [Run] = []
     var links = Path()
@@ -335,6 +337,8 @@ struct ProgressPlot {
         average = data.reduce(0) { $0 + $1.value } / Double(max(1, data.count))
         low = data.min { $0.value < $1.value }
         best = data.max { $0.value < $1.value }
+        let lowest = metric == .steps ? nil : data.indices.min { data[$0].value < data[$1].value }
+        landmarks = [lowest, data.indices.last].compactMap { $0 }
         ticks = Self.ticks(from: domain.lowerBound, to: domain.upperBound, calendar: calendar)
         guard let low, let best else { return }
         let duration = domain.upperBound.timeIntervalSince(domain.lowerBound)
@@ -418,18 +422,5 @@ struct ProgressPlot {
         area.addLine(to: CGPoint(x: a.x, y: 206))
         area.closeSubpath()
         runs.append(Run(line: line, fill: area, left: a.x, right: b.x))
-    }
-
-    func selection(at x: CGFloat) -> Int? {
-        guard let first = positions.first, let last = positions.last,
-              x >= first.x - 8, x <= last.x + 8,
-              !gaps.contains(where: { x > $0.lowerBound && x < $0.upperBound }) else { return nil }
-        var lo = 0
-        var hi = positions.count - 1
-        while lo < hi {
-            let mid = (lo + hi) / 2
-            if positions[mid].x < x { lo = mid + 1 } else { hi = mid }
-        }
-        return lo > 0 && x - positions[lo - 1].x < positions[lo].x - x ? lo - 1 : lo
     }
 }

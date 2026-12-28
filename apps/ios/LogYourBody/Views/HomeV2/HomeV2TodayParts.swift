@@ -133,23 +133,29 @@ struct HomeV2TodayChart: View {
     var showsAxis = true
     @Binding var scrubIndex: Int?
     let onOpenDay: (Date) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var haptics = HomeV2ChartHaptics()
 
     private var plotInset: CGFloat { HomeV2Tokens.Space.inset }
 
     var body: some View {
         HomeV2TrendLine(
             model: model, accent: accent, height: height, trailingInset: plotInset,
-            showsAxis: showsAxis, accessibilityLabel: HomeV2TodayCopy.chartLabel(title)
+            showsAxis: showsAxis, picked: picked, accessibilityLabel: HomeV2TodayCopy.chartLabel(title)
         )
         .overlay(alignment: .top) {
             GeometryReader { geometry in
                 ZStack(alignment: .topLeading) {
-                    marker(in: geometry.size)
+                    HomeV2ChartGuide(point: guidePoint(in: geometry.size))
                     Color.clear
                         .contentShape(Rectangle())
-                        .gesture(HomeV2TodayChartScrub(
-                            onChange: { scrub(at: $0, width: geometry.size.width) },
-                            onEnd: { scrubIndex = nil }
+                        .modifier(HomeV2ChartTouch(
+                            onMove: { scrub(at: $0, width: geometry.size.width) },
+                            onEnd: {
+                                withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) {
+                                    scrubIndex = nil
+                                }
+                            }
                         ))
                         .simultaneousGesture(SpatialTapGesture().onEnded { value in
                             open(at: value.location.x, width: geometry.size.width)
@@ -176,18 +182,16 @@ struct HomeV2TodayChart: View {
         .accessibilityIdentifier("home_v2_today_chart")
     }
 
-    @ViewBuilder
-    private func marker(in size: CGSize) -> some View {
-        if let scrubIndex, let unitPoint = point(at: scrubIndex) {
-            let frame = CGRect(x: 0, y: 0, width: max(size.width - plotInset, 0), height: size.height)
-            let center = HomeV2TrendLineStyle.point(unitPoint, in: frame)
-            Circle()
-                .strokeBorder(HomeV2Tokens.Colors.ink, lineWidth: 2)
-                .background(Circle().fill(HomeV2Tokens.Colors.canvas))
-                .frame(width: HomeV2TodayLayout.scrubDot, height: HomeV2TodayLayout.scrubDot)
-                .position(center)
-                .allowsHitTesting(false)
-        }
+    private func guidePoint(in size: CGSize) -> CGPoint? {
+        guard let scrubIndex, let unitPoint = point(at: scrubIndex) else { return nil }
+        let frame = CGRect(x: 0, y: 0, width: max(size.width - plotInset, 0), height: size.height)
+        return HomeV2TrendLineStyle.point(unitPoint, in: frame)
+    }
+
+    /// The day under the finger, written on the axis in place of the dates it covers.
+    private var picked: HomeV2TrendLineModel.AxisLabel? {
+        guard let scrubIndex, let reading = reading(at: scrubIndex), let point = point(at: scrubIndex) else { return nil }
+        return .init(position: point.x, text: reading.date.formatted(.dateTime.month(.abbreviated).day()))
     }
 
     private var spokenValue: String {
@@ -206,24 +210,25 @@ struct HomeV2TodayChart: View {
         return model.segments.indices.contains(segment) ? model.segments[segment].end : nil
     }
 
-    private func nearestIndex(to x: CGFloat, width: CGFloat) -> Int? {
+    private func positions(width: CGFloat) -> [CGFloat] {
         let plotWidth = max(width - plotInset, 1)
-        let fraction = min(max(x / plotWidth, 0), 1)
-        let count = min(readings.count, model.segments.count + 1)
-        guard count > 0 else { return nil }
-        return (0..<count).min { lhs, rhs in
-            abs((point(at: lhs)?.x ?? 0) - fraction) < abs((point(at: rhs)?.x ?? 0) - fraction)
-        }
+        return (0..<min(readings.count, model.segments.count + 1)).map { (point(at: $0)?.x ?? 0) * plotWidth }
     }
 
     private func scrub(at x: CGFloat, width: CGFloat) {
-        guard let index = nearestIndex(to: x, width: width), index != scrubIndex else { return }
+        let positions = positions(width: width)
+        let landmarks = [positions.count - 1, readings.indices.min { readings[$0].value < readings[$1].value } ?? 0]
+        let stops = HomeV2ChartStops.stops(positions, keep: landmarks)
+        guard let index = HomeV2ChartStops.nearest(to: x, positions: positions, stops: stops, current: scrubIndex),
+              index != scrubIndex else { return }
         scrubIndex = index
-        HapticManager.shared.selection()
+        haptics.land(isLandmark: landmarks.contains(index))
     }
 
     private func open(at x: CGFloat, width: CGFloat) {
-        guard let index = nearestIndex(to: x, width: width), let reading = reading(at: index) else { return }
+        let positions = positions(width: width)
+        guard let index = positions.indices.min(by: { abs(positions[$0] - x) < abs(positions[$1] - x) }),
+              let reading = reading(at: index) else { return }
         onOpenDay(reading.date)
     }
 }
@@ -236,44 +241,12 @@ enum HomeV2TodayLayout {
     static let photoLoadWidth: CGFloat = 400
     static let photoChartHeight: CGFloat = 44
     static let backdropChartHeight: CGFloat = 100
-    static let scrubDot: CGFloat = 12
     static let brandNewTitle: CGFloat = 40
     static let firstNumberSize: CGFloat = 24
     static let firstNumberWidth: CGFloat = 300
     static let captionTop: CGFloat = 28
     static let chartTop: CGFloat = 28
     static let rowsTop: CGFloat = 20
-}
-
-/// Rejects vertical intent before recognizing so the page still scrolls.
-private struct HomeV2TodayChartScrub: UIGestureRecognizerRepresentable {
-    let onChange: (CGFloat) -> Void
-    let onEnd: () -> Void
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
-        recognizer.maximumNumberOfTouches = 1
-        recognizer.delegate = context.coordinator
-        return recognizer
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        switch recognizer.state {
-        case .began, .changed: onChange(context.converter.localLocation.x)
-        case .ended, .cancelled, .failed: onEnd()
-        default: break
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
-            let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y)
-        }
-    }
 }
 
 /// A real tap recognizer fails on a hold or drag, so holding the photo never opens it.
