@@ -72,7 +72,7 @@ struct BodyScoreHookView: View {
                 otherWays
             }
         } footer: {
-            SetupActionBar(main: mainAction, isCovered: scan.failure != nil)
+            SetupActionBar(main: mainAction)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("body_score_onboarding_hook_footer")
         }

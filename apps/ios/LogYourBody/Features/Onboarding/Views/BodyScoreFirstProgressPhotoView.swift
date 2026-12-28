@@ -68,8 +68,7 @@ struct BodyScoreFirstProgressPhotoView: View {
                 main: SetupAction(
                     title: SetupCopy.takePhoto, isEnabled: !actionState.disablesActions,
                     identifier: "onboarding_first_photo_add_button"
-                ) { Task { await openPhotoSheet() } },
-                isCovered: failure != nil
+                ) { Task { await openPhotoSheet() } }
             )
         }
         .task {

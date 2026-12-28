@@ -107,8 +107,7 @@ struct BodyScoreManualWeightView: View {
                     ) {
                         viewModel.commitWeightEntry()
                         viewModel.goToNextStep()
-                    },
-                    isCovered: showsReasons
+                    }
                 )
             }
         }
