@@ -30,7 +30,9 @@ extension UITestFixtureIsolation {
             result.append(clashFixtureMetricID)
         }
         if arguments.contains("-lybCaptureReadings") {
-            for reading in captureReadings(userId: userId, now: now) {
+            let readings = captureReadings(userId: userId, now: now)
+            try await removeBodyMetrics(ids: readings.map(\.id))
+            for reading in readings {
                 try await CoreDataManager.shared.saveBodyMetricsAndWait(reading, userId: userId, markAsSynced: true)
                 result.append(reading.id)
             }
