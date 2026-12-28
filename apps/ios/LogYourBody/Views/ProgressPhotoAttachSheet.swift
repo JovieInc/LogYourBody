@@ -16,6 +16,9 @@ struct ProgressPhotoAttachSheet: View {
     var previousPhotoURL: String?
     let onComplete: () async -> Void
     var onCheckInSaved: (WeeklyPhotoSaveOutcome) -> Void = { _ in }
+    /// True while the last try to save didn't work, so whoever opened the
+    /// sheet can say so once it closes.
+    var onFailureChange: (Bool) -> Void = { _ in }
 
     @State var presentationOwner: AuthManager.ProfileSessionOwnership?
     @State var selectedImage: UIImage?
@@ -143,6 +146,7 @@ struct ProgressPhotoAttachSheet: View {
             }
             .onChange(of: attachStatus) { status in
                 announceStatusChange(status)
+                if case .failed = status { onFailureChange(true) } else { onFailureChange(false) }
             }
         }
         .nativeSheetChrome(for: .progressPhotoAttach, detent: $sheetDetent)

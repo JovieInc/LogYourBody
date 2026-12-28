@@ -26,17 +26,17 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         XCTAssertNil(ManualWeightEntryPolicy.validationError(for: "", unit: .pounds))
         XCTAssertEqual(
             ManualWeightEntryPolicy.validationError(for: "abc", unit: .pounds),
-            "Enter a valid number."
+            "Enter a number"
         )
         XCTAssertEqual(
             ManualWeightEntryPolicy.validationError(for: "69.9", unit: .pounds),
-            "Enter at least 70 lbs (about 32 kg)."
+            "Enter 70 lb or more"
         )
         XCTAssertNil(ManualWeightEntryPolicy.validationError(for: "70", unit: .pounds))
         // 31.7 kg ≈ 69.9 lbs (blocked); 31.8 kg ≈ 70.1 lbs (allowed).
         XCTAssertEqual(
             ManualWeightEntryPolicy.validationError(for: "31.7", unit: .kilograms),
-            "Enter at least 32 kg (about 70 lbs)."
+            "Enter 32 kg or more"
         )
         XCTAssertNil(ManualWeightEntryPolicy.validationError(for: "31.8", unit: .kilograms))
     }
@@ -66,12 +66,12 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
     func testWeightValidationRejectsNonfiniteNumbersAndUnitConversionOverflow() {
         for unit in WeightUnit.allCases {
             for text in ["inf", "-inf", "nan", "1e309"] {
-                XCTAssertEqual(ManualWeightEntryPolicy.validationError(for: text, unit: unit), "Enter a valid number.")
+                XCTAssertEqual(ManualWeightEntryPolicy.validationError(for: text, unit: unit), "Enter a number")
             }
         }
         XCTAssertEqual(
             ManualWeightEntryPolicy.validationError(for: "1e308", unit: .kilograms),
-            "Enter a valid number."
+            "Enter a number"
         )
     }
 
@@ -94,11 +94,11 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
 
     func testBodyFatValidationErrorEnforcesPlausibleBand() {
         XCTAssertNil(BodyFatEntryPolicy.validationError(for: ""))
-        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "abc"), "Enter a valid percentage.")
-        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "3.9"), "Enter a body fat between 4–60%.")
+        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "abc"), "Enter a number from 4 to 60")
+        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "3.9"), "Enter a number from 4 to 60")
         XCTAssertNil(BodyFatEntryPolicy.validationError(for: "4"))
         XCTAssertNil(BodyFatEntryPolicy.validationError(for: "60"))
-        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "60.1"), "Enter a body fat between 4–60%.")
+        XCTAssertEqual(BodyFatEntryPolicy.validationError(for: "60.1"), "Enter a number from 4 to 60")
     }
 
     // MARK: - Profile details (BodyScoreProfileDetailsView)
@@ -178,7 +178,8 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         }
 
         XCTAssertFalse(canContinue(.firstName, firstName: " "))
-        XCTAssertTrue(canContinue(.firstName))
+        XCTAssertTrue(canContinue(.firstName, lastName: ""), "The last name can stay empty")
+        XCTAssertFalse(canContinue(.firstName, yearsAgo: 15), "The birthday shares the name's screen")
         XCTAssertFalse(canContinue(.lastName, lastName: ""))
         XCTAssertTrue(canContinue(.lastName))
         XCTAssertTrue(canContinue(.dateOfBirth, lastName: ""), "The last name is never required")
@@ -212,7 +213,7 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         )
         XCTAssertEqual(
             OnboardingTerminalStepPolicy.durableSaveErrorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
         XCTAssertEqual(
             WorldClassScreen.firstProgressPhoto.accessibilityIdentifier,

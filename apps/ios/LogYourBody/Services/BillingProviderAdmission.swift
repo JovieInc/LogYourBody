@@ -78,6 +78,7 @@ extension RevenueCatManager {
         case .started(let task):
             isPurchasing = true
             errorMessage = nil
+            billingProblem = nil
             InteractionSignpost.emitPurchaseAdmit()
             return await task.value
         }
@@ -98,6 +99,7 @@ extension RevenueCatManager {
         case .started(let task):
             isPurchasing = true
             errorMessage = nil
+            billingProblem = nil
             InteractionSignpost.emitPurchaseAdmit()
             return await task.value
         }
@@ -126,6 +128,7 @@ extension RevenueCatManager {
             isPurchasing = false
 
             if verifiesOutcome && !isSubscribed {
+                billingProblem = .notActive
                 errorMessage = "Your subscription is not active yet. "
                     + "Try Restore Purchases, or contact support if you were charged."
                 return false
@@ -148,6 +151,7 @@ extension RevenueCatManager {
                 )
             }
             isPurchasing = false
+            billingProblem = PaywallProblem.purchase(error, isOnline: RealtimeSyncManager.shared.isOnline)
             switch error {
             case .purchaseCancelled:
                 break
@@ -177,6 +181,7 @@ extension RevenueCatManager {
             )
             isPurchasing = false
             errorMessage = "An unexpected error occurred"
+            billingProblem = PaywallProblem.purchase(.unexpected(""), isOnline: RealtimeSyncManager.shared.isOnline)
             return false
         }
     }
@@ -185,6 +190,7 @@ extension RevenueCatManager {
         guard isConfigured else {
             isPurchasing = false
             errorMessage = "Service not ready. Please try again."
+            billingProblem = .restoreOffline
             return false
         }
 
@@ -205,6 +211,7 @@ extension RevenueCatManager {
                 return true
             }
             errorMessage = "No active subscriptions found"
+            billingProblem = .nothingToRestore
             return false
         } catch {
             guard ownsBillingSession(ownership), !Task.isCancelled else {
@@ -222,6 +229,7 @@ extension RevenueCatManager {
             )
             isPurchasing = false
             errorMessage = "Failed to restore purchases"
+            billingProblem = .restoreOffline
             return false
         }
     }

@@ -9,9 +9,6 @@ enum LaunchPromiseCopy {
     static let explanation =
         "Set an outcome and a date. LogYourBody follows your photos and measurements, spots drift, and gives you one next action."
     static let framing = "Dates guide the plan. They do not guarantee a result."
-
-    @MainActor
-    static var nativeHeadline: String { DatedOutcomeEntry.isEnabled() ? datedOutcomePromise : headline }
 }
 
 enum DatedOutcomeEntry {

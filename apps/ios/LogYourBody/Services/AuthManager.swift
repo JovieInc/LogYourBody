@@ -1169,11 +1169,6 @@ final class AuthManager: NSObject, ObservableObject {
         await logout()
     }
 
-    func loginErrorMessage(for error: Error) -> String {
-        if error is KeychainError { return "Couldn’t save your sign-in. Unlock your device and try again." }
-        return (error as? LocalizedError)?.errorDescription ?? "Sign in failed. Please try again."
-    }
-
     #if DEBUG
     func applySignedOutUITestFixture() {
         authSession = nil

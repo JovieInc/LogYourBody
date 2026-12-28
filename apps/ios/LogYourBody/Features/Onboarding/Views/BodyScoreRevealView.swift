@@ -135,9 +135,6 @@ struct FatVsMuscleSummary: Equatable {
 @MainActor
 struct BodyScoreRevealView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.theme)
-    private var theme
-
     @Environment(\.accessibilityReduceMotion)
     private var reduceMotion
 
@@ -151,66 +148,7 @@ struct BodyScoreRevealView: View {
     var body: some View {
         Group {
             if let summary = FatVsMuscleSummary(input: viewModel.bodyScoreInput) {
-                OnboardingPageTemplate(
-                    title: "Here’s your fat vs lean mass.",
-                    subtitle: "Calculated from weight and body fat. Lean mass includes more than muscle.",
-                    showsBackButton: false,
-                    progress: viewModel.progress(for: .bodyScore),
-                    screen: .bodyScoreReveal
-                ) {
-                    VStack(spacing: 20) {
-                        massRow(summary: summary)
-                            .scaleEffect(isRevealed ? 1 : 0.94)
-                            .opacity(isRevealed ? 1 : 0)
-                            .animation(reduceMotion ? nil : theme.animation.spring, value: isRevealed)
-                            .accessibilityFocused($summaryFocused)
-                            .onScrollVisibilityChange(threshold: 0.5) { visible in
-                                summaryIsVisible = visible
-                                if revealFinished { recordImpression() }
-                            }
-
-                        compositionBar(summary: summary)
-                            .opacity(isRevealed ? 1 : 0)
-                            .animation(reduceMotion ? nil : theme.animation.fast.delay(0.1), value: isRevealed)
-
-                        if let changeText {
-                            changeLine(changeText)
-                                .opacity(isRevealed ? 1 : 0)
-                                .animation(reduceMotion ? nil : theme.animation.fast.delay(0.12), value: isRevealed)
-                        }
-
-                        sourceLine(summary: summary)
-                            .opacity(isRevealed ? 1 : 0)
-                            .animation(reduceMotion ? nil : theme.animation.fast.delay(0.15), value: isRevealed)
-                    }
-                    .onAppear {
-                        triggerRevealFeedback()
-                    }
-                    .onDisappear { summaryIsVisible = false }
-                } footer: {
-                    VStack(spacing: 12) {
-                        Button("Continue") {
-                            #if DEBUG
-                            BodyScoreRevealTransitionDiagnostic.record(
-                                "continue.begin step=\(viewModel.currentStep.rawValue) " +
-                                "authenticatedEmail=\(viewModel.hasAuthenticatedAccountEmail)"
-                            )
-                            #endif
-                            viewModel.goToNextStep()
-                            #if DEBUG
-                            BodyScoreRevealTransitionDiagnostic.record(
-                                "continue.return step=\(viewModel.currentStep.rawValue)"
-                            )
-                            #endif
-                        }
-                        .buttonStyle(OnboardingPrimaryButtonStyle())
-                        .accessibilityIdentifier("body_score_reveal_continue_button")
-
-                        OnboardingTextButton(title: "Edit my numbers") {
-                            viewModel.goBack()
-                        }
-                    }
-                }
+                reveal(summary)
             } else {
                 BodyScoreLoadingView(viewModel: viewModel)
             }
@@ -230,103 +168,72 @@ struct BodyScoreRevealView: View {
         #endif
     }
 
-    private var changeText: String? {
+    private func reveal(_ summary: FatVsMuscleSummary) -> some View {
+        SetupScreen(
+            progress: viewModel.progress(for: .bodyScore), onBack: viewModel.goBack, screen: .bodyScoreReveal
+        ) {
+            SetupBackdrop(picture: .formLow)
+        } content: {
+            SetupSplit(summary: summary, comparison: comparison)
+                .scaleEffect(isRevealed ? 1 : 0.98, anchor: .leading)
+                .opacity(isRevealed ? 1 : 0)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenSummary(summary))
+                .accessibilityIdentifier("body_score_reveal_fat_vs_muscle")
+                .accessibilityFocused($summaryFocused)
+                .onScrollVisibilityChange(threshold: 0.5) { visible in
+                    summaryIsVisible = visible
+                    if revealFinished { recordImpression() }
+                }
+                .onAppear { triggerRevealFeedback() }
+                .onDisappear { summaryIsVisible = false }
+        } footer: {
+            SetupActionBar(
+                quiet: SetupAction(
+                    title: SetupCopy.changeNumbers, identifier: "body_score_reveal_change_button",
+                    action: viewModel.changeNumbers
+                ),
+                main: SetupAction(
+                    title: SetupCopy.next, identifier: "body_score_reveal_continue_button", action: moveOn
+                )
+            )
+        }
+    }
+
+    private var comparison: ScanComparison? {
         viewModel.scanImport.flatMap {
+            ScanComparison(scanImport: $0, system: viewModel.bodyScoreInput.measurementPreference)
+        }
+    }
+
+    private func spokenSummary(_ summary: FatVsMuscleSummary) -> String {
+        let change = viewModel.scanImport.flatMap {
             ScanChangePolicy.changeText(for: $0, system: viewModel.bodyScoreInput.measurementPreference)
         }
+        return [summary.accessibilityLabel, change].compactMap(\.self).joined(separator: " ")
     }
 
-    private func changeLine(_ text: String) -> some View {
-        OnboardingCard {
-            Text(text)
-                .font(OnboardingTypography.body)
-                .foregroundStyle(theme.colors.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityIdentifier("body_score_reveal_scan_change")
-    }
-
-    private func massRow(summary: FatVsMuscleSummary) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            massColumn(label: "Fat", value: summary.fatText, unit: summary.unitText, tint: theme.colors.accentPink)
-            massColumn(label: "Lean mass", value: summary.leanText, unit: summary.unitText, tint: theme.colors.info)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary.accessibilityLabel)
-        .accessibilityIdentifier("body_score_reveal_fat_vs_muscle")
-    }
-
-    private func massColumn(label: String, value: String, unit: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label {
-                Text(label)
-            } icon: {
-                Circle().fill(tint).frame(width: 8, height: 8)
-            }
-            .font(theme.typography.labelMedium)
-            .foregroundStyle(theme.colors.textSecondary)
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value)
-                    .font(theme.typography.displayLarge)
-                    .monospacedDigit()
-                    .foregroundStyle(theme.colors.text)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                Text(unit)
-                    .font(theme.typography.labelLarge)
-                    .foregroundStyle(theme.colors.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func compositionBar(summary: FatVsMuscleSummary) -> some View {
-        GeometryReader { proxy in
-            HStack(spacing: 2) {
-                Capsule(style: .continuous)
-                    .fill(theme.colors.accentPink)
-                    .frame(width: max(proxy.size.width * summary.fatFraction - 1, 4))
-                Capsule(style: .continuous)
-                    .fill(theme.colors.info)
-            }
-        }
-        .frame(height: 10)
-        .accessibilityHidden(true)
-    }
-
-    private func sourceLine(summary: FatVsMuscleSummary) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "info.circle")
-                .foregroundStyle(theme.colors.textSecondary)
-            Text("\(summary.bodyFatPercentText) body fat. \(summary.sourceText).")
-                .font(OnboardingTypography.caption)
-                .foregroundStyle(theme.colors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("body_score_reveal_source")
+    private func moveOn() {
+        #if DEBUG
+        BodyScoreRevealTransitionDiagnostic.record(
+            "continue.begin step=\(viewModel.currentStep.rawValue) " +
+            "authenticatedEmail=\(viewModel.hasAuthenticatedAccountEmail)"
+        )
+        #endif
+        viewModel.goToNextStep()
+        #if DEBUG
+        BodyScoreRevealTransitionDiagnostic.record("continue.return step=\(viewModel.currentStep.rawValue)")
+        #endif
     }
 
     private func triggerRevealFeedback() {
-        if reduceMotion {
+        withAnimation(
+            reduceMotion ? nil : .easeOut(duration: SetupSplitLayout.revealDuration), completionCriteria: .removed
+        ) {
             isRevealed = true
-            DispatchQueue.main.async {
-                revealFinished = true
-                recordImpression()
-            }
-        } else {
-            withAnimation(theme.animation.spring, completionCriteria: .removed) {
-                isRevealed = true
-            } completion: {
-                revealFinished = true
-                recordImpression()
-            }
-        }
-        DispatchQueue.main.async {
+        } completion: {
+            revealFinished = true
+            recordImpression()
             summaryFocused = true
         }
         HapticManager.shared.successAction()
@@ -337,6 +244,125 @@ struct BodyScoreRevealView: View {
             summaryIsVisible: summaryIsVisible && FatVsMuscleSummary(input: viewModel.bodyScoreInput) != nil,
             sceneIsActive: scenePhase == .active,
             tracker: analyticsTracker
+        )
+    }
+}
+
+private enum SetupSplitLayout {
+    static let revealDuration: Double = 0.25
+    static let barHeight: CGFloat = 12
+    static let barRadius: CGFloat = 4
+    static let weightUnitRatio: CGFloat = 0.27
+    static let restSize: CGFloat = 48
+    static let restUnitRatio: CGFloat = 0.46
+    static let restInk: Double = 0.84
+    static let restFill: Double = 0.42
+    static let earlierFill: Double = 0.42
+    static let block: CGFloat = 32
+    static let dayWidth: CGFloat = 56
+}
+
+/// Fat in large type and everything else under it. With an earlier scan, two
+/// bars show the change instead of the split.
+private struct SetupSplit: View {
+    let summary: FatVsMuscleSummary
+    let comparison: ScanComparison?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SetupSplitLayout.block) {
+            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
+                caption(SetupCopy.fat)
+                SetupBigNumber(model: SetupNumberModel(
+                    text: summary.fatText, unit: summary.unitText, unitRatio: SetupSplitLayout.weightUnitRatio
+                ))
+                if let comparison { caption(comparison.fatChange) }
+            }
+            if let comparison {
+                VStack(spacing: HomeV2Tokens.Space.row) {
+                    ForEach(comparison.bars) { bar in
+                        scanBar(bar, unit: comparison.unit)
+                    }
+                }
+            } else {
+                splitBar
+            }
+            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
+                caption(SetupCopy.everythingElse)
+                SetupBigNumber(model: SetupNumberModel(
+                    text: summary.leanText,
+                    unit: summary.unitText,
+                    size: SetupSplitLayout.restSize,
+                    unitRatio: SetupSplitLayout.restUnitRatio,
+                    ink: HomeV2Tokens.Colors.ink.opacity(SetupSplitLayout.restInk)
+                ))
+                if let comparison { caption(comparison.leanChange) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+        .padding(.top, HomeV2Tokens.Space.heroTop)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+            .foregroundStyle(HomeV2Tokens.Colors.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var splitBar: some View {
+        SetupShareLayout(share: summary.fatFraction, gap: 2) {
+            UnevenRoundedRectangle(
+                topLeadingRadius: SetupSplitLayout.barHeight / 2, bottomLeadingRadius: SetupSplitLayout.barHeight / 2,
+                bottomTrailingRadius: 2, topTrailingRadius: 2
+            )
+            .fill(HomeV2Tokens.Metric.bodyFat)
+            UnevenRoundedRectangle(
+                topLeadingRadius: 2, bottomLeadingRadius: 2,
+                bottomTrailingRadius: SetupSplitLayout.barHeight / 2, topTrailingRadius: SetupSplitLayout.barHeight / 2
+            )
+            .fill(HomeV2Tokens.Colors.tertiary.opacity(SetupSplitLayout.restFill))
+        }
+        .frame(height: SetupSplitLayout.barHeight)
+    }
+
+    private func scanBar(_ bar: ScanComparison.Bar, unit: String) -> some View {
+        HStack(spacing: HomeV2Tokens.Space.row) {
+            Text(bar.date)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                .frame(minWidth: SetupSplitLayout.dayWidth, alignment: .leading)
+            SetupShareLayout(share: bar.share, gap: 0) {
+                RoundedRectangle(cornerRadius: SetupSplitLayout.barRadius, style: .continuous)
+                    .fill(HomeV2Tokens.Metric.bodyFat.opacity(bar.isLatest ? 1 : SetupSplitLayout.earlierFill))
+                Color.clear
+            }
+            .frame(height: SetupSplitLayout.barHeight)
+            Text("\(bar.fat) \(unit)")
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, weight: .medium, relativeTo: .body)
+                .monospacedDigit()
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+        }
+    }
+}
+
+/// Two views side by side; the first takes `share` of the width.
+private struct SetupShareLayout: Layout {
+    let share: Double
+    let gap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let room = max(bounds.width - gap, 0)
+        let first = room * min(max(share, 0), 1)
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: first, height: bounds.height))
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + first + gap, y: bounds.minY),
+            proposal: ProposedViewSize(width: room - first, height: bounds.height)
         )
     }
 }

@@ -103,6 +103,7 @@ enum HomeV2TodayCopy {
     static let offlinePlaceholder = "Type a number"
     static let brandNewPlaceholder = "Type your weight"
     static let brandNewTitle = "Start with one number"
+    static let firstNumber = "Your first number starts the line."
     static let nothingToday = "Nothing from today yet"
     static let logWeight = "Log weight"
     static let savedForToday = "Saved for today"

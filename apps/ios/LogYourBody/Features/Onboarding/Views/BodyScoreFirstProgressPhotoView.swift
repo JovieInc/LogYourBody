@@ -18,14 +18,28 @@ struct OnboardingFirstPhotoActionState: Equatable {
     }
 }
 
-struct BodyScoreFirstProgressPhotoView: View {
-    @Environment(\.theme)
-    private var theme
+/// What went wrong on the photo step, and what trying again does.
+enum SetupPhotoFailure: String, Identifiable {
+    /// The photo itself, after they closed the photo sheet on a failed save.
+    case photo
+    /// Today's entry, which the photo is attached to.
+    case entry
+    /// The end of setup, after the photo or "Not now".
+    case finish
 
+    var id: String { rawValue }
+    var title: String { self == .photo ? SetupCopy.photoNotSaved : SetupCopy.notSaved }
+    var canSkip: Bool { self != .finish }
+}
+
+struct BodyScoreFirstProgressPhotoView: View {
     @ObservedObject var viewModel: OnboardingFlowViewModel
     @EnvironmentObject private var authManager: AuthManager
     @State private var isAttachSheetPresented = false
     @State private var activeAction: OnboardingFirstPhotoAction?
+    @State private var failure: SetupPhotoFailure?
+    /// Held back until the photo sheet is gone, so two sheets never overlap.
+    @State private var pendingFailure: SetupPhotoFailure?
 
     private var actionState: OnboardingFirstPhotoActionState {
         OnboardingFirstPhotoActionState(
@@ -35,92 +49,118 @@ struct BodyScoreFirstProgressPhotoView: View {
     }
 
     var body: some View {
-        OnboardingPageTemplate(
-            title: "Start a visual timeline?",
-            subtitle: "Add one private, unaltered photo now or skip. Analysis always requires consent.",
-            onBack: { viewModel.goBack() },
-            progress: viewModel.progress(for: .firstPhoto),
-            screen: .firstProgressPhoto,
-            content: {
-                EmptyView()
-            },
-            footer: {
-                actionStack
+        SetupScreen(
+            progress: viewModel.progress(for: .firstPhoto), onBack: viewModel.goBack, screen: .firstProgressPhoto
+        ) {
+            EmptyView()
+        } content: {
+            VStack(spacing: 0) {
+                picture
+                SetupQuestion(title: SetupCopy.photoTitle, detail: SetupCopy.keptPrivate, top: HomeV2Tokens.Space.margin)
             }
-        )
+            .padding(.top, HomeV2Tokens.Space.row)
+        } footer: {
+            SetupActionBar(
+                quiet: SetupAction(
+                    title: SetupCopy.notNow, isEnabled: !actionState.disablesActions,
+                    identifier: "onboarding_first_photo_skip_button"
+                ) { Task { await finish(from: .skip) } },
+                main: SetupAction(
+                    title: SetupCopy.takePhoto, isEnabled: !actionState.disablesActions,
+                    identifier: "onboarding_first_photo_add_button"
+                ) { Task { await openPhotoSheet() } }
+            )
+        }
         .task {
             _ = await viewModel.prepareFirstPhotoBaselineMetric()
         }
-        .sheet(isPresented: $isAttachSheetPresented) {
+        .sheet(isPresented: $isAttachSheetPresented, onDismiss: showPendingFailure) {
             ProgressPhotoAttachSheet(
                 targetMetric: viewModel.onboardingFirstPhotoMetric,
                 fallbackDate: Date(),
-                onComplete: {
-                    await completeFirstPhotoStep(from: .add)
-                }
+                onComplete: { await finish(from: .add) },
+                onFailureChange: notePhotoFailure
             )
             .environmentObject(authManager)
         }
-    }
-
-    private var actionStack: some View {
-        VStack(spacing: theme.spacing.sm) {
-            Button {
-                presentAttachSheet()
-            } label: {
-                if actionState.showsLoader(for: .add) {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                } else {
-                    Label("Add first photo", systemImage: "camera.fill")
-                }
-            }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
-            .disabled(actionState.disablesActions)
-            .accessibilityIdentifier("onboarding_first_photo_add_button")
-
-            Button {
-                Task {
-                    await completeFirstPhotoStep(from: .skip)
-                }
-            } label: {
-                if actionState.showsLoader(for: .skip) {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: Color.appTextSecondary))
-                } else {
-                    Text("Skip for now")
-                }
-            }
-            .buttonStyle(OnboardingSecondaryButtonStyle())
-            .disabled(actionState.disablesActions)
-            .accessibilityIdentifier("onboarding_first_photo_skip_button")
-
-            if let errorMessage = viewModel.firstPhotoErrorMessage {
-                Text(errorMessage)
-                    .font(OnboardingTypography.caption)
-                    .foregroundStyle(theme.colors.error)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
+        .sheet(item: $failure) { failure in
+            SetupDrawer(
+                title: failure.title,
+                detail: SetupCopy.checkConnection,
+                main: SetupAction(title: SetupCopy.tryAgain, identifier: "setup_photo_retry_button") { retry(failure) },
+                quiet: failure.canSkip ? skipAction : nil
+            )
         }
     }
 
-    private func presentAttachSheet() {
+    private var picture: some View {
+        Color.clear
+            .containerRelativeFrame(.vertical) { length, _ in
+                min(SetupLayout.photoHeight, length * SetupLayout.photoShare)
+            }
+            .overlay {
+                Image("SetupFirstPhoto")
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: SetupLayout.photoRadius, style: .continuous))
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .accessibilityHidden(true)
+    }
+
+    private var skipAction: SetupAction {
+        SetupAction(title: SetupCopy.skipForNow, identifier: "setup_photo_skip_button") {
+            failure = nil
+            Task { await finish(from: .skip) }
+        }
+    }
+
+    private func retry(_ kind: SetupPhotoFailure) {
+        failure = nil
         Task {
-            activeAction = .add
-            defer { activeAction = nil }
-            guard await viewModel.prepareFirstPhotoBaselineMetric() != nil else { return }
-            await MainActor.run {
-                HapticManager.shared.selection()
-                isAttachSheetPresented = true
+            if kind == .finish {
+                await finish(from: .skip)
+            } else {
+                await openPhotoSheet()
             }
         }
     }
 
-    private func completeFirstPhotoStep(from action: OnboardingFirstPhotoAction) async {
+    private func openPhotoSheet() async {
+        activeAction = .add
+        defer { activeAction = nil }
+        guard await viewModel.prepareFirstPhotoBaselineMetric() != nil else {
+            failure = .entry
+            return
+        }
+        HapticManager.shared.selection()
+        pendingFailure = nil
+        isAttachSheetPresented = true
+    }
+
+    private func finish(from action: OnboardingFirstPhotoAction) async {
         activeAction = action
         defer { activeAction = nil }
+        viewModel.firstPhotoErrorMessage = nil
         await viewModel.completeFirstPhotoStep()
+        guard viewModel.firstPhotoErrorMessage != nil else { return }
+        pendingFailure = .finish
+        if !isAttachSheetPresented { showPendingFailure() }
+    }
+
+    /// Saving the photo and finishing setup are separate: a photo that saved
+    /// doesn't clear a finish that failed.
+    private func notePhotoFailure(_ hasFailed: Bool) {
+        if hasFailed {
+            pendingFailure = .photo
+        } else if pendingFailure == .photo {
+            pendingFailure = nil
+        }
+    }
+
+    private func showPendingFailure() {
+        failure = pendingFailure
+        pendingFailure = nil
     }
 }
 

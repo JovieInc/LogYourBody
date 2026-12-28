@@ -455,7 +455,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         XCTAssertFalse(OnboardingStateManager.shared.hasCompletedCurrentVersion)
         XCTAssertEqual(
             viewModel.errorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
     }
 
@@ -510,7 +510,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         XCTAssertFalse(OnboardingStateManager.shared.hasCompletedCurrentVersion)
         XCTAssertEqual(
             viewModel.firstPhotoErrorMessage,
-            "We couldn't save your setup. Check your connection and try again."
+            "That didn’t save. Check your connection, then try again."
         )
     }
 
@@ -835,8 +835,8 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         let visualBodyFat = try XCTUnwrap(viewModel.progress(for: .bodyFatVisual))
         let finalPhoto = try XCTUnwrap(viewModel.progress(for: .firstPhoto))
 
-        XCTAssertEqual(health.label, "Measurements")
-        XCTAssertEqual(health.currentIndex, manualWeight.currentIndex)
+        XCTAssertEqual(health.label, "Basics", "Apple Health is one bar before the numbers")
+        XCTAssertEqual(health.currentIndex + 1, manualWeight.currentIndex)
         XCTAssertEqual(manualWeight.currentIndex, visualBodyFat.currentIndex)
         XCTAssertEqual(health.totalCount, finalPhoto.totalCount)
         XCTAssertEqual(finalPhoto.currentIndex, finalPhoto.totalCount)
@@ -947,7 +947,7 @@ final class OnboardingFlowViewModelTests: XCTestCase {
         )
         XCTAssertEqual(
             ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: true),
-            [.firstName, .dateOfBirth, .sex, .height]
+            [.firstName, .sex, .height]
         )
         XCTAssertFalse(ProfileDetailsSubstepPlanPolicy.fullOrder(askSex: false).contains(.lastName))
     }

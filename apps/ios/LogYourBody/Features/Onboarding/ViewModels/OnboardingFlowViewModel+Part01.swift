@@ -113,10 +113,11 @@ func goBack() {
         case .basics: currentStep = .hook
         case .height: currentStep = .basics
         case .healthConnect: currentStep = .hook
-        case .healthConfirmation: currentStep = .healthConnect
-        case .manualWeight: currentStep = .hook
-        case .bodyFatChoice: decideManualWeightBack()
-        case .bodyFatNumeric, .bodyFatVisual: currentStep = .bodyFatChoice
+        case .healthConfirmation: currentStep = .hook
+        case .manualWeight:
+            currentStep = isFixingNumbers && bodyScoreInput.healthSnapshot.hasAnyValue ? .healthConfirmation : .hook
+            isFixingNumbers = false
+        case .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual: decideManualWeightBack()
         case .loading:
             bodyScoreResult = nil
             isLoading = false
@@ -134,7 +135,7 @@ func goBack() {
         case .account:
             currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .emailCapture
         case .profileDetails:
-            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .account
+            currentStep = hasAuthenticatedAccountEmail ? stepBeforeProfile : .emailCapture
         case .firstPhoto: currentStep = .profileDetails
         case .paywall: currentStep = includesFirstPhotoStep ? .firstPhoto : .profileDetails
         }
@@ -145,7 +146,7 @@ var stepBeforeProfile: Step { hasWeightEntry && !hasBodyFatEntry ? .bodyFatChoic
 
 func advanceFromBodyFatChoice() {
         switch bodyScoreInput.bodyFat.source {
-        case .manualValue: currentStep = .bodyFatNumeric
+        case .manualValue: currentStep = hasBodyFatEntry ? .loading : .bodyFatNumeric
         case .visualEstimate: currentStep = .bodyFatVisual
         default:
             if hasBodyFatEntry { currentStep = .loading } else { advanceFromReveal() }
@@ -177,16 +178,14 @@ func advanceFromReveal() {
     }
 
 func advanceFromEmailCapture() {
-        if entryContext == .preAuth {
+        guard entryContext != .preAuth else {
             currentStep = .account
-        } else if hasAuthenticatedAccountEmail {
-            if emailAddress.isEmpty {
-                emailAddress = AuthManager.shared.currentUser?.email ?? ""
-            }
-            currentStep = .profileDetails
-        } else {
-            currentStep = .account
+            return
         }
+        if hasAuthenticatedAccountEmail, emailAddress.isEmpty {
+            emailAddress = AuthManager.shared.currentUser?.email ?? ""
+        }
+        currentStep = .profileDetails
     }
 
 func advanceAfterHealthConfirmation() {
@@ -238,7 +237,7 @@ func decideManualWeightBack() {
             currentStep = .hook
         } else if bodyScoreInput.weight.value == nil {
             currentStep = .manualWeight
-        } else if healthKitManager.isAuthorized {
+        } else if bodyScoreInput.weightSource == .healthKit, !isFixingNumbers {
             currentStep = .healthConfirmation
         } else {
             currentStep = .manualWeight
@@ -246,7 +245,7 @@ func decideManualWeightBack() {
     }
 
 func nextStepAfterWeightEntry() -> Step {
-        hasBodyFatEntry ? .loading : .bodyFatChoice
+        hasBodyFatEntry && !isFixingNumbers ? .loading : .bodyFatChoice
     }
 
 func trackStepTransition(from: Step, to: Step) {
@@ -283,9 +282,9 @@ func progressMilestone(for step: Step) -> ProgressMilestone? {
         switch step {
         case .hook:
             return .welcome
-        case .basics, .height:
+        case .basics, .height, .healthConnect, .healthConfirmation:
             return .basics
-        case .healthConnect, .healthConfirmation, .manualWeight, .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual:
+        case .manualWeight, .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual:
             return .measurements
         case .bodyScore, .defaultHomeMode:
             return .score
@@ -309,7 +308,7 @@ func progressMilestone(for step: Step) -> ProgressMilestone? {
             AppServicePorts.analyticsTracker.track(
                 event: "onboarding_health_import_unavailable"
             )
-            currentStep = .manualWeight
+            finishHealthImport(at: .manualWeight)
             return
         }
 
@@ -323,13 +322,13 @@ func progressMilestone(for step: Step) -> ProgressMilestone? {
             AppServicePorts.analyticsTracker.track(
                 event: HealthKitAuthorizationPolicy.onboardingAnalyticsEvent(followUp)
             )
-            currentStep = .healthConfirmation
             await fetchHealthMetrics()
+            finishHealthImport(at: .healthConfirmation)
         case .manualAfterEmptyRead, .manualAfterRequestFailure:
             AppServicePorts.analyticsTracker.track(
                 event: HealthKitAuthorizationPolicy.onboardingAnalyticsEvent(followUp)
             )
-            currentStep = .manualWeight
+            finishHealthImport(at: followUp == .manualAfterEmptyRead ? .healthConfirmation : .manualWeight)
         }
     }
 
@@ -372,6 +371,7 @@ func fetchHealthMetrics() async {
             // Fail gracefully; user can continue manually
         }
 
+        _ = try? await healthKitManager.fetchTodayStepCount()
         applyHealthCharacteristics()
     }
 
@@ -388,26 +388,13 @@ func applyHealthCharacteristics() {
 
 // MARK: - First screen paths
 
-func chooseHealthPath() {
-        let previousStep = currentStep
-        scanImport = nil
-        currentStep = .healthConnect
-        trackStepTransition(from: previousStep, to: currentStep)
-    }
-
-func chooseManualPath() {
-        let previousStep = currentStep
-        scanImport = nil
-        currentStep = .manualWeight
-        trackStepTransition(from: previousStep, to: currentStep)
-    }
-
 /// Fills weight and body fat from the newest imported scan. A scan without
 /// body fat still saves its weight and asks for body fat next.
 func applyImportedScans(_ scans: [DexaPDFScan]) {
         guard let imported = OnboardingScanImport(scans: scans) else { return }
         let previousStep = currentStep
         scanImport = imported
+        isFixingNumbers = false
 
         let weightValue = weightUnit == .kilograms ? imported.latest.weightKg : imported.latest.weightKg / 0.45359237
         bodyScoreInput.weight = WeightValue(value: weightValue, unit: weightUnit)
@@ -553,16 +540,7 @@ var trimmedEmailAddress: String {
         emailAddress.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-var canContinueEmailCapture: Bool {
-        let trimmed = trimmedEmailAddress
-        guard !trimmed.isEmpty else { return false }
-        let pattern = "^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
-        return trimmed.range(of: pattern, options: .regularExpression) != nil
-    }
-
-var canContinueAccountCreation: Bool {
-        canContinueEmailCapture
-    }
+var canContinueEmailCapture: Bool { RecoveryEmailPolicy.isValid(trimmedEmailAddress) }
 
 func updateSex(_ sex: BiologicalSex) {
         bodyScoreInput.sex = sex
@@ -648,51 +626,5 @@ func persistEmailCapture() {
                 "entry_context": entryContext.analyticsContext
             ]
         )
-    }
-
-func beginAccountCreation() {
-        guard canContinueAccountCreation else { return }
-        isCreatingAccount = true
-        accountCreationError = nil
-        accountCreationStage = .preparing
-        accountCreationStage = .creatingAccount
-}
-
-func completeAccountCreation(didSignIn: Bool) {
-        if didSignIn {
-            AppServicePorts.analyticsTracker.track(
-                event: "onboarding_account_created",
-                properties: [
-                    "entry_context": entryContext.analyticsContext,
-                    "method": "apple"
-                ]
-            )
-        }
-
-        accountCreationStage = .finalizing
-        accountCreationStage = .idle
-        isCreatingAccount = false
-        goToNextStep()
-}
-
-func cancelAccountCreation() {
-        accountCreationStage = .idle
-        isCreatingAccount = false
-}
-
-func failAccountCreation(_ error: Error) {
-        AppServicePorts.analyticsTracker.track(
-            event: "onboarding_account_creation_failed",
-            properties: [
-                "entry_context": entryContext.analyticsContext
-            ]
-        )
-        isCreatingAccount = false
-        accountCreationStage = .idle
-        accountCreationError = error.localizedDescription
-}
-
-var accountCreationStatusMessage: String? {
-        accountCreationStage.statusMessage
     }
 }

@@ -570,7 +570,7 @@ final class LaunchSurfacePolicyTests: XCTestCase {
         )
     }
 
-    func testProfileCompletionPolicyRequiresRealNameHeightGenderAndDateOfBirth() {
+    func testProfileCompletionPolicyRequiresRealNameHeightAndDateOfBirth() {
         let dateOfBirth = Date(timeIntervalSince1970: 631_152_000)
         let completeProfile = UserProfile(
             id: "profile-complete",

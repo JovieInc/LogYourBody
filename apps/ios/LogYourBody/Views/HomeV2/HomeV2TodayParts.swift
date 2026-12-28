@@ -221,6 +221,8 @@ enum HomeV2TodayLayout {
     static let backdropChartHeight: CGFloat = 100
     static let scrubDot: CGFloat = 12
     static let brandNewTitle: CGFloat = 40
+    static let firstNumberSize: CGFloat = 24
+    static let firstNumberWidth: CGFloat = 300
     static let captionTop: CGFloat = 28
     static let chartTop: CGFloat = 28
     static let rowsTop: CGFloat = 20

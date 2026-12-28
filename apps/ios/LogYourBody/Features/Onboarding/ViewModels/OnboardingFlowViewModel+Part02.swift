@@ -3,7 +3,7 @@ import Combine
 
 enum OnboardingTerminalStepPolicy {
     static let durableSaveErrorMessage =
-        "We couldn't save your setup. Check your connection and try again."
+        "That didn’t save. Check your connection, then try again."
 
     static var destinationAfterSuccessfulCompletion: OnboardingFlowViewModel.Step {
         .paywall
@@ -486,7 +486,7 @@ func planProfileDetailsFromEarlierAnswers(knownDateOfBirth: Date?, knownHeightCe
             askDateOfBirth: !hasDateOfBirth ||
                 !ProfileDetailsValidationPolicy.isDateOfBirthWithinValidRange(profileDateOfBirth),
             askSex: profileShouldAskSex,
-            askHeight: !ProfileDetailsValidationPolicy.isHeightValid(heightInput)
+            askHeight: isFixingNumbers || !ProfileDetailsValidationPolicy.isHeightValid(heightInput)
         )
     }
 

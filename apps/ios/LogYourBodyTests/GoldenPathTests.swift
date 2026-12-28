@@ -67,7 +67,7 @@ final class GoldenPathTests: XCTestCase {
     func testGP2_ProfileCompletionRequiresCoreIdentityFields() {
         XCTAssertFalse(ProfileCompletionPolicy.isComplete(user: nil))
 
-        // A complete profile: name + DOB + height + gender.
+        // A complete profile: name + DOB + height.
         XCTAssertTrue(ProfileCompletionPolicy.isComplete(user: makeCompleteUser()))
 
         // Missing height -> incomplete.

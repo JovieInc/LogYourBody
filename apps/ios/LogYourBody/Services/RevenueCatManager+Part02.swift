@@ -263,6 +263,13 @@ struct PaywallTrial: Equatable, Sendable {
 /// The words around a plan. Every price and trial in them comes from Apple.
 enum PaywallCopy {
     static let endedTitle = "Your Pro plan has ended"
+    static let startTitle = "Start your timeline"
+    static let restoredTitle = "Pro is back"
+    static let restoredDetail = "Everything you logged is here."
+    static let carryOn = "Carry on"
+    static let getHelp = "Get help"
+    static let gettingPrices = "Getting today’s prices"
+    static let waitingForStore = "Waiting for the App Store"
     static let unavailableTitle = "Plans didn’t load"
     static let unavailableDetail = "Check your connection, then try again. Everything you logged is safe."
 

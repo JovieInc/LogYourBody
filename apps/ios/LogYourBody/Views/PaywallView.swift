@@ -20,7 +20,7 @@ struct SubscriptionGateView: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .fullScreenCover(isPresented: $showsYourPage) {
             NavigationStack {
-                HomeV2YouView(onOpenPlans: { showsYourPage = false })
+                HomeV2YouView(isAccountOnly: true)
             }
             .environmentObject(authManager)
         }
@@ -50,7 +50,7 @@ struct SubscriptionGateView: View {
                 onPhotos: {},
                 onEntries: {}
             )
-            HomeV2TodayBackdrop(content: backdrop.content)
+            HomeV2TodayBackdrop(content: backdrop.content, isEmpty: backdrop.loggedDays == 0)
         }
     }
 }
@@ -72,9 +72,9 @@ struct PaywallView: View {
 
     @State private var isLoading = true
     @State private var offeringsAttempt = 0
-    @State private var showRestoreSuccess = false
-    @State private var showRestoreError = false
-    @State private var showPurchaseError = false
+    @State private var problem: PaywallProblem?
+    @State private var isRestored = false
+    @State private var showsHelp = false
     @State private var showTermsSheet = false
     @State private var showPrivacySheet = false
     @State private var sheetHeight = PaywallLayout.initialSheetHeight
@@ -83,21 +83,8 @@ struct PaywallView: View {
 
     var body: some View {
         surface
-            .alert("Purchase Error", isPresented: $showPurchaseError) {
-                Button("OK", role: .cancel) { subscriptionManager.errorMessage = nil }
-            } message: {
-                paywallStatusMessage(subscriptionManager.errorMessage ?? "An error occurred")
-            }
-            .alert("Restore Successful", isPresented: $showRestoreSuccess) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                paywallStatusMessage("Your subscription has been restored.")
-            }
-            .alert("No Subscription Found", isPresented: $showRestoreError) {
-                Button("OK", role: .cancel) { subscriptionManager.errorMessage = nil }
-            } message: {
-                paywallStatusMessage(subscriptionManager.errorMessage ?? "No active subscription found")
-            }
+            .animation(reduceMotion ? nil : .easeOut(duration: JovieTokens.subtleDuration), value: problem)
+            .animation(reduceMotion ? nil : .easeOut(duration: JovieTokens.subtleDuration), value: isRestored)
             .task { AppServicePorts.analyticsTracker.track(event: "paywall_view") }
             .task(id: offeringsAttempt) {
                 if subscriptionManager.paywallPackages.isEmpty {
@@ -112,6 +99,11 @@ struct PaywallView: View {
             .sheet(isPresented: $showPrivacySheet) {
                 legalDocumentSheet(.privacy)
             }
+            .sheet(isPresented: $showsHelp) {
+                BugReportPromptSheet()
+                    .environmentObject(BugReportManager.shared)
+            }
+            .onDisappear { PlanReturn.shared.isShowing = false }
             .worldClassScreen(.paywall)
     }
 
@@ -152,7 +144,14 @@ struct PaywallView: View {
         .accessibilityIdentifier("paywall_screen")
     }
 
-    private var closeButton: some View {
+    /// Gone while the App Store has the purchase and once Pro is back.
+    @ViewBuilder private var closeButton: some View {
+        if !subscriptionManager.isPurchasing, !isRestored {
+            closeControl
+        }
+    }
+
+    private var closeControl: some View {
         Button(action: onClose ?? { dismiss() }) {
             Image(systemName: "xmark")
                 .font(.system(size: HomeV2Tokens.TypeSize.caption, weight: .semibold))
@@ -164,7 +163,7 @@ struct PaywallView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Close")
         .accessibilityIdentifier("paywall_close_button")
-        .padding(HomeV2Tokens.Space.tight)
+        .padding(HomeV2Tokens.Space.row)
     }
 
     // MARK: - Content
@@ -178,7 +177,52 @@ struct PaywallView: View {
 
     private var plans: some View {
         VStack(spacing: 0) {
-            header
+            if isRestored {
+                restoredNotice
+            } else if let problem, problem.fix != .buyAgain, !subscriptionManager.isPurchasing {
+                notice(for: problem)
+            } else {
+                offer
+            }
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.compact)
+        .padding(.top, HomeV2Tokens.Space.margin)
+        .padding(.bottom, presentation == .sheet ? HomeV2Tokens.Space.tight : HomeV2Tokens.Space.compact)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var restoredNotice: some View {
+        PaywallNotice(
+            title: PaywallCopy.restoredTitle,
+            detail: PaywallCopy.restoredDetail,
+            main: SetupAction(title: PaywallCopy.carryOn, identifier: "paywall_carry_on_button") {
+                PlanReturn.shared.isShowing = false
+                if presentation == .sheet { dismiss() }
+            }
+        )
+    }
+
+    private func notice(for problem: PaywallProblem) -> some View {
+        PaywallNotice(
+            title: problem.title,
+            detail: problem.detail,
+            main: SetupAction(title: problem.fixTitle, identifier: "paywall_fix_button") {
+                if problem.fix == .restore {
+                    Task { await restorePurchases() }
+                } else {
+                    clearProblem()
+                }
+            },
+            quiet: SetupAction(title: PaywallCopy.getHelp, identifier: "paywall_help_button") { showsHelp = true }
+        )
+    }
+
+    private var offer: some View {
+        VStack(spacing: 0) {
+            PaywallWords(
+                title: headline.title, detail: headline.detail,
+                detailIdentifier: detailIdentifier
+            )
             if isUnavailable {
                 retryButton
                     .padding(.top, HomeV2Tokens.Space.inset)
@@ -186,8 +230,9 @@ struct PaywallView: View {
                     .accessibilityIdentifier("paywall_plans_unavailable_state")
             } else if let package = selectedPackage {
                 planRows
+                    .opacity(subscriptionManager.isPurchasing ? PaywallLayout.waitingRows : 1)
                     .padding(.top, HomeV2Tokens.Space.compact)
-                purchaseButton(package: package)
+                purchaseControl(package: package)
                     .padding(.top, HomeV2Tokens.Space.tight)
                 Text(PaywallCopy.terms(
                     price: package.localizedPrice, billingPeriod: package.billingPeriod, trial: package.trial
@@ -199,47 +244,36 @@ struct PaywallView: View {
                 .accessibilityIdentifier("paywall_plan_terms")
                 .padding(.top, HomeV2Tokens.Space.tight / 2)
             } else {
-                ProgressView()
-                    .tint(HomeV2Tokens.Colors.ink)
-                    .frame(maxWidth: .infinity, minHeight: PaywallLayout.rowHeight * 2)
-                    .accessibilityLabel("Loading plans")
+                PaywallLoadingRows()
+                    .padding(.top, HomeV2Tokens.Space.compact)
+                HomeV2WaitingLabel(title: PaywallCopy.gettingPrices)
+                    .padding(.horizontal, HomeV2Tokens.Space.row)
+                    .padding(.top, HomeV2Tokens.Space.tight)
+                // Holds the two lines of terms, so nothing jumps when they arrive.
+                Text(verbatim: "\n")
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                    .padding(.top, HomeV2Tokens.Space.tight / 2)
+                    .accessibilityHidden(true)
             }
             footer
         }
-        .padding(.horizontal, HomeV2Tokens.Space.compact)
-        .padding(.top, HomeV2Tokens.Space.margin)
-        .padding(.bottom, presentation == .sheet ? HomeV2Tokens.Space.tight : HomeV2Tokens.Space.compact)
-        .frame(maxWidth: .infinity)
+    }
+
+    private var detailIdentifier: String {
+        if isUnavailable { return "home_v2_paywall_plans_unavailable" }
+        return problem == nil ? "paywall_subtitle" : "home_v2_paywall_status"
     }
 
     private var headline: (title: String, detail: String) {
         if isUnavailable { return (PaywallCopy.unavailableTitle, PaywallCopy.unavailableDetail) }
-        if case .drawer(let loggedDays) = presentation, subscriptionManager.hasEndedProPlan {
-            return (PaywallCopy.endedTitle, PaywallCopy.endedDetail(loggedDays: loggedDays))
+        if let problem { return (problem.title, problem.detail) }
+        if case .drawer(let loggedDays) = presentation {
+            if subscriptionManager.hasEndedProPlan {
+                return (PaywallCopy.endedTitle, PaywallCopy.endedDetail(loggedDays: loggedDays))
+            }
+            if loggedDays == 0 { return (PaywallCopy.startTitle, ProductRegistry.Paywall.subtitle) }
         }
         return (ProductRegistry.Paywall.title, ProductRegistry.Paywall.subtitle)
-    }
-
-    private var header: some View {
-        VStack(spacing: HomeV2Tokens.Space.tight / 2) {
-            Text(headline.title)
-                .font(HomeV2Tokens.Editor.display(size: PaywallLayout.titleSize, weight: .medium, relativeTo: .title2))
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("paywall_title")
-
-            Text(headline.detail)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(isUnavailable ? "home_v2_paywall_plans_unavailable" : "paywall_subtitle")
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home_v2_paywall")
     }
 
     private var planRows: some View {
@@ -250,6 +284,7 @@ struct PaywallView: View {
                     isSelected: package.packageIdentifier == selectedPackage?.packageIdentifier
                 ) {
                     HapticManager.shared.impact(style: .light)
+                    clearProblem()
                     withAnimation(reduceMotion ? nil : .easeOut(duration: JovieTokens.subtleDuration)) {
                         selectedPackageIdentifier = package.packageIdentifier
                     }
@@ -260,18 +295,24 @@ struct PaywallView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func purchaseButton(package: PaywallPackageDisplay) -> some View {
-        PaywallWideButton(
-            title: PaywallCopy.purchaseTitle(planTitle: package.planTitle, trial: package.trial),
-            isBusy: subscriptionManager.isPurchasing
-        ) {
-            Task { await purchase(package) }
+    @ViewBuilder
+    private func purchaseControl(package: PaywallPackageDisplay) -> some View {
+        if subscriptionManager.isPurchasing {
+            HomeV2WaitingLabel(title: PaywallCopy.waitingForStore)
+                .padding(.horizontal, HomeV2Tokens.Space.row)
+        } else {
+            HomeV2WideButton(
+                title: problem?.fixTitle
+                    ?? PaywallCopy.purchaseTitle(planTitle: package.planTitle, trial: package.trial)
+            ) {
+                Task { await purchase(package) }
+            }
+            .accessibilityIdentifier("paywall_purchase_button")
         }
-        .accessibilityIdentifier("paywall_purchase_button")
     }
 
     private var retryButton: some View {
-        PaywallWideButton(title: "Try again") {
+        HomeV2WideButton(title: "Try again") {
             offeringsAttempt += 1
         }
         .accessibilityHint("Loads the subscription plans again.")
@@ -323,10 +364,11 @@ struct PaywallView: View {
             properties: ["package_id": package.packageIdentifier]
         )
 
+        clearProblem()
         let success = await subscriptionManager.purchase(packageIdentifier: package.packageIdentifier)
         if success, presentation == .sheet { dismiss() }
         if !success, subscriptionManager.errorMessage != nil {
-            showPurchaseError = true
+            problem = subscriptionManager.billingProblem ?? .offline
         }
 
         AppServicePorts.analyticsTracker.track(
@@ -336,18 +378,21 @@ struct PaywallView: View {
     }
 
     private func restorePurchases() async {
+        clearProblem()
+        // Held before the restore, because the plans leave the moment Pro turns on.
+        PlanReturn.shared.isShowing = true
         let success = await subscriptionManager.restorePurchases()
-        if success {
-            showRestoreSuccess = true
-        } else if subscriptionManager.errorMessage != nil {
-            showRestoreError = true
+        isRestored = success
+        PlanReturn.shared.isShowing = success
+        if !success, subscriptionManager.errorMessage != nil {
+            problem = subscriptionManager.billingProblem ?? .restoreOffline
         }
         AppServicePorts.analyticsTracker.track(event: success ? "restore_success" : "restore_failed")
     }
 
-    private func paywallStatusMessage(_ message: String) -> some View {
-        Text(message)
-            .accessibilityIdentifier("home_v2_paywall_status")
+    private func clearProblem() {
+        problem = nil
+        subscriptionManager.errorMessage = nil
     }
 
     private func legalDocumentSheet(_ documentType: LegalDocumentView.LegalDocumentType) -> some View {
@@ -373,16 +418,17 @@ struct PaywallView: View {
     }
 }
 
-private enum PaywallLayout {
+enum PaywallLayout {
     static let drawerRadius: CGFloat = 48
     static let rowRadius: CGFloat = 20
     static let rowHeight: CGFloat = 60
     static let selectionMark: CGFloat = 20
-    static let titleSize: CGFloat = 24
+    static let titleSize = HomeV2Tokens.TypeSize.sheetTitle
     static let priceSize: CGFloat = 19
     static let maximumWidth: CGFloat = 480
     static let initialSheetHeight: CGFloat = 420
     static let quietFill: Double = 0.09
+    static let waitingRows: Double = 0.45
     static var glass: JovieGlassSurfaceSpec {
         JovieGlassSurfaceSpec(
             tint: HomeV2Tokens.Colors.elevated,
@@ -391,101 +437,6 @@ private enum PaywallLayout {
             fallbackMaterial: .ultraThinMaterial,
             fallbackTintOpacity: 0.7
         )
-    }
-}
-
-/// One plan: a mark, its name and what it works out to, and the billed price.
-private struct PaywallPlanRow: View {
-    let package: PaywallPackageDisplay
-    let isSelected: Bool
-    let onSelect: () -> Void
-    var body: some View {
-        Button(action: onSelect) {
-            HStack(spacing: HomeV2Tokens.Space.row) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: PaywallLayout.selectionMark, weight: .regular))
-                    .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.tertiary)
-                    .accessibilityHidden(true)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: HomeV2Tokens.Space.tight) {
-                        name
-                        Spacer(minLength: HomeV2Tokens.Space.tight)
-                        price
-                    }
-                    VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
-                        name
-                        price
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .padding(.horizontal, HomeV2Tokens.Space.row)
-            .padding(.vertical, HomeV2Tokens.Space.tight)
-            .frame(maxWidth: .infinity, minHeight: PaywallLayout.rowHeight)
-            .background(
-                HomeV2Tokens.Colors.ink.opacity(isSelected ? PaywallLayout.quietFill : 0),
-                in: RoundedRectangle(cornerRadius: PaywallLayout.rowRadius, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(package.planTitle) plan")
-        .accessibilityValue("\(package.localizedPrice) a \(package.billingPeriod), \(package.summaryText)")
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .accessibilityIdentifier("paywall_plan_\(package.accessibilityIdentifierSuffix)")
-    }
-
-    private var name: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(package.planTitle)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .accessibilityIdentifier("home_v2_paywall_plan_\(package.accessibilityIdentifierSuffix)")
-            Text(package.summaryText)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-        }
-        .multilineTextAlignment(.leading)
-    }
-
-    private var price: some View {
-        HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.tight / 2) {
-            Text(package.localizedPrice)
-                .font(HomeV2Tokens.Editor.display(size: PaywallLayout.priceSize, weight: .semibold, relativeTo: .title3))
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-            Text("a \(package.billingPeriod)")
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-        }
-    }
-}
-
-/// The drawer's one main action: 32 high, as wide as the drawer allows.
-private struct PaywallWideButton: View {
-    let title: String
-    var isBusy = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .scaledSystemFont(
-                    size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline
-                )
-                .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
-                .opacity(isBusy ? 0 : 1)
-                .overlay {
-                    if isBusy { ProgressView().tint(HomeV2Tokens.Colors.ctaInk) }
-                }
-                .padding(.horizontal, HomeV2Tokens.Space.compact)
-                .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
-                .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy)
-        .padding(.horizontal, HomeV2Tokens.Space.row)
     }
 }
 

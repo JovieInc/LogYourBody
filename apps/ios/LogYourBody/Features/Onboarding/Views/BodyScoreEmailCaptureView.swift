@@ -1,131 +1,83 @@
 import SwiftUI
 
-struct BodyScoreEmailCaptureView: View {
-    @Environment(\.theme)
-    private var theme
+enum RecoveryEmailPolicy {
+    /// What is missing from an address that doesn't work yet.
+    static func problem(for text: String) -> String? {
+        let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty, !isValid(address) else { return nil }
+        guard !address.contains(where: \.isWhitespace) else { return "Take out the space" }
+        let parts = address.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count > 1 else { return "Add the rest, like @icloud.com" }
+        guard parts.count == 2, !parts[0].isEmpty else { return "Check the part before the @" }
+        let ending = parts[1].split(separator: ".", omittingEmptySubsequences: false)
+        return ending.count < 2 || (ending.last?.count ?? 0) < 2
+            ? "Add the ending, like .com" : "Check the part after the @"
+    }
 
-    @Environment(\.accessibilityReduceMotion)
-    private var reduceMotion
-
-    @ObservedObject var viewModel: OnboardingFlowViewModel
-    @FocusState private var emailFieldFocused: Bool
-    @AccessibilityFocusState private var emailErrorFocused: Bool
-    @State private var emailError: String?
-    @State private var showWhyEmail = false
-
-    var body: some View {
-        OnboardingPageTemplate(
-            title: "Add a recovery email.",
-            subtitle: "We’ll associate this address with your profile before secure sign-in.",
-            onBack: { viewModel.goBack() },
-            progress: viewModel.progress(for: .emailCapture),
-            content: {
-                VStack(spacing: 24) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        OnboardingTextFieldRow(
-                            title: "Email address",
-                            placeholder: "you@domain.com",
-                            text: Binding(
-                                get: { viewModel.emailAddress },
-                                set: { viewModel.emailAddress = $0 }
-                            ),
-                            keyboardType: .emailAddress,
-                            externalFocus: $emailFieldFocused
-                        )
-                        .onChange(of: viewModel.emailAddress) { _, _ in
-                            updateEmailError()
-                        }
-
-                        if let error = emailError {
-                            Text(error)
-                                .font(OnboardingTypography.caption)
-                                .foregroundStyle(theme.colors.error)
-                                .accessibilityFocused($emailErrorFocused)
-                        } else {
-                            Button {
-                                toggleWhyEmail()
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "info.circle")
-                                        .font(.system(.footnote, design: .default).weight(.semibold))
-                                    Text("Used for account recovery and essential service messages.")
-                                        .font(OnboardingTypography.caption)
-                                }
-                                .foregroundStyle(theme.colors.textSecondary)
-                            }
-                            .buttonStyle(.plain)
-                            .jovieTouchTarget()
-                            .accessibilityValue(showWhyEmail ? "Expanded" : "Collapsed")
-
-                            if showWhyEmail {
-                                Text("Email does not change your score. You can review the address before account creation.")
-                                    .font(OnboardingTypography.body)
-                                    .foregroundStyle(theme.colors.textSecondary)
-                                    .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                        }
-                    }
-                }
-            },
-            footer: {
-                VStack(spacing: JovieTokens.itemGap) {
-                    if emailFieldFocused {
-                        Button {
-                            emailFieldFocused = false
-                        } label: {
-                            Text("Done")
-                                .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("body_score_email_keyboard_done_button")
-                    }
-                    Button {
-                        viewModel.persistEmailCapture()
-                        viewModel.goToNextStep()
-                    } label: {
-                        Text("Continue")
-                    }
-                    .buttonStyle(OnboardingPrimaryButtonStyle())
-                    .disabled(!viewModel.canContinueEmailCapture)
-                }
-            }
-        )
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                self.emailFieldFocused = true
-            }
-            updateEmailError()
-        }
-        .onChange(of: emailError) { _, error in
-            emailErrorFocused = error != nil
-        }
+    static func isValid(_ address: String) -> Bool {
+        let pattern = "^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+        return address.range(of: pattern, options: .regularExpression) != nil
     }
 }
 
-private extension BodyScoreEmailCaptureView {
-    private func updateEmailError() {
-        let trimmed = viewModel.emailAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            emailError = nil
-            return
-        }
+struct BodyScoreEmailCaptureView: View {
+    @ObservedObject var viewModel: OnboardingFlowViewModel
+    @FocusState private var isEditing: Bool
+    @AccessibilityFocusState private var noteFocused: Bool
+    @State private var note: String?
 
-        if viewModel.canContinueEmailCapture {
-            emailError = nil
-        } else {
-            emailError = "Enter a valid email address."
+    var body: some View {
+        SetupScreen(progress: viewModel.progress(for: .emailCapture), onBack: viewModel.goBack) {
+            EmptyView()
+        } content: {
+            VStack(spacing: 0) {
+                SetupQuestion(title: SetupCopy.emailTitle, detail: SetupCopy.emailDetail)
+                SetupTextField(
+                    placeholder: SetupCopy.emailField, text: $viewModel.emailAddress, identifier: "setup_email_field"
+                )
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.next)
+                .focused($isEditing)
+                .onSubmit(advance)
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+                .padding(.top, SetupLayout.fieldTop)
+                if let note {
+                    SetupNote(text: note)
+                        .accessibilityFocused($noteFocused)
+                        .padding(.top, HomeV2Tokens.Space.row)
+                }
+            }
+        } footer: {
+            SetupActionBar(
+                main: SetupAction(
+                    title: SetupCopy.next, isEnabled: viewModel.canContinueEmailCapture,
+                    identifier: "setup_email_next_button", action: advance
+                )
+            )
         }
+        .onAppear { isEditing = true }
+        .task(id: viewModel.emailAddress) { await showNote() }
     }
 
-    private func toggleWhyEmail() {
-        if reduceMotion {
-            showWhyEmail.toggle()
-        } else {
-            withAnimation(theme.animation.fast) {
-                showWhyEmail.toggle()
-            }
+    private func advance() {
+        guard viewModel.canContinueEmailCapture else { return }
+        viewModel.persistEmailCapture()
+        viewModel.goToNextStep()
+    }
+
+    /// Waits for a pause, so an address still being typed never reads as a mistake.
+    private func showNote() async {
+        guard let problem = RecoveryEmailPolicy.problem(for: viewModel.emailAddress) else {
+            note = nil
+            return
         }
+        try? await Task.sleep(for: SetupNoteTiming.pause)
+        guard !Task.isCancelled else { return }
+        note = problem
+        noteFocused = true
     }
 }
 

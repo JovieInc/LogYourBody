@@ -15,33 +15,23 @@ struct BodyScoreOnboardingFlowView: View {
     var body: some View {
         Group {
             switch viewModel.currentStep {
-            case .hook:
+            case .hook, .basics, .height:
+                // The chart and the height moved to the profile; a draft parked on them starts over.
                 BodyScoreHookView(viewModel: viewModel)
-            case .basics:
-                BodyScoreBasicsView(viewModel: viewModel)
-            case .height:
-                BodyScoreHeightView(viewModel: viewModel)
             case .healthConnect:
                 BodyScoreHealthConnectView(viewModel: viewModel)
             case .healthConfirmation:
                 BodyScoreHealthConfirmationView(viewModel: viewModel)
             case .manualWeight:
                 BodyScoreManualWeightView(viewModel: viewModel)
-            case .bodyFatChoice:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
-            case .bodyFatNumeric:
+            case .bodyFatChoice, .bodyFatNumeric, .bodyFatVisual:
                 BodyScoreBodyFatNumericView(viewModel: viewModel)
-            case .bodyFatVisual:
-                BodyScoreBodyFatChoiceView(viewModel: viewModel)
             case .loading:
                 BodyScoreLoadingView(viewModel: viewModel)
             case .bodyScore, .defaultHomeMode:
                 BodyScoreRevealView(viewModel: viewModel)
-            case .emailCapture:
+            case .emailCapture, .account:
                 BodyScoreEmailCaptureView(viewModel: viewModel)
-            case .account:
-                BodyScoreAccountCreationView(viewModel: viewModel)
-                    .environmentObject(authManager)
             case .profileDetails:
                 BodyScoreProfileDetailsView(viewModel: viewModel)
                     .environmentObject(authManager)
