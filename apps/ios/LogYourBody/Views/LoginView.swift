@@ -82,15 +82,17 @@ enum SignInLayout {
     static let drawerRadius: CGFloat = 28
     /// Drawer edge to the visible top of the first button.
     static let formInset: CGFloat = 28
-    static let statusGap: CGFloat = 12
+    static let statusGap = HomeV2Tokens.Space.compact - (rowTarget - rowVisibleHeight) / 2
     static let rowWidth: CGFloat = 300
     static let rowVisibleHeight: CGFloat = 32
     static let rowTarget: CGFloat = 44
     static let rowLabelSize: CGFloat = 15
     static let troubleGap: CGFloat = 8
     static let troubleInset: CGFloat = 16
-    static let troubleSize: CGFloat = 12
-    static let legalSize: CGFloat = 11
+    static let troubleSize: CGFloat = 13
+    static let legalSize: CGFloat = 12
+    /// One line at the default text size, a little wider than the button.
+    static let legalWidth: CGFloat = 340
     static let photoHeightRatio: CGFloat = 1.13
     static let minimumPhotoPeek: CGFloat = 96
 
@@ -144,7 +146,7 @@ enum SignInProblem: Equatable {
         switch self {
         case .notFinished: "Check your connection, then try Apple again."
         case .locked: "Unlock your iPhone, then try Apple again."
-        case .notReady: "This one’s on us. Give it a minute, then try again."
+        case .notReady: "This one’s on us. Try again in a minute."
         }
     }
 
@@ -359,7 +361,7 @@ struct LoginView: View {
             .tint(SignInLayout.legalInk)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: SignInLayout.rowWidth)
+            .frame(maxWidth: SignInLayout.legalWidth)
             .environment(\.openURL, OpenURLAction { url in
                 switch url.host {
                 case "terms": legalDocument = .terms

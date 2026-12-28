@@ -63,7 +63,8 @@ struct SetupScreen<Backdrop: View, Content: View, Footer: View>: View {
                     .readerWidth(.onboarding)
             }
             .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            // Always gives a little, so a swipe that starts on a row moves the page and never presses the row.
+            .scrollBounceBehavior(.always, axes: .vertical)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height
             } action: { height in

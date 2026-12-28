@@ -33,7 +33,7 @@ struct SetupDrawer<Extra: View>: View {
             }
             .padding(.horizontal, HomeV2Tokens.Space.compact)
             .padding(.top, HomeV2Tokens.Space.margin)
-            .padding(.bottom, HomeV2Tokens.Space.tight)
+            .padding(.bottom, quiet == nil ? 0 : HomeV2Tokens.Space.tight)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height
@@ -44,6 +44,8 @@ struct SetupDrawer<Extra: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.hidden)
+        // Matte, like the plans drawer: glass let the keypad and the white button show through the words.
+        .presentationBackground(HomeV2Tokens.Colors.elevated)
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("setup_drawer")
     }

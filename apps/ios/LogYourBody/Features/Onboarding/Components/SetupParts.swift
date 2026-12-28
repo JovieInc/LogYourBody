@@ -65,7 +65,7 @@ enum SetupCopy {
         ),
         SetupReason(
             title: "FFMI",
-            detail: "Your lean mass for your height, so muscle counts and height doesn’t."
+            detail: "Your lean mass for your height. Muscle counts, being tall doesn’t."
         )
     ]
 

@@ -32,11 +32,11 @@ enum PaywallProblem: Equatable {
 
     var title: String {
         switch self {
-        case .payment, .offline: "Apple couldn’t finish that"
+        case .payment, .offline: "Your plan didn’t start"
         case .notAllowed: "Purchases are off"
         case .notActive: "Your plan isn’t on yet"
         case .nothingToRestore: "No plan to restore"
-        case .restoreOffline: "We couldn’t check"
+        case .restoreOffline: "Restore didn’t finish"
         }
     }
 
@@ -47,9 +47,8 @@ enum PaywallProblem: Equatable {
         case .notAllowed: "Turn them on in Settings, under Screen Time, then try again."
         case .notActive: "If Apple charged you, restore your purchase. That turns it on."
         case .nothingToRestore:
-            "We looked on the Apple Account signed in on this iPhone. "
-                + "If you paid with another one, switch to it in Settings, then restore again."
-        case .restoreOffline: "Check your connection, then restore again."
+            "Bought it with another Apple Account? Switch to it in Settings, then restore again."
+        case .restoreOffline: "Check your connection, then try again."
         }
     }
 
