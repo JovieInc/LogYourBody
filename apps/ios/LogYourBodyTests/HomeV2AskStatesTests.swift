@@ -24,7 +24,7 @@ final class HomeV2AskStatesTests: XCTestCase {
     func testAnAnswerStillOnItsWayIsCheckedAndNeverResent() {
         var presentation = ChatRecoveryPresentation()
         presentation.restore(ChatHistoryRecovery(
-            clientMessageId: "client-1", message: "How am I doing?", status: "pending", retryable: false
+            message: "How am I doing?", clientMessageId: "client-1", status: "pending", retryable: false
         ))
         XCTAssertEqual(
             HomeV2AskRecovery.next(hasFailedTurn: false, access: .reloadRequired, presentation: presentation), .checkAgain

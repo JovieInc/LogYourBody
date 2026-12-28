@@ -229,7 +229,8 @@ struct HomeV2AskOffline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: HomeV2Tokens.Space.row) {
             Text(HomeV2AskCopy.needsConnection)
-                .font(HomeV2Tokens.Editor.display(size: HomeV2TodayLayout.brandNewTitle, weight: .medium, relativeTo: .largeTitle))
+                .font(HomeV2Tokens.Editor.display(
+                    size: HomeV2TodayLayout.brandNewTitle, weight: .medium, relativeTo: .largeTitle))
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(HomeV2AskCopy.loggingWorks)
