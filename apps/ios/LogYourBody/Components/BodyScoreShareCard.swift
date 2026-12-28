@@ -737,11 +737,7 @@ struct BodyScoreSharePreviewChrome: View {
         BodyScoreShareCardView(payload: payload, aspect: aspect, options: options)
             .frame(width: artworkSize.width, height: artworkSize.height)
             .padding(BodyScoreSharePreviewGeometry.outset)
-            .background(Color.white.opacity(0.16))
-            .overlay(
-                Rectangle()
-                    .strokeBorder(Color.white.opacity(0.88), lineWidth: 1)
-            )
+            .background(HomeV2Tokens.Colors.elevated)
             // An identifier here replaces the card's own accessibility identifier.
     }
 }
@@ -749,7 +745,6 @@ struct BodyScoreSharePreviewChrome: View {
 struct BodyScoreShareSheet: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
 
@@ -760,7 +755,7 @@ struct BodyScoreShareSheet: View {
     @State private var shareOptions = BodyScoreShareOptions()
     @State private var areContentControlsExpanded = false
     @StateObject private var exporter = BodyScoreShareExport()
-    @State private var exportFailure: String?
+    @State private var problem: BodyScoreShareFailure?
     @State private var lastExportAction: BodyScoreShareExport.Action = .save
     @State private var dragOffsetY: CGFloat = 0
 
@@ -799,7 +794,7 @@ struct BodyScoreShareSheet: View {
         // Keep content inside the safe area so Close stays tappable under Dynamic Island / notch.
         .padding(.top, JovieTokens.compactInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.jovieCanvas.ignoresSafeArea())
+        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .offset(y: max(0, dragOffsetY))
         .opacity(dismissDragOpacity)
         .sheet(isPresented: Binding(
@@ -813,18 +808,13 @@ struct BodyScoreShareSheet: View {
                     .ignoresSafeArea()
             }
         }
-        .alert("Unable to export card", isPresented: Binding(
-            get: { exportFailure != nil },
-            set: { if !$0 { exportFailure = nil } }
-        )) {
-            if exporter.state == .failed(.photosDenied), let settings = URL(string: UIApplication.openSettingsURLString) {
-                Button("Open Settings") { openURL(settings) }
-            } else {
-                Button("Retry") { startExport(lastExportAction) }
+        .sheet(isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            if let problem {
+                ShareCardProblemDrawer(problem: ShareCardProblem(problem), onFix: {
+                    self.problem = nil
+                    fix(ShareCardProblem(problem).fix)
+                }, onDismiss: { self.problem = nil })
             }
-            Button("OK", role: .cancel) { exportFailure = nil }
-        } message: {
-            Text(exportFailure ?? "Try again.")
         }
         .onChange(of: authManager.captureAccountSession()) { _, _ in
             guard !payload.isOwned(by: authManager.ownsAccountSession) else { return }
@@ -834,8 +824,9 @@ struct BodyScoreShareSheet: View {
         .onDisappear { invalidatePrivateExport() }
         .onChange(of: exportSnapshot) { _, snapshot in exporter.reconcile(snapshot) }
         .onChange(of: exporter.state) { _, state in
-            if case .failed(let failure) = state { exportFailure = failure.message }
-            if showsExportStatus, !state.message.isEmpty {
+            exporter.feedbackDidAppear()
+            if case .failed(let failure) = state { problem = failure }
+            if !state.message.isEmpty {
                 UIAccessibility.post(notification: .announcement, argument: state.message)
             }
         }
@@ -916,79 +907,28 @@ struct BodyScoreShareSheet: View {
         dragOffsetY = 0
     }
 
-    private var sheetHeader: some View {
-        HStack {
-            Button(action: closeShareSheet) {
-                Text("Close")
-                    .font(theme.typography.labelMedium)
-                    .foregroundColor(theme.colors.text)
-            }
-            .jovieTouchTarget()
-            .accessibilityIdentifier("body_score_share_close_button")
-            .accessibilityLabel("Close share sheet")
-            .accessibilityHint("Dismisses the body score share view")
-
-            Spacer()
-
-            Text("Share \(shareOptions.selectedMetric?.title ?? "Body Score")")
-                .font(theme.typography.headlineSmall)
-                .foregroundColor(theme.colors.text)
-                .lineLimit(1)
-
-            Spacer()
-
-            Color.clear
-                .frame(width: 72, height: 1)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, JovieTokens.screenInset)
-    }
-
     private var previewVerticalInset: CGFloat { 4 }
 
     private func shareSheetContent(previewHeight: CGFloat?) -> some View {
         VStack(spacing: JovieTokens.itemGap) {
-            sheetHeader
+            ShareCardHeader(subject: shareOptions.selectedMetric?.title ?? "Body Score", onClose: closeShareSheet)
 
-            VStack(spacing: JovieTokens.itemGap) {
-                Picker("Format", selection: $selectedAspect) {
-                    ForEach(BodyScoreShareAspect.allCases) { aspect in
-                        Text(aspect.displayName).tag(aspect)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, JovieTokens.screenInset)
-                .accessibilityLabel("Card format")
-
-                if !payload.contextualMetrics.isEmpty {
-                    Picker("Metric", selection: $shareOptions.selectedMetric) {
-                        if payload.score > 0 { Text("Body Score").tag(Optional<ContextualMetricKind>.none) }
-                        ForEach(payload.contextualMetrics) { snapshot in
-                            Text(snapshot.kind.title).tag(Optional(snapshot.kind))
-                        }
-                    }
-                    .accessibilityIdentifier("contextual_share_metric_picker")
-                }
-
-                contentControls
-
+            VStack(spacing: 0) {
                 cardPreview(height: previewHeight)
-
-                shareActions
-                    .disabled(exporter.isBusy)
-
-                if showsExportStatus, !exporter.state.message.isEmpty {
-                    HStack {
-                        if exporter.isBusy { ProgressView().tint(.white) }
-                        Text(exporter.state.message)
-                    }
-                    .font(theme.typography.captionLarge)
-                    .foregroundColor(theme.colors.text)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("body_score_share_export_status")
-                    .onAppear { exporter.feedbackDidAppear() }
-                    .onChange(of: exporter.state) { _, _ in exporter.feedbackDidAppear() }
+                    .padding(.bottom, HomeV2Tokens.Space.compact)
+                if metricTabs.count > 1 {
+                    HomeV2Tabs(items: metricTabs, selection: $shareOptions.selectedMetric)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("contextual_share_metric_picker")
                 }
+                ShareCardShapeRow(aspect: $selectedAspect)
+                contentControls
+                ShareCardActions(
+                    state: exporter.state, isBusy: exporter.isBusy, wasSaved: lastExportAction == .save,
+                    includes: shareOptions.includedSummary,
+                    onSave: { startExport(.save) }, onShare: { startExport(.share) }
+                )
+                .padding(.top, HomeV2Tokens.Space.tight)
             }
             // The content is a real sibling of Close/title under the world screen root.
             .accessibilityElement(children: .contain)
@@ -996,6 +936,14 @@ struct BodyScoreShareSheet: View {
         }
         .padding(.top, JovieTokens.itemGap)
         .padding(.bottom, JovieTokens.compactInset)
+    }
+
+    private var metricTabs: [HomeV2Tabs<ContextualMetricKind?>.Item] {
+        let score = payload.score > 0
+            ? [HomeV2Tabs<ContextualMetricKind?>.Item(id: nil, title: "Score", identifier: "share_card_metric_score")] : []
+        return score + payload.contextualMetrics.map {
+            .init(id: $0.kind, title: $0.kind.title, identifier: "share_card_metric_\($0.kind.rawValue)")
+        }
     }
 
     private var contentControls: some View {
@@ -1013,29 +961,22 @@ struct BodyScoreShareSheet: View {
                 Toggle(payload.photoImage == nil ? "Body visual" : "Progress photo", isOn: $shareOptions.includeVisual)
                 }
             }
-            .font(theme.typography.bodyMedium)
-            .tint(theme.colors.info)
-            .padding(.top, theme.spacing.xs)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+            .tint(HomeV2Tokens.Colors.ctaFill)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: HomeV2Tokens.Space.row) {
                 Text("Included on card")
-                    .font(theme.typography.labelLarge)
-                    .foregroundColor(theme.colors.text)
-
+                    .foregroundStyle(HomeV2Tokens.Colors.ink)
+                Spacer(minLength: HomeV2Tokens.Space.tight)
                 Text(shareOptions.includedSummary)
-                    .font(theme.typography.captionLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .lineLimit(2)
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .lineLimit(1)
             }
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .frame(minHeight: HomeV2Tokens.rowHeight)
         }
-        .padding(theme.spacing.sm)
-        .background(theme.colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: theme.radius.input, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: theme.radius.input, style: .continuous)
-                .stroke(theme.colors.border, lineWidth: 1)
-        )
-        .padding(.horizontal, JovieTokens.screenInset)
+        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
         .accessibilityIdentifier("body_score_share_content_controls")
     }
 
@@ -1062,46 +1003,26 @@ struct BodyScoreShareSheet: View {
         .padding(.horizontal, JovieTokens.screenInset)
     }
 
-    private var shareActions: some View {
-        HStack(spacing: JovieTokens.itemGap) {
-            shareActionButton(title: "Save", icon: "square.and.arrow.down") {
-                startExport(.save)
-            }
-            .accessibilityIdentifier("body_score_share_save_button")
-
-            shareActionButton(title: "Share", icon: "square.and.arrow.up") {
-                startExport(.share)
-            }
-            .accessibilityIdentifier("body_score_share_system_button")
+    private func fix(_ fix: ShareCardProblem.Fix) {
+        switch fix {
+        case .openSettings:
+            if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+        case .tryAgain:
+            startExport(lastExportAction)
+        case .shareInstead:
+            startExport(.share)
+        case .dismiss:
+            break
         }
-        .padding(.horizontal, JovieTokens.screenInset)
-    }
-
-    private func shareActionButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(theme.typography.labelLarge)
-                .frame(maxWidth: .infinity, minHeight: JovieTokens.compactControlHeight)
-        }
-        .buttonStyle(.plain)
-        .foregroundColor(Color.jovieActionText)
-        .background(theme.colors.interactive)
-        .clipShape(Capsule())
-        .accessibilityHint("Renders a card containing \(shareOptions.includedSummary)")
     }
 
     private func invalidatePrivateExport() {
         exporter.invalidate()
-        exportFailure = nil
+        problem = nil
     }
 
     private var exportSnapshot: BodyScoreShareSnapshot {
         BodyScoreShareSnapshot(payload: payload, aspect: selectedAspect, options: shareOptions)
-    }
-
-    // New status presentation rolls out separately; correctness guards always protect exports.
-    private var showsExportStatus: Bool {
-        AnalyticsService.shared.isFeatureEnabled(flagKey: "responsive_share_export")
     }
 
     private func startExport(_ action: BodyScoreShareExport.Action) {

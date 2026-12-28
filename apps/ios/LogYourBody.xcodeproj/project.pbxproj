@@ -426,6 +426,7 @@
 		ADA600222ED2594300088042 /* DexaResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA600212ED2594200088042 /* DexaResult.swift */; };
 		ADA600242ED2596700088042 /* BodyScoreProfileDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA600232ED2596700088042 /* BodyScoreProfileDetailsView.swift */; };
 		ADA600262ED259A700088042 /* BodyScoreShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA600252ED259A700088042 /* BodyScoreShareCard.swift */; };
+		326FF43C6C72386A4B7076A3 /* ShareCardParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B040A5CC99AA570A41227A07 /* ShareCardParts.swift */; };
 		ADA600282ED259DB00088042 /* BodyScoreRecalculationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA600272ED259DB00088042 /* BodyScoreRecalculationService.swift */; };
 		ADA6002C2ED25F5600088042 /* DashboardViewLiquid+CoreAccessors.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA6002B2ED25F5600088042 /* DashboardViewLiquid+CoreAccessors.swift */; };
 		ADA600302ED25F6700088042 /* DashboardViewLiquid+HeaderAndSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA6002F2ED25F6700088042 /* DashboardViewLiquid+HeaderAndSync.swift */; };
@@ -657,6 +658,7 @@
 		FE06A6A600000000000000B6 /* Glp1CardAndCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE06A6A600000000000000F6 /* Glp1CardAndCatalogTests.swift */; };
 		FE07A7A700000000000000B7 /* PhotoTimelineHUDPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE07A7A700000000000000F7 /* PhotoTimelineHUDPolicyTests.swift */; };
 		FE08A8A800000000000000B8 /* BodyScoreShareCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE08A8A800000000000000F8 /* BodyScoreShareCardTests.swift */; };
+		DFCC5AA71170605B099A1DE5 /* ShareCardPartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A37CF363C68650F35BC640 /* ShareCardPartsTests.swift */; };
 		FE090848E956D28A4C72FAD1 /* SyncIntegrationSupplementalSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 245B5601A048FDB45C7F4042 /* SyncIntegrationSupplementalSyncTests.swift */; };
 		FE09A9A900000000000000B9 /* ProgressPhotoImagePipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE09A9A900000000000000F9 /* ProgressPhotoImagePipelineTests.swift */; };
 		FE10B0B000000000000000BA /* DashboardTimelineProviderPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE10B0B000000000000000FA /* DashboardTimelineProviderPerformanceTests.swift */; };
@@ -1223,6 +1225,7 @@
 		ADA600212ED2594200088042 /* DexaResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DexaResult.swift; sourceTree = "<group>"; };
 		ADA600232ED2596700088042 /* BodyScoreProfileDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreProfileDetailsView.swift; sourceTree = "<group>"; };
 		ADA600252ED259A700088042 /* BodyScoreShareCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BodyScoreShareCard.swift; path = Components/BodyScoreShareCard.swift; sourceTree = "<group>"; };
+		B040A5CC99AA570A41227A07 /* ShareCardParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareCardParts.swift; path = Components/ShareCardParts.swift; sourceTree = "<group>"; };
 		ADA600272ED259DB00088042 /* BodyScoreRecalculationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreRecalculationService.swift; sourceTree = "<group>"; };
 		ADA600292ED25F1F00088042 /* DashboardViewLiquid+HeroAndActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardViewLiquid+HeroAndActions.swift"; sourceTree = "<group>"; };
 		ADA6002B2ED25F5600088042 /* DashboardViewLiquid+CoreAccessors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardViewLiquid+CoreAccessors.swift"; sourceTree = "<group>"; };
@@ -1476,6 +1479,7 @@
 		FE06A6A600000000000000F6 /* Glp1CardAndCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glp1CardAndCatalogTests.swift; sourceTree = "<group>"; };
 		FE07A7A700000000000000F7 /* PhotoTimelineHUDPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoTimelineHUDPolicyTests.swift; sourceTree = "<group>"; };
 		FE08A8A800000000000000F8 /* BodyScoreShareCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyScoreShareCardTests.swift; sourceTree = "<group>"; };
+		27A37CF363C68650F35BC640 /* ShareCardPartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCardPartsTests.swift; sourceTree = "<group>"; };
 		FE09A9A900000000000000F9 /* ProgressPhotoImagePipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoImagePipelineTests.swift; sourceTree = "<group>"; };
 		FE10B0B000000000000000FA /* DashboardTimelineProviderPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardTimelineProviderPerformanceTests.swift; sourceTree = "<group>"; };
 		FE11C1C100000000000000FB /* ImageCacheServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCacheServiceTests.swift; sourceTree = "<group>"; };
@@ -1615,6 +1619,7 @@
 			children = (
 				ADF1F6B72ED4C63900745F33 /* GlobalTimelineHeader.swift */,
 				ADA600252ED259A700088042 /* BodyScoreShareCard.swift */,
+				B040A5CC99AA570A41227A07 /* ShareCardParts.swift */,
 				A16800000000000000000002 /* ContextualMetricShare.swift */,
 				AD3145D12F0A020100ABCDEF /* AvatarBodyRenderer.swift */,
 				B314A11A0000000000000001 /* WireframeAvatarFamily.swift */,
@@ -2413,6 +2418,7 @@
 				B317A11A0000000000000009 /* PersonalBodyEstimateTests.swift */,
 				B319A11A0000000000000005 /* PhotographicAppearanceTests.swift */,
 				FE08A8A800000000000000F8 /* BodyScoreShareCardTests.swift */,
+				27A37CF363C68650F35BC640 /* ShareCardPartsTests.swift */,
 				B04020261025000000000004 /* BodyScoreShareExportTests.swift */,
 				FE09A9A900000000000000F9 /* ProgressPhotoImagePipelineTests.swift */,
 				FE10B0B000000000000000FA /* DashboardTimelineProviderPerformanceTests.swift */,
@@ -2925,6 +2931,7 @@
 				B317A11A000000000000000A /* PersonalBodyEstimateTests.swift in Sources */,
 				B319A11A0000000000000006 /* PhotographicAppearanceTests.swift in Sources */,
 				FE08A8A800000000000000B8 /* BodyScoreShareCardTests.swift in Sources */,
+				DFCC5AA71170605B099A1DE5 /* ShareCardPartsTests.swift in Sources */,
 				B04020261025000000000003 /* BodyScoreShareExportTests.swift in Sources */,
 				FE09A9A900000000000000B9 /* ProgressPhotoImagePipelineTests.swift in Sources */,
 				FE10B0B000000000000000BA /* DashboardTimelineProviderPerformanceTests.swift in Sources */,
@@ -3352,6 +3359,7 @@
 				844A71F9E58BFDBB176FBE87 /* UITestTodayFixtures.swift in Sources */,
 				ADDC47F72E2D89F3003C97E7 /* AnimatedTabView.swift in Sources */,
 				ADA600262ED259A700088042 /* BodyScoreShareCard.swift in Sources */,
+				326FF43C6C72386A4B7076A3 /* ShareCardParts.swift in Sources */,
 				A16800000000000000000001 /* ContextualMetricShare.swift in Sources */,
 				ADDC47F82E2D89F3003C97E7 /* DashboardComponents.swift in Sources */,
 				ADA4B7452ECFE0F300F4262A /* FullMetricChartView.swift in Sources */,
