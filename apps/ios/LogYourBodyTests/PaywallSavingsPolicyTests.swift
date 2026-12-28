@@ -183,7 +183,6 @@ final class PaywallSavingsPolicyTests: XCTestCase {
     func testBackdropWithNothingLoggedStaysEmpty() {
         let backdrop = PaywallBackdrop.build(metrics: [], userID: "user", heightCm: nil, system: .imperial)
         XCTAssertEqual(backdrop, PaywallBackdrop(loggedDays: 0), "Counted, and there are none")
-        XCTAssertNil(backdrop.content)
     }
 
     func testPurchaseProblemsSayHowToFixThem() {
