@@ -20,7 +20,8 @@ enum SetupLayout {
     static let progressHeight: CGFloat = 4
     static let unitWidth: CGFloat = 136
     static let unitHeight: CGFloat = 28
-    static let noteWidth: CGFloat = 300
+    static let noteWidth: CGFloat = 270
+    static let detailWidth: CGFloat = 304
     static let noteInk: Double = 0.86
     static let fieldTop: CGFloat = 32
     static let fieldRadius: CGFloat = 14

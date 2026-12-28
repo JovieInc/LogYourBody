@@ -137,18 +137,17 @@ private struct PersistentStoreRecoveryView: View {
 
     var body: some View {
         GeometryReader { proxy in
+            // The mark stays where the launch screen had it.
+            let insets = proxy.safeAreaInsets
+            let center = SplashBGeometry.centerY(screenHeight: proxy.size.height + insets.top + insets.bottom) - insets.top
             ScrollView {
                 VStack(spacing: HomeV2Tokens.Space.margin) {
-                    LaunchMark().opacity(0.35).padding(.top, max(proxy.size.height * 0.24 - SplashBGeometry.markSize / 2, 0))
-                    Text("Your data didn’t open")
-                        .font(HomeV2Tokens.Editor.display(size: 24, weight: .medium, relativeTo: .title2))
-                        .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Nothing was changed. Try again, and if it still won’t open, restart your iPhone.")
-                        .scaledSystemFont(size: 14, relativeTo: .subheadline)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    LaunchMark().opacity(0.35).padding(.top, max(center - SplashBGeometry.markSize / 2, 0))
+                    SetupWords(
+                        title: "Your data didn’t open",
+                        detail: "Nothing was changed. Try again, and if it still won’t open, restart your iPhone."
+                    )
                 }
-                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, HomeV2Tokens.Space.margin)
             }

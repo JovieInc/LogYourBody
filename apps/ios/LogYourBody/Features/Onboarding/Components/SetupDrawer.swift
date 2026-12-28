@@ -18,7 +18,8 @@ struct SetupDrawer<Extra: View>: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                words
+                SetupWords(title: title, detail: detail)
+                .padding(.horizontal, HomeV2Tokens.Space.row)
                 if !reasons.isEmpty {
                     list
                 }
@@ -45,23 +46,6 @@ struct SetupDrawer<Extra: View>: View {
         .presentationDragIndicator(.hidden)
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("setup_drawer")
-    }
-
-    private var words: some View {
-        VStack(spacing: HomeV2Tokens.Space.tight / 2) {
-            Text(title)
-                .font(HomeV2Tokens.Editor.display(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .medium, relativeTo: .title2))
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .accessibilityAddTraits(.isHeader)
-            if let detail {
-                Text(detail)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, HomeV2Tokens.Space.row)
     }
 
     private var list: some View {
@@ -91,6 +75,31 @@ extension SetupDrawer where Extra == EmptyView {
         main: SetupAction, quiet: SetupAction? = nil
     ) {
         self.init(title: title, detail: detail, reasons: reasons, main: main, quiet: quiet) { EmptyView() }
+    }
+}
+
+/// What happened, and what to do about it. The width keeps a last word from
+/// sitting on a line of its own.
+struct SetupWords: View {
+    let title: String
+    var detail: String?
+    @ScaledMetric(relativeTo: .subheadline) private var detailWidth = SetupLayout.detailWidth
+
+    var body: some View {
+        VStack(spacing: HomeV2Tokens.Space.tight / 2) {
+            Text(title)
+                .font(HomeV2Tokens.Editor.display(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .medium, relativeTo: .title2))
+                .foregroundStyle(HomeV2Tokens.Colors.ink)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .frame(maxWidth: detailWidth)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

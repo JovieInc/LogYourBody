@@ -91,8 +91,6 @@ enum SignInLayout {
     static let troubleInset: CGFloat = 16
     static let troubleSize: CGFloat = 12
     static let legalSize: CGFloat = 11
-    static let problemTitleSize: CGFloat = 24
-    static let problemDetailSize: CGFloat = 14
     static let photoHeightRatio: CGFloat = 1.13
     static let minimumPhotoPeek: CGFloat = 96
 
@@ -286,21 +284,10 @@ struct LoginView: View {
 
     /// Takes no space until there is something to say, then the drawer grows.
     private func words(for problem: SignInProblem) -> some View {
-        VStack(spacing: HomeV2Tokens.Space.tight / 2) {
-            Text(problem.title)
-                .font(HomeV2Tokens.Editor.display(size: SignInLayout.problemTitleSize, weight: .medium, relativeTo: .title2))
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(problem.detail)
-                .scaledSystemFont(size: SignInLayout.problemDetailSize, relativeTo: .subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-        }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: SignInLayout.rowWidth)
-        .padding(.bottom, SignInLayout.statusGap)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("sign_in_error")
+        SetupWords(title: problem.title, detail: problem.detail)
+            .padding(.bottom, SignInLayout.statusGap)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sign_in_error")
     }
 
     private var retryRow: some View {

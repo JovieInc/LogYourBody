@@ -127,7 +127,7 @@ final class SetupScanReader {
         }
     }
 
-    private nonisolated static func contents(of url: URL) async throws -> Data {
+    nonisolated private static func contents(of url: URL) async throws -> Data {
         let didStartAccess = url.startAccessingSecurityScopedResource()
         defer {
             if didStartAccess { url.stopAccessingSecurityScopedResource() }
