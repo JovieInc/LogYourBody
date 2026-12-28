@@ -2968,6 +2968,105 @@ final class LogYourBodyUITests: XCTestCase {
         attachScreenshot(named: "progress-ffmi-share-restored-after-provenance", from: app)
     }
 
+    /// Pictures only: each step presses what is there and carries on.
+    private func press(_ element: XCUIElement, wait: TimeInterval = 6) {
+        if element.waitForExistence(timeout: wait), element.isHittable { element.tap() }
+    }
+
+    private func picture(_ name: String, _ app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 1.2)
+        attachScreenshot(named: name, from: app)
+    }
+
+    func testPictureAsk() throws {
+        continueAfterFailure = true
+        let base = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"]
+        func open(_ extra: [String]) -> XCUIApplication {
+            let app = XCUIApplication()
+            launch(app, with: base + extra)
+            press(app.buttons["home_v2_composer_field"], wait: 40)
+            _ = app.textFields["chat_composer"].waitForExistence(timeout: 10)
+            return app
+        }
+        var app = open(["-lybUITestComposerLoggingPrototype"])
+        picture("ask-start", app)
+        press(app.buttons["composer_logging_plus"])
+        picture("ask-plus", app)
+        press(app.buttons["composer_logging_close"])
+        press(app.buttons["chat_voice_button"])
+        picture("ask-voice", app)
+        app.terminate()
+
+        app = open(["-lybUITestChatFirstFixture"])
+        press(app.textFields["chat_composer"])
+        app.typeText("Is creatine worth it?")
+        press(app.buttons["chat_send_button"])
+        Thread.sleep(forTimeInterval: 4)
+        press(app.buttons["home_v2_ask_search"])
+        app.typeText("creat")
+        picture("ask-search", app)
+        app.typeText("ure sleep")
+        picture("ask-no-match", app)
+        press(app.buttons["home_v2_ask_search_back"])
+        press(app.buttons["chat_options_button"], wait: 2)
+        press(app.buttons["Delete chat"], wait: 3)
+        picture("ask-delete", app)
+        app.terminate()
+
+        for (name, fixture) in [("failed", "HistoryFailed"), ("pending", "HistoryPending"), ("offline", "Offline")] {
+            app = open(["-lybUITestChatFirstFixture", "-lybUITestChat\(fixture)Fixture"])
+            Thread.sleep(forTimeInterval: 3)
+            picture("ask-\(name)", app)
+            app.terminate()
+        }
+    }
+
+    func testPictureProgress() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybCaptureReadings",
+                           "-lybUITestHomeV2StepsFixture"])
+        press(app.buttons["home_v2_body_fat_graphic"], wait: 40)
+        press(app.buttons["home_v2_progress_tab_weight"])
+        press(app.buttons["home_v2_range_3M"])
+        picture("progress-weight", app)
+        let chart = app.descendants(matching: .any)["home_v2_trend_chart"]
+        let held = DispatchQueue.global()
+        held.asyncAfter(deadline: .now() + 2.2) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "progress-held"
+            shot.lifetime = .keepAlways
+            self.add(shot)
+        }
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))
+            .press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.4)),
+                   withVelocity: .default, thenHoldForDuration: 4)
+        press(app.buttons["home_v2_provenance_chip"].firstMatch)
+        picture("progress-source", app)
+        app.swipeDown(velocity: .fast)
+        press(app.buttons["home_v2_progress_tab_steps"])
+        picture("progress-steps", app)
+        press(app.buttons["home_v2_progress_tab_weight"])
+        app.swipeUp()
+        press(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Readings'")).firstMatch)
+        picture("progress-readings", app)
+        app.terminate()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2HistoricalOnlyFixture"])
+        press(app.buttons["home_v2_weight_graphic"], wait: 40)
+        press(app.buttons["home_v2_range_1M"])
+        picture("progress-quiet", app)
+    }
+
+    func testPictureCheckIn() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"])
+        press(app.buttons["home_v2_log_weight"], wait: 40)
+        picture("checkin-weight", app)
+        press(app.checkInTab("photo"))
+        picture("checkin-photo", app)
+    }
+
     func testHomeV2ProgressIsOneMetricWorkspace() throws {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
