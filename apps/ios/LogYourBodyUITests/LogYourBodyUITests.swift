@@ -1064,7 +1064,7 @@ final class LogYourBodyUITests: XCTestCase {
         try waitForHomeChatComposer(in: app)
         let retry = app.buttons["chat_retry_button"]
         XCTAssertTrue(retry.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["The answer could not be completed. Retry when you’re ready."].exists)
+        XCTAssertTrue(app.staticTexts["No answer came back"].exists)
         attachScreenshot(named: "chat-reloaded-failure", from: app)
         retry.tap()
         let answer = app.staticTexts.matching(
@@ -1087,12 +1087,12 @@ final class LogYourBodyUITests: XCTestCase {
         ])
         try waitForHomeChatComposer(in: app)
         XCTAssertTrue(app.buttons["chat_reload_button"].waitForExistence(timeout: 8))
-        XCTAssertEqual(app.buttons["chat_reload_button"].label, "Reload")
+        XCTAssertEqual(app.buttons["chat_reload_button"].label, "Check again")
         XCTAssertFalse(app.buttons["chat_retry_button"].exists)
-        XCTAssertTrue(app.staticTexts["An answer is still in progress. Reload to check it."].exists)
+        XCTAssertTrue(app.staticTexts["Your answer is still coming"].exists)
         app.buttons["chat_reload_button"].tap()
         XCTAssertTrue(app.buttons["chat_reload_button"].waitForExistence(timeout: 8))
-        XCTAssertEqual(app.buttons["chat_reload_button"].label, "Reload")
+        XCTAssertEqual(app.buttons["chat_reload_button"].label, "Check again")
         XCTAssertFalse(app.buttons["chat_retry_button"].exists)
         attachScreenshot(named: "chat-reloaded-pending", from: app)
     }
@@ -1126,7 +1126,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 45))
         try waitForHomeChatComposer(in: app)
         let reload = app.buttons["chat_reload_button"]
-        let explanation = app.staticTexts["An answer is still in progress. Reload to check it."]
+        let explanation = app.staticTexts["Your answer is still coming"]
         XCTAssertTrue(reload.waitForExistence(timeout: 8))
         XCTAssertTrue(explanation.exists)
         attachScreenshot(named: "chat-recovery-pending-largest-text", from: app)
@@ -1173,7 +1173,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(waitForTimelineRoot(in: app, timeout: 45))
         try waitForHomeChatComposer(in: app)
         let retry = app.buttons["chat_retry_button"]
-        let explanation = app.staticTexts["The answer could not be completed. Retry when you’re ready."]
+        let explanation = app.staticTexts["No answer came back"]
         XCTAssertTrue(retry.waitForExistence(timeout: 8))
         XCTAssertTrue(explanation.exists)
         XCTAssertGreaterThan(explanation.frame.height, 50)
@@ -1206,7 +1206,7 @@ final class LogYourBodyUITests: XCTestCase {
         app.openAskFromToday()
         XCTAssertTrue(app.descendants(matching: .any)["chat_tab_root"].waitForExistence(timeout: 8))
         let reload = app.buttons["chat_reload_button"]
-        let explanation = app.staticTexts["An answer is still in progress. Reload to check it."]
+        let explanation = app.staticTexts["Your answer is still coming"]
         XCTAssertTrue(reload.waitForExistence(timeout: 8))
         XCTAssertTrue(explanation.exists)
         XCTAssertGreaterThanOrEqual(reload.frame.height, 44)
@@ -1263,7 +1263,7 @@ final class LogYourBodyUITests: XCTestCase {
         let shell = app.descendants(matching: .any)["chat_composer_shell"]
         let send = app.buttons["chat_send_button"]
         let reload = app.buttons["chat_reload_button"]
-        let explanation = app.staticTexts["An answer is still in progress. Reload to check it."]
+        let explanation = app.staticTexts["Your answer is still coming"]
         XCTAssertTrue(reload.waitForExistence(timeout: 8))
         composer.tap()
         let keyboard = app.keyboards.firstMatch
@@ -1376,7 +1376,7 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: ["-lybUITestHomeRollbackFixture", "-lybUITestPhotoTimelineHUDFixture",
                            "-lybUITestChatFirstFixture", "-lybUITestChatReconnectFixture"])
         try waitForHomeChatComposer(in: app)
-        XCTAssertTrue(app.staticTexts["You’re offline. Reconnect, then try again."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["You’re offline right now"].waitForExistence(timeout: 12))
         let composer = app.textFields["chat_composer"]
         composer.tap()
         composer.typeText("What changed?")
@@ -1417,7 +1417,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(stopButton.isHittable)
         stopButton.tap()
 
-        XCTAssertTrue(app.staticTexts["Answer stopped. Retry when you’re ready."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Answer stopped"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Stopped"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["chat_retry_button"].isHittable)
         XCTAssertFalse(app.descendants(matching: .any)["chat_thinking_indicator"].exists)
@@ -3304,7 +3304,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(retry.isHittable)
         let recovery = app.staticTexts["chat_recovery_message"]
         XCTAssertTrue(recovery.exists)
-        XCTAssertEqual(recovery.label, "The answer could not be read. Please try again.")
+        XCTAssertEqual(recovery.label, "No answer came back")
         let fullReply = NSPredicate(format: "label CONTAINS %@", "Your fixture trend is stable.")
         XCTAssertFalse(app.descendants(matching: .any).matching(fullReply).firstMatch.exists)
         XCTAssertFalse(app.descendants(matching: .any)["chat_thinking_indicator"].exists)
@@ -3338,7 +3338,7 @@ final class LogYourBodyUITests: XCTestCase {
         let stopped = retry.waitForExistence(timeout: 8)
         attachScreenshot(named: "chat-synthetic-cancelled", from: app)
         XCTAssertTrue(stopped)
-        XCTAssertEqual(app.staticTexts["chat_recovery_message"].label, "Answer stopped. Retry when you’re ready.")
+        XCTAssertEqual(app.staticTexts["chat_recovery_message"].label, "Answer stopped")
         XCTAssertEqual(app.buttons["chat_send_button"].label, "Send message")
         XCTAssertFalse(app.descendants(matching: .any)["chat_thinking_indicator"].exists)
         retry.tap()
@@ -3580,19 +3580,16 @@ final class LogYourBodyUITests: XCTestCase {
 
         let start = plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let outside = app.coordinate(withNormalizedOffset: .zero).withOffset(
-            CGVector(dx: shell.frame.midX, dy: max(shell.frame.minY - 80, 1))
+            CGVector(dx: shell.frame.midX, dy: max(shell.frame.minY - 240, 1))
         )
         start.press(forDuration: 0.4, thenDragTo: outside)
         XCTAssertTrue(plus.waitForExistence(timeout: 3), "Release outside restores the composer")
         XCTAssertEqual(composer.value as? String, draft)
 
-        let minimumHitTarget = CGFloat(44)
-        let modeWidth = (shell.frame.width - minimumHitTarget) / 3
+        // Weight is the top row of the three that open above the words.
+        let rowHeight = CGFloat(46)
         let weightTarget = app.coordinate(withNormalizedOffset: .zero).withOffset(
-            CGVector(
-                dx: shell.frame.minX + minimumHitTarget + modeWidth / 2,
-                dy: shell.frame.midY
-            )
+            CGVector(dx: shell.frame.midX, dy: shell.frame.minY - rowHeight * 2.5)
         )
         start.press(forDuration: 0.4, thenDragTo: weightTarget)
 

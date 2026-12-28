@@ -464,10 +464,10 @@ final class ChatServiceTests: XCTestCase {
 
     func testHistoryRecoveryKeepsServerRetryPermissionAndDistinctFailureStates() throws {
         let cases: [(String, Bool, ChatHistoryDelivery, String)] = [
-            ("failed", true, .failed, "The answer could not be completed."),
-            ("cancelled", true, .stopped, "Answer stopped."),
-            ("pending", true, .failed, "The answer was interrupted."),
-            ("pending", false, .sending, "An answer is still in progress.")
+            ("failed", true, .failed, "No answer came back"),
+            ("cancelled", true, .stopped, "Answer stopped"),
+            ("pending", true, .failed, "No answer came back"),
+            ("pending", false, .sending, "Your answer is still coming")
         ]
         for (status, retryable, delivery, copy) in cases {
             let history = try historySnapshot(messages: [historyMessage(status: status, retryable: retryable)])
@@ -476,7 +476,7 @@ final class ChatServiceTests: XCTestCase {
             XCTAssertEqual(recovery.message, "How am I doing?")
             XCTAssertEqual(recovery.retryable, retryable)
             XCTAssertEqual(recovery.shouldReload, status == "pending" && !retryable)
-            XCTAssertTrue(recovery.errorMessage.hasPrefix(copy))
+            XCTAssertEqual(recovery.errorMessage, copy)
             XCTAssertEqual(history.messages[0].historyDelivery, delivery)
         }
     }

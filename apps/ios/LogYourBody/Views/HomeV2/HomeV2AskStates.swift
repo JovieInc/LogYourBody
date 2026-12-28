@@ -176,10 +176,10 @@ struct HomeV2VoiceRow: View {
 /// The last second or so of sound, newest at the right.
 private struct HomeV2VoiceWave: View {
     let level: Double
-    @State private var levels = [Double](repeating: 0, count: 44)
+    @State private var levels = [Double](repeating: 0, count: 40)
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: HomeV2Tokens.Space.tight / 2) {
             ForEach(levels.indices, id: \.self) { index in
                 Capsule()
                     .fill(HomeV2Tokens.Colors.ink.opacity(0.35 + 0.65 * Double(index) / Double(levels.count)))

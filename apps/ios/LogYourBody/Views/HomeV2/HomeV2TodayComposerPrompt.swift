@@ -46,7 +46,8 @@ struct HomeV2TodayComposerPrompt: View {
             }
         case .failed(let offer):
             HomeV2ComposerPrompt(
-                text: HomeV2TodayCopy.notSaved(offer), identifier: "home_v2_save_failed", textIdentifier: "home_v2_save_failed_text"
+                text: HomeV2TodayCopy.notSaved(offer),
+                identifier: "home_v2_save_failed", textIdentifier: "home_v2_save_failed_text"
             ) {
                 HomeV2SmallButton(
                     title: HomeV2TodayCopy.tryAgain, size: .inComposer, isEnabled: !isBusy,
