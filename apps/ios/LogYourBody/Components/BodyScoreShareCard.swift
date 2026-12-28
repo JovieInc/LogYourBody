@@ -962,7 +962,7 @@ struct BodyScoreShareSheet: View {
                 }
             }
             .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-            .tint(HomeV2Tokens.Colors.ctaFill)
+            .tint(HomeV2Tokens.Colors.ion)
         } label: {
             HStack(spacing: HomeV2Tokens.Space.row) {
                 Text("Included on card")

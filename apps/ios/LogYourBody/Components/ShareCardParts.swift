@@ -32,7 +32,9 @@ struct ShareCardProblem: Equatable {
                 "Your card isn’t ready", "Free up some space on this iPhone, then try again.", .tryAgain
             )
         case .systemShare:
-            (title, detail, fix) = ("The card wasn’t shared", "Try again, or save it to Photos and send it from there.", .tryAgain)
+            (title, detail, fix) = (
+                "The card wasn’t shared", "Try again, or save it to Photos and send it from there.", .tryAgain
+            )
         case .sessionLimit:
             (title, detail, fix) = ("That’s a lot of cards", "Close this and open it again to save more.", .dismiss)
         }
