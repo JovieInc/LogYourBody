@@ -191,6 +191,8 @@ struct HomeV2TrendLine: View {
     var trailingInset: CGFloat = HomeV2Tokens.Space.inset
     var showsAxis = true
     var isDimmed = false
+    /// The day being read. It takes the place of any date it would cover.
+    var picked: HomeV2TrendLineModel.AxisLabel?
     let accessibilityLabel: String
     var accessibilityValue = ""
 
@@ -199,7 +201,7 @@ struct HomeV2TrendLine: View {
             plot
                 .frame(height: height)
             if showsAxis, !model.axisLabels.isEmpty {
-                HomeV2TrendAxis(labels: model.axisLabels, trailingInset: trailingInset)
+                HomeV2TrendAxis(labels: model.axisLabels, picked: picked, trailingInset: trailingInset)
                     .accessibilityHidden(true)
             }
         }
@@ -344,6 +346,7 @@ enum HomeV2TrendLineStyle {
 
 private struct HomeV2TrendAxis: View {
     let labels: [HomeV2TrendLineModel.AxisLabel]
+    let picked: HomeV2TrendLineModel.AxisLabel?
     let trailingInset: CGFloat
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 16
 
@@ -363,6 +366,18 @@ private struct HomeV2TrendAxis: View {
                                 position: label.position, index: index, count: labels.count, plotWidth: plotWidth
                             )
                         )
+                        .opacity(HomeV2TrendAxisLayout.isCovered(
+                            label.position * plotWidth, by: picked.map { $0.position * plotWidth }, plotWidth: plotWidth
+                        ) ? 0 : 1)
+                }
+                if let picked {
+                    Text(picked.text)
+                        .fontWeight(.medium)
+                        .foregroundStyle(HomeV2Tokens.Colors.ink)
+                        .lineLimit(1)
+                        .frame(width: HomeV2TrendAxisLayout.pickedWidth)
+                        .offset(x: HomeV2TrendAxisLayout.pickedCenter(picked.position * plotWidth, plotWidth: plotWidth)
+                            - HomeV2TrendAxisLayout.pickedWidth / 2)
                 }
             }
         }
@@ -373,6 +388,19 @@ private struct HomeV2TrendAxis: View {
 }
 
 enum HomeV2TrendAxisLayout {
+    static let pickedWidth: CGFloat = 84
+
+    /// Under the finger, but never past either end of the plot.
+    static func pickedCenter(_ x: CGFloat, plotWidth: CGFloat) -> CGFloat {
+        let edge = pickedWidth / 4
+        return min(max(x, edge), max(plotWidth - edge, edge))
+    }
+
+    static func isCovered(_ x: CGFloat, by picked: CGFloat?, plotWidth: CGFloat) -> Bool {
+        guard let picked else { return false }
+        return abs(pickedCenter(x, plotWidth: plotWidth) - pickedCenter(picked, plotWidth: plotWidth)) < pickedWidth * 0.7
+    }
+
     static func alignment(index: Int, count: Int) -> Alignment {
         if index == 0 { return .leading }
         if index == count - 1 { return .trailing }
