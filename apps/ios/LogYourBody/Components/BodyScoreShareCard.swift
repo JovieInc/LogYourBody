@@ -737,7 +737,7 @@ struct BodyScoreSharePreviewChrome: View {
         BodyScoreShareCardView(payload: payload, aspect: aspect, options: options)
             .frame(width: artworkSize.width, height: artworkSize.height)
             .padding(BodyScoreSharePreviewGeometry.outset)
-            .background(HomeV2Tokens.Colors.elevated)
+            .background(HomeV2Tokens.Colors.floating)
             // An identifier here replaces the card's own accessibility identifier.
     }
 }
