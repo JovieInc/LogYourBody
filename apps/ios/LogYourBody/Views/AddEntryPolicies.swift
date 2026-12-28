@@ -70,12 +70,6 @@ struct PhotoUploadBatchPolicy {
         return Double(completedCount) / Double(totalCount)
     }
 
-    static func progressText(processedCount: Int, totalCount: Int) -> String {
-        guard totalCount > 0 else { return "Processing photos" }
-        let currentIndex = min(processedCount + 1, totalCount)
-        return "Processing \(currentIndex) of \(totalCount)"
-    }
-
     static func canChangeSelection(isProcessing: Bool) -> Bool {
         !isProcessing
     }
@@ -90,15 +84,5 @@ struct PhotoUploadBatchPolicy {
 
     static func shouldDismissAfterUpload(successfulCount: Int, totalCount: Int) -> Bool {
         totalCount > 0 && successfulCount == totalCount
-    }
-
-    static func uploadFailureMessage(successfulCount: Int, totalCount: Int) -> String {
-        guard successfulCount > 0 else {
-            return "Photo upload failed. Please try again."
-        }
-
-        let failedCount = max(totalCount - successfulCount, 0)
-        let noun = failedCount == 1 ? "photo" : "photos"
-        return "Uploaded \(successfulCount) of \(totalCount) photos. \(failedCount) \(noun) failed. Try again."
     }
 }

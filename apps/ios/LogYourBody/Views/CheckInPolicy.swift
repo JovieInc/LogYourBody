@@ -197,6 +197,29 @@ enum CheckInCopy {
     static let lastLogged = "Last logged"
     static let methodLabel = "Body fat measurement method"
     static let changeMedicine = "Change medicine"
+    static let takePhoto = "Take a photo"
+    static let pickPhotos = "Pick from Photos"
+    static let addPhotos = "Add photos"
+    static let addingPhotos = "Adding"
+    static let leaveOut = "Leave it out"
+    static let leaveThemOut = "Leave them out"
+    static let lastPhoto = "Your last one"
+    static let firstPhoto = "Your first one goes here"
+    static let photoNotSaved = "Not saved"
+    static let originalsAsk = "Take the originals out of Photos? iPhone keeps them in Recently Deleted for 30 days."
+    static let originalAsk = "Take the original out of Photos? iPhone keeps it in Recently Deleted for 30 days."
+    static let originalsStay = "The originals are still in Photos"
+    static let originalsAccess = "To take them out, let LogYourBody into all your photos in Settings."
+
+    static func photoState(_ state: CheckInPhoto.State) -> String {
+        switch state {
+        case .picked: "Picked"
+        case .waiting: "Waiting"
+        case .saving: saving
+        case .saved: "Saved"
+        case .failed: photoNotSaved
+        }
+    }
 
     static func unitLabel(_ unit: String) -> String {
         unit.lowercased() == "lbs" ? "lb" : unit

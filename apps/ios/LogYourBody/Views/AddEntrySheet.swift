@@ -178,12 +178,13 @@ struct AddEntrySheet: View {
     @State var bodyFatError: String?
 
     // Photo entry
-    @State var selectedPhotos: [AppPhotoAsset] = []
+    @State var photoBatch = CheckInPhotoBatch()
     @State var isProcessingPhotos = false
     @State var photoProgress: Double = 0
-    @State var processedCount = 0
-    @State var processingPhotoCount = 0
-    @State var photoIdentifiers: [String] = []  // Store successfully uploaded photo identifiers for deletion
+    @State var showsPhotoCamera = false
+    @State var showsPhotoLibrary = false
+    @State var asksAboutOriginals = false
+    @State var originalsNeedAccess = false
 
     // GLP-1 entry
     @State var glp1Dose: String = ""
@@ -210,7 +211,6 @@ struct AddEntrySheet: View {
     #if DEBUG
     @State var failFirstWeightSave = ProcessInfo.processInfo.arguments.contains("-lybUITestFailFirstWeightSave")
     #endif
-    @State var showDeletePhotosPrompt = false
     @State var sheetDetent = NativeSheetPresentationPolicy.initialDetent(for: .addEntry)
     @AppStorage(Constants.deletePhotosAfterImportKey) var deletePhotosAfterImport = false
     @AppStorage(Constants.hasPromptedDeletePhotosKey) var hasPromptedDeletePhotos = false
