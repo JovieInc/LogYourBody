@@ -187,7 +187,7 @@ struct BodyScoreProfileDetailsView: View {
                 if step == .height {
                     CheckInKeypad(allowsDecimal: false, onPress: press)
                 }
-                SetupActionBar(main: mainAction)
+                SetupActionBar(main: mainAction, isCovered: showsBirthday)
             }
         }
         .onAppear {

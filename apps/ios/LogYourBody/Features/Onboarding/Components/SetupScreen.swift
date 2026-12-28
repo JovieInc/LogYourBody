@@ -169,6 +169,9 @@ struct SetupAction {
 struct SetupActionBar: View {
     var quiet: SetupAction?
     var main: SetupAction?
+    /// A drawer is open over the bar. Its glass would blur the white button
+    /// into a bright patch behind the drawer's own words.
+    var isCovered = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -187,6 +190,8 @@ struct SetupActionBar: View {
         .padding(.top, HomeV2Tokens.Space.tight)
         .padding(.bottom, CheckInLayout.actionBottom)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .opacity(isCovered ? 0 : 1)
+        .animation(.easeOut(duration: JovieTokens.subtleDuration), value: isCovered)
     }
 
     @ViewBuilder private var quietButton: some View {

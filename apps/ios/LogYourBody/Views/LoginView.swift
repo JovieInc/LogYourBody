@@ -144,7 +144,7 @@ enum SignInProblem: Equatable {
         switch self {
         case .notFinished: "Check your connection, then try Apple again."
         case .locked: "Unlock your iPhone, then try Apple again."
-        case .notReady: "This one’s on us. Give it a minute, then try again."
+        case .notReady: "This one’s on us.\nGive it a minute, then try again."
         }
     }
 
