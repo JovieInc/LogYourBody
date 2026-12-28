@@ -17,7 +17,7 @@ struct DashboardViewLiquid: View {
 
     @EnvironmentObject var authManager: AuthManager
     @EnvironmentObject var realtimeSyncManager: RealtimeSyncManager
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.scenePhase) var scenePhase
     @Environment(\.theme) var theme
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @StateObject var viewModel = DashboardViewModel()
@@ -107,7 +107,6 @@ struct DashboardViewLiquid: View {
     @State var isHomeV2AllPhotosPresented = false
     @State var homeV2Logged: HomeV2LoggedEntry?
     @State var isHomeV2Undoing = false
-    @State var showsHomeV2UndoError = false
     @State var homeV2PhaseSentence: String?
     @State var isMetricDetailActive = false
     @State var selectedMetricType: MetricType = .weight
@@ -130,9 +129,7 @@ struct DashboardViewLiquid: View {
             bodyScoreShareCapture.freeze(newValue, owner: owner)
         }
     }
-    @State private var screenshotShareSnapshots: [ContextualMetricSnapshot] = []
-    @State private var screenshotShareOwner: AuthManager.ProfileSessionOwnership?
-    @State private var showsScreenshotShareChoice = false
+    @State var screenshotShare: DashboardScreenshotShare?
     @State var bodyScoreSharePresentationID: UUID?
     @State private var hasPerformedInitialRefresh = false
     @State var featureGateRefreshToken = UUID()
@@ -373,39 +370,7 @@ struct DashboardViewLiquid: View {
             .navigationDestination(isPresented: $isStatsDestinationActive) {
                 photoTimelineStatsDestination
             }
-            .onScreenshot {
-                guard scenePhase == .active,
-                      selectedPhotoTimelineRootPage == .timeline,
-                      !isMetricDetailActive, !isStatsDestinationActive,
-                      isMetricShareContextVisible, !showsScreenshotShareChoice,
-                      let ownership = authManager.captureAccountSession(),
-                      dashboardMetricsBelong(to: ownership) else { return }
-                screenshotShareOwner = ownership
-                screenshotShareSnapshots = dashboardMetricShareSnapshots
-                showsScreenshotShareChoice = !screenshotShareSnapshots.isEmpty
-            }
-            .confirmationDialog("Choose a metric to share", isPresented: $showsScreenshotShareChoice, titleVisibility: .visible) {
-                ForEach(screenshotShareSnapshots) { snapshot in
-                    Button(snapshot.kind.title) {
-                        guard let ownership = screenshotShareOwner,
-                              authManager.ownsAccountSession(ownership) else {
-                            invalidateDashboardShareContext()
-                            return
-                        }
-                        bodyScoreSharePresentationID = UUID()
-                        bodyScoreSharePayload = BodyScoreSharePayload.contextual(
-                            screenshotShareSnapshots, selected: snapshot.kind)?.owned(by: ownership)
-                        screenshotShareSnapshots = []
-                        screenshotShareOwner = nil
-                    }
-                }
-                Button("Not now", role: .cancel) {
-                    screenshotShareSnapshots = []
-                    screenshotShareOwner = nil
-                }
-            } message: {
-                Text("Your screenshot stays unchanged. Only the metric you choose is included.")
-            }
+            .onScreenshot(perform: offerScreenshotShare)
             .onChange(of: showAddEntrySheet) { _, isPresented in
                 guard !isPresented else { return }
                 addEntryInitialTab = 0
@@ -443,9 +408,7 @@ struct DashboardViewLiquid: View {
     func invalidateDashboardShareContext(currentOwner: AuthManager.ProfileSessionOwnership? = nil) {
         bodyScoreShareCapture.reconcile(currentOwner: currentOwner)
         bodyScoreSharePresentationID = nil
-        screenshotShareSnapshots = []
-        screenshotShareOwner = nil
-        showsScreenshotShareChoice = false
+        screenshotShare = nil
     }
 
     @ViewBuilder

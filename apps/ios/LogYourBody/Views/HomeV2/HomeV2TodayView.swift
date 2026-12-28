@@ -17,6 +17,7 @@ struct HomeV2TodayActions {
     var onOpenAsk: () -> Void = {}
     var onMic: () -> Void = {}
     var onUndo: () -> Void = {}
+    var onShareCard: () -> Void = {}
     var onKeep: (_ kept: String, _ others: [String]) async -> Bool = { _, _ in false }
 }
 
@@ -62,6 +63,9 @@ struct HomeV2TodayView: View {
     var stepPoints: [MetricChartDataPoint] = []
     var systemState: HomeV2SystemState?
     var loggedConfirmation: String?
+    var undoFailed = false
+    /// The metric to make a card of, just after a screenshot.
+    var shareTitle: String?
     var actions = HomeV2TodayActions()
     /// Ask is open over Today, so its composer stands in for Today's.
     var isBehindAsk = false
@@ -77,6 +81,8 @@ struct HomeV2TodayView: View {
     private var content: HomeV2TodayContent? { preparedContent ?? builtContent }
     private var isLoading: Bool { systemState == .loading || content == nil }
     private var isBrandNew: Bool { !isLoading && content?.isBrandNew == true }
+    /// A photo and no number yet: the page asks for the number the line needs.
+    private var needsFirstNumber: Bool { !isLoading && content?.headline == nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -151,7 +157,7 @@ struct HomeV2TodayView: View {
             text: .constant(""),
             placeholder: HomeV2TodayComposerPolicy.placeholder(
                 isOffline: systemState == .offline,
-                isBrandNew: isBrandNew,
+                isBrandNew: needsFirstNumber,
                 isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
             ),
             focus: $isComposerFocused,
@@ -168,6 +174,7 @@ struct HomeV2TodayView: View {
                 isBusy: isResolvingClash,
                 onLogWeight: actions.onLogWeight,
                 onUndo: actions.onUndo,
+                onShareCard: actions.onShareCard,
                 onConnectHealth: actions.onConnectHealth,
                 onKeep: keep
             )
@@ -183,7 +190,9 @@ struct HomeV2TodayView: View {
             logged: loggedConfirmation,
             hasClash: content?.clash != nil,
             isHealthOff: systemState == .healthOff,
-            asksForCheckIn: !isLoading && !isBrandNew && content?.asksForCheckIn == true
+            asksForCheckIn: !isLoading && !needsFirstNumber && content?.asksForCheckIn == true,
+            undoFailed: undoFailed,
+            shareTitle: shareTitle
         )
     }
 
@@ -263,6 +272,8 @@ struct HomeV2TodayLoadedPage: View {
             if let photo = content.photo {
                 HomeV2TodayPhoto(
                     photo: photo,
+                    aspectRatio: content.headline == nil
+                        ? HomeV2TodayLayout.firstPhotoAspectRatio : HomeV2TodayLayout.photoAspectRatio,
                     dateText: HomeV2TodayBuilder.shortDate(photo.date, calendar: .current),
                     onOpen: { actions.onOpenPhoto(photo.metricID) }
                 )
@@ -285,6 +296,11 @@ struct HomeV2TodayLoadedPage: View {
                     )
                     .padding(.top, content.photo == nil ? HomeV2TodayLayout.chartTop : HomeV2Tokens.Space.compact)
                 }
+            }
+            if content.headline == nil, content.photo != nil {
+                HomeV2QuietHeadline(text: HomeV2TodayCopy.firstPhoto)
+                    .padding(.top, HomeV2Tokens.Space.compact)
+                    .accessibilityIdentifier("home_v2_first_photo")
             }
             rows
                 .padding(.top, HomeV2TodayLayout.rowsTop)
@@ -380,14 +396,7 @@ struct HomeV2TodayBackdrop: View {
                     content: content, scrubIndex: .constant(nil), backdropChartHeight: HomeV2TodayLayout.backdropChartHeight
                 )
             } else if isEmpty {
-                Text(HomeV2TodayCopy.firstNumber)
-                    .font(HomeV2Tokens.Editor.display(
-                        size: HomeV2TodayLayout.firstNumberSize, weight: .regular, relativeTo: .title2
-                    ))
-                    .foregroundStyle(HomeV2Tokens.Colors.ink.opacity(0.82))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: HomeV2TodayLayout.firstNumberWidth, alignment: .leading)
-                    .padding(.horizontal, HomeV2Tokens.Space.inset)
+                HomeV2QuietHeadline(text: HomeV2TodayCopy.firstNumber)
                     .padding(.top, HomeV2Tokens.Space.row)
             }
         }

@@ -45,7 +45,8 @@ final class HomeV2TodayComposerTests: XCTestCase {
         XCTAssertFalse(failed)
         XCTAssertEqual(model.text, "181.0", "The number is still here after a failed save")
         XCTAssertTrue(model.saveFailed)
-        XCTAssertEqual(prompt(model, logged: nil), .failed)
+        XCTAssertEqual(prompt(model, logged: nil), .failed(typed))
+        XCTAssertEqual(HomeV2TodayCopy.notSaved(typed), "181.0 lb isn’t saved yet")
 
         let retried = await model.save(typed) { _ in true }
         XCTAssertTrue(retried)

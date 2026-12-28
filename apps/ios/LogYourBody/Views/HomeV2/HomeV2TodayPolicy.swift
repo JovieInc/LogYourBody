@@ -127,7 +127,9 @@ enum HomeV2TodayCopy {
     static let onPaceFor = "on pace for"
     static let atGoal = "At your goal"
     static let shortPlaceholder = "Ask, or type"
-    static let notSaved = "Not saved yet. Your number is still here."
+    static let undoFailed = "Couldn’t undo, it’s still saved"
+    static let share = "Share"
+    static let firstPhoto = "Your first photo is in. A weight starts the line."
     static let tryAgain = "Try again"
     static let logCheckIn = "Log check-in"
     static let calendarHint = "Opens every day you logged"
@@ -140,6 +142,14 @@ enum HomeV2TodayCopy {
     static let percent = "percent"
     static let opensProgress = "Opens progress"
     static let loading = "Loading your history…"
+
+    static func notSaved(_ offer: HomeV2TodayPolicy.LogOffer) -> String {
+        "\(offer.displayValue) \(offer.unit) isn’t saved yet"
+    }
+
+    static func makeCard(of title: String) -> String {
+        "Make a card of your \(title == ffmi ? title : title.lowercased())"
+    }
 
     static func toGo(amount: Double, unit: String) -> String {
         guard amount >= 0.05 else { return atGoal }

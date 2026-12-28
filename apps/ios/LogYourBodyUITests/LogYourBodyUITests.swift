@@ -3975,13 +3975,12 @@ final class LogYourBodyUITests: XCTestCase {
         let undo = app.buttons["home_v2_undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10))
         undo.tap()
-        let failure = app.alerts["Couldn’t undo this entry"]
+        let failure = app.staticTexts["home_v2_undo_failed_text"]
         XCTAssertTrue(failure.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists, "The composer says it; nothing interrupts")
         attachScreenshot(named: "home-v2-undo-save-failed", from: app)
-        failure.buttons["OK"].tap()
         XCTAssertTrue(undo.exists, "A failed save keeps Undo available")
         XCTAssertTrue(undo.isHittable, "The retained receipt can be retried")
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_logged_sentence"].exists)
         app.openNewestDay()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_context_row_weight"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["home_v2_context_photo"].exists)

@@ -11,6 +11,7 @@ struct HomeV2TodayComposerPrompt: View {
     var isBusy = false
     var onLogWeight: () -> Void = {}
     var onUndo: () -> Void = {}
+    var onShareCard: () -> Void = {}
     var onRetry: () -> Void = {}
     var onConnectHealth: () -> Void = {}
     var onKeep: (String) -> Void = { _ in }
@@ -43,15 +44,25 @@ struct HomeV2TodayComposerPrompt: View {
                     title: HomeV2TodayCopy.undo, style: .quiet, size: .inComposer, identifier: "home_v2_undo", action: onUndo
                 )
             }
-        case .failed:
+        case .failed(let offer):
             HomeV2ComposerPrompt(
-                text: HomeV2TodayCopy.notSaved, identifier: "home_v2_save_failed", textIdentifier: "home_v2_save_failed_text"
+                text: HomeV2TodayCopy.notSaved(offer), identifier: "home_v2_save_failed", textIdentifier: "home_v2_save_failed_text"
             ) {
                 HomeV2SmallButton(
                     title: HomeV2TodayCopy.tryAgain, size: .inComposer, isEnabled: !isBusy,
                     identifier: "home_v2_retry_save", action: onRetry
                 )
             }
+        case .undoFailed:
+            HomeV2ComposerPrompt(
+                text: HomeV2TodayCopy.undoFailed, identifier: "home_v2_undo_failed", textIdentifier: "home_v2_undo_failed_text"
+            ) {
+                HomeV2SmallButton(
+                    title: HomeV2TodayCopy.tryAgain, size: .inComposer, identifier: "home_v2_undo", action: onUndo
+                )
+            }
+        case .shareCard(let title):
+            HomeV2ShareCardPrompt(title: title, onShare: onShareCard)
         case .clash:
             if let clash {
                 HomeV2TodayClashCard(clash: clash, isBusy: isBusy, onKeep: onKeep)
@@ -66,6 +77,22 @@ struct HomeV2TodayComposerPrompt: View {
                 )
                 .accessibilityLabel(HomeV2TodayCopy.turnOnHealth)
             }
+        }
+    }
+}
+
+/// After a screenshot: one line and Share. Leaving it alone is the "no".
+struct HomeV2ShareCardPrompt: View {
+    let title: String
+    let onShare: () -> Void
+
+    var body: some View {
+        HomeV2ComposerPrompt(
+            text: HomeV2TodayCopy.makeCard(of: title), identifier: "home_v2_share_card_offer"
+        ) {
+            HomeV2SmallButton(
+                title: HomeV2TodayCopy.share, size: .inComposer, identifier: "home_v2_share_card", action: onShare
+            )
         }
     }
 }

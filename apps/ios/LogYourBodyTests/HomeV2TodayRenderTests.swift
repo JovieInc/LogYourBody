@@ -117,7 +117,8 @@ final class HomeV2TodayRenderTests: XCTestCase {
         let clash = try XCTUnwrap(content(history + [sample("typed", 0, kilograms: 83.28, source: "Typed by you")]).clash)
         let prompts: [(String, HomeV2TodayPrompt)] = [
             ("ask", .nothingToday), ("typed", .offer(typed)), ("saved", .saved("Logged 181.0 lb for today")),
-            ("failed", .failed), ("clash", .clash), ("health", .healthOff), ("none", .none)
+            ("failed", .failed(typed)), ("undo-failed", .undoFailed), ("share", .shareCard("Body fat")),
+            ("clash", .clash), ("health", .healthOff), ("none", .none)
         ]
         for (name, prompt) in prompts {
             for textSize in [DynamicTypeSize.large, .accessibility5] {
@@ -168,7 +169,8 @@ final class HomeV2TodayRenderTests: XCTestCase {
         let cases: [(HomeV2TodayPrompt, String, String)] = [
             (.nothingToday, HomeV2TodayCopy.nothingToday, HomeV2TodayCopy.logWeight),
             (.healthOff, HomeV2TodayCopy.healthOff, HomeV2TodayCopy.turnOn),
-            (.failed, HomeV2TodayCopy.notSaved, HomeV2TodayCopy.tryAgain)
+            (.undoFailed, HomeV2TodayCopy.undoFailed, HomeV2TodayCopy.tryAgain),
+            (.shareCard("Body fat"), HomeV2TodayCopy.makeCard(of: "Body fat"), HomeV2TodayCopy.share)
         ]
         let clash = try XCTUnwrap(content(history + [sample("typed", 0, kilograms: 83.28, source: "Typed by you")]).clash)
         let wordsWidth = size.width - HomeV2Tokens.Composer.sideInset * 2 - HomeV2Tokens.Space.inset - HomeV2Tokens.Space.tight
