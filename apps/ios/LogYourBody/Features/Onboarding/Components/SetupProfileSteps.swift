@@ -21,7 +21,7 @@ struct SetupNameStep: View {
     var body: some View {
         VStack(spacing: 0) {
             SetupQuestion(
-                title: asksName ? SetupCopy.nameTitle : SetupCopy.birthdayTitle, detail: SetupCopy.onlyYou
+                title: asksName ? SetupCopy.nameTitle : SetupCopy.birthdayTitle, detail: SetupCopy.keptPrivate
             )
             if asksName {
                 fields
