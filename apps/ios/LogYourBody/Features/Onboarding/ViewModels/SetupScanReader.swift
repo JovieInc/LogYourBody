@@ -20,7 +20,7 @@ enum SetupScanFailure: String, Identifiable {
 
     var title: String {
         switch self {
-        case .unreadable: "That PDF didn’t read"
+        case .unreadable: "We couldn’t read that PDF"
         case .tooLarge: "That PDF is too big"
         case .connection: "Your scan didn’t upload"
         case .notSaved: "Your scan didn’t save"
@@ -30,7 +30,7 @@ enum SetupScanFailure: String, Identifiable {
     var detail: String {
         switch self {
         case .unreadable:
-            "Use the original file of your DEXA or InBody scan. A photo or screenshot of it won’t work."
+            "Pick the original DEXA or InBody file. Photos and screenshots won’t work."
         case .tooLarge: "Pick one under 10 MB."
         case .connection: "Check your connection, then try again."
         case .notSaved: "Try again. If it happens twice, type your numbers for now."

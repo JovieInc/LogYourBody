@@ -175,7 +175,7 @@ struct PaywallView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Close")
         .accessibilityIdentifier("paywall_close_button")
-        .padding(HomeV2Tokens.Space.tight)
+        .padding(HomeV2Tokens.Space.row)
     }
 
     // MARK: - Content
@@ -435,7 +435,7 @@ enum PaywallLayout {
     static let rowRadius: CGFloat = 20
     static let rowHeight: CGFloat = 60
     static let selectionMark: CGFloat = 20
-    static let titleSize: CGFloat = 24
+    static let titleSize = HomeV2Tokens.TypeSize.sheetTitle
     static let priceSize: CGFloat = 19
     static let maximumWidth: CGFloat = 480
     static let initialSheetHeight: CGFloat = 420

@@ -56,7 +56,7 @@ struct BodyScoreFirstProgressPhotoView: View {
         } content: {
             VStack(spacing: 0) {
                 picture
-                SetupQuestion(title: SetupCopy.photoTitle, detail: SetupCopy.onlyYou, top: HomeV2Tokens.Space.margin)
+                SetupQuestion(title: SetupCopy.photoTitle, detail: SetupCopy.keptPrivate, top: HomeV2Tokens.Space.margin)
             }
             .padding(.top, HomeV2Tokens.Space.row)
         } footer: {
