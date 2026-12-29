@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 
 /// A submission/form journal only. Confirmed training records remain server-owned.
 struct TrainingSetDraft: Codable, Equatable {
@@ -363,9 +364,22 @@ final class TrainingDraftStore {
         return true
     }
 
+    // Share one lifetime across controllers opening the same account on this device.
+    private static var benchmarkStores: [URL: TrainingBenchmarkStore] = [:]
+
+    func benchmarkStore(ownerId: String) -> TrainingBenchmarkStore {
+        let directory = ownerURL(ownerId).standardizedFileURL
+        if let existing = Self.benchmarkStores[directory] { return existing }
+        let store = TrainingBenchmarkStore(directory: directory, ownerId: ownerId)
+        Self.benchmarkStores[directory] = store
+        return store
+    }
+
     func purge(ownerId: String) throws {
+        let directory = ownerURL(ownerId).standardizedFileURL
+        Self.benchmarkStores.removeValue(forKey: directory)?.invalidate()
         do {
-            try FileManager.default.removeItem(at: ownerURL(ownerId))
+            try FileManager.default.removeItem(at: directory)
         } catch let error as CocoaError where error.code == .fileNoSuchFile {
             return
         }
@@ -389,19 +403,11 @@ final class TrainingDraftStore {
     }
 
     private func prepareOwnerDirectory(_ ownerId: String) throws {
-        let ownerURL = ownerURL(ownerId)
-        try FileManager.default.createDirectory(
-            at: ownerURL, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
-        )
-        var excludedURL = rootURL
-        var resources = URLResourceValues()
-        resources.isExcludedFromBackup = true
-        try excludedURL.setResourceValues(resources)
+        try FileManager.default.prepareTrainingDirectory(at: ownerURL(ownerId))
     }
 
     private func ownerURL(_ ownerId: String) -> URL {
-        rootURL.appendingPathComponent(digest(ownerId), isDirectory: true)
+        rootURL.appendingPathComponent(Self.digest(ownerId), isDirectory: true)
     }
 
     private static func validUndoReceipt(_ receipt: TrainingSetUndoReceipt, sessionId: String) -> Bool {
@@ -457,11 +463,86 @@ final class TrainingDraftStore {
     }
 
     private func journalURL(ownerId: String, sessionId: String) -> URL {
-        ownerURL(ownerId).appendingPathComponent(digest(sessionId) + ".json")
+        ownerURL(ownerId).appendingPathComponent(Self.digest(sessionId) + ".json")
     }
 
-    private func digest(_ value: String) -> String {
+    fileprivate nonisolated static func digest(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+private extension FileManager {
+    func prepareTrainingDirectory(at directory: URL) throws {
+        try createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
+        var root = directory.deletingLastPathComponent()
+        var resources = URLResourceValues()
+        resources.isExcludedFromBackup = true
+        try root.setResourceValues(resources)
+    }
+}
+
+/// Immutable comparison inputs are device-only and never enter the set submission journal.
+actor TrainingBenchmarkStore {
+    private static let maximumBytes = 128 * 1_024
+    private let directory: URL
+    private nonisolated let active: OSAllocatedUnfairLock<Bool>
+
+    fileprivate init(directory: URL, ownerId: String) {
+        self.directory = directory
+        active = OSAllocatedUnfairLock(initialState: Self.validIdentifier(ownerId))
+    }
+
+    // Synchronous purge must wait for a pending commit, then fence all queued calls.
+    fileprivate nonisolated func invalidate() {
+        active.withLock { $0 = false }
+    }
+
+    func load(sessionId: String) async throws -> Data? {
+        let url = try snapshotURL(sessionId)
+        return try active.withLock { isActive in
+            guard isActive else { throw TrainingDraftError.unavailable }
+            do {
+                let file = try FileHandle(forReadingFrom: url)
+                defer { try? file.close() }
+                let size = try file.seekToEnd()
+                guard size > 0, size <= UInt64(Self.maximumBytes) else { throw TrainingDraftError.unavailable }
+                try file.seek(toOffset: 0)
+                guard let data = try file.read(upToCount: Int(size)), data.count == Int(size)
+                else { throw TrainingDraftError.unavailable }
+                return data
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                return nil
+            }
+        }
+    }
+
+    func lock(_ data: Data, sessionId: String) async throws {
+        let destination = try snapshotURL(sessionId)
+        guard !data.isEmpty, data.count <= Self.maximumBytes else { throw TrainingDraftError.unavailable }
+        let directory = self.directory
+        try active.withLock { isActive in
+            guard isActive else { throw TrainingDraftError.unavailable }
+            try Task.checkCancellation()
+            let manager = FileManager.default
+            try manager.prepareTrainingDirectory(at: directory)
+            // Publish a finished file with a non-replacing move. A duplicate can never overwrite the first plan.
+            let temporary = directory.appendingPathComponent(UUID().uuidString + ".tmp")
+            defer { try? manager.removeItem(at: temporary) }
+            try data.write(to: temporary, options: [.withoutOverwriting, .completeFileProtectionUntilFirstUserAuthentication])
+            try manager.moveItem(at: temporary, to: destination)
+        }
+    }
+
+    private func snapshotURL(_ sessionId: String) throws -> URL {
+        guard Self.validIdentifier(sessionId) else { throw TrainingDraftError.unavailable }
+        return directory.appendingPathComponent("benchmark-" + TrainingDraftStore.digest(sessionId) + ".bin")
+    }
+
+    private static func validIdentifier(_ value: String) -> Bool {
+        value.utf8.count <= 512 && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

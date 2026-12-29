@@ -348,6 +348,8 @@ struct TrainingLiveSessionView: View {
     @State private var showEndConfirmation = false
     @State private var showsSwap = false
     @State private var showsSelection = false
+    @State private var showsBenchmark = false
+    private let benchmarkStore: TrainingBenchmarkStore
     @State private var selectedPositionId: String?
 
     init(
@@ -376,6 +378,7 @@ struct TrainingLiveSessionView: View {
     ) {
         self.cardsEnabled = cardsEnabled
         self.ownsSession = isCurrent
+        self.benchmarkStore = draftStore.benchmarkStore(ownerId: ownerId)
         self.voiceEnabled = voiceEnabled
         self.readinessEnabled = readinessEnabled
         self.numericScrubEnabled = numericScrubEnabled
@@ -408,6 +411,17 @@ struct TrainingLiveSessionView: View {
                         }
                     } else { sessionHeader }
                     if draft.restTimerEnabled { restState }
+                    if !hasSafetyStop && draft.session.executionPaused != true {
+                        Button {
+                            guard draft.ownsSession, authorizeCard(.expand) else { return }
+                            showsBenchmark = true
+                        } label: {
+                            Label("Compare with RP", systemImage: "rectangle.split.2x1")
+                                .frame(minHeight: JovieTokens.minimumHitTarget)
+                        }
+                        .disabled(isSaving || draft.isSaving)
+                        .accessibilityIdentifier("training_compare_rp")
+                    }
                     if hasSafetyStop {
                         safetyCard
                     } else if draft.session.executionPaused == true {
@@ -524,6 +538,15 @@ struct TrainingLiveSessionView: View {
             Button("End workout", role: .destructive) { performAction(.end) }
         } message: {
             Text("Completed sets stay saved. Unfinished work is recorded only for today.")
+        }
+        .sheet(isPresented: $showsBenchmark) {
+            if draft.ownsSession && !hasSafetyStop && draft.session.executionPaused != true {
+                TrainingBenchmarkView(
+                    draft: draft, store: benchmarkStore,
+                    history: progressEnabled && progress.errorMessage == nil ? progress.response?.progress.sessions ?? [] : [],
+                    canSave: { !isSaving && !hasSafetyStop && ownsSession() }
+                )
+            }
         }
         .sheet(item: $correctionPosition, onDismiss: cancelOpenCorrection) { position in
             correctionSheet(position)

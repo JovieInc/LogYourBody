@@ -587,6 +587,7 @@
 		48DA51708300DE30E4251452 /* TrainingUITestFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FDBEEB8D81C31AA89864D2 /* TrainingUITestFixture.swift */; };
 		E17620261031000100000002 /* TrainingSelectionContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17620261031000100000001 /* TrainingSelectionContract.swift */; };
 		E11020261025000100000002 /* TrainingProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11020261025000100000001 /* TrainingProgress.swift */; };
+		BB7026122800091000000002 /* TrainingBenchmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7026122800091000000001 /* TrainingBenchmark.swift */; };
 		A24720261025000100000002 /* WorkoutAttendancePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24720261025000100000001 /* WorkoutAttendancePolicy.swift */; };
 		A24720261025000100000004 /* WorkoutAttendancePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24720261025000100000003 /* WorkoutAttendancePolicyTests.swift */; };
 		F00720261007000100000002 /* TrainingDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00720261007000100000001 /* TrainingDraftStore.swift */; };
@@ -598,10 +599,13 @@
 		E17620261031000400000002 /* TrainingNativeCardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17620261031000400000001 /* TrainingNativeCardsTests.swift */; };
 		153A00000000000000000002 /* TrainingNumericScrub.swift in Sources */ = {isa = PBXBuildFile; fileRef = 153A00000000000000000001 /* TrainingNumericScrub.swift */; };
 		E11020261025000100000006 /* TrainingProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11020261025000100000005 /* TrainingProgressTests.swift */; };
+		BB7026122800091000000008 /* TrainingBenchmarkStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7026122800091000000007 /* TrainingBenchmarkStoreTests.swift */; };
+		BB7026122800091000000006 /* TrainingBenchmarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7026122800091000000005 /* TrainingBenchmarkTests.swift */; };
 		E41302026025000000000004 /* DelegatedTrainingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E41302026025000000000003 /* DelegatedTrainingTests.swift */; };
 		E4172D019C9F4A30A881C004 /* TrainingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4172D019C9F4A30A881C003 /* TrainingViews.swift */; };
 		E17620261031000300000002 /* TrainingLoadPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17620261031000300000001 /* TrainingLoadPolicy.swift */; };
 		E11020261025000100000004 /* TrainingProgressViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11020261025000100000003 /* TrainingProgressViews.swift */; };
+		BB7026122800091000000004 /* TrainingBenchmarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7026122800091000000003 /* TrainingBenchmarkView.swift */; };
 		E17620261030000100000002 /* TrainingSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17620261030000100000001 /* TrainingSelectionView.swift */; };
 		E4C0A5110000000000000002 /* MesocycleCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C0A5110000000000000001 /* MesocycleCanvas.swift */; };
 		E41302026025000000000002 /* DelegatedTrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E41302026025000000000001 /* DelegatedTrainingView.swift */; };
@@ -1375,6 +1379,7 @@
 		03FDBEEB8D81C31AA89864D2 /* TrainingUITestFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingUITestFixture.swift; sourceTree = "<group>"; };
 		E17620261031000100000001 /* TrainingSelectionContract.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSelectionContract.swift; sourceTree = "<group>"; };
 		E11020261025000100000001 /* TrainingProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingProgress.swift; sourceTree = "<group>"; };
+		BB7026122800091000000001 /* TrainingBenchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingBenchmark.swift; sourceTree = "<group>"; };
 		A24720261025000100000001 /* WorkoutAttendancePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAttendancePolicy.swift; sourceTree = "<group>"; };
 		A24720261025000100000003 /* WorkoutAttendancePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAttendancePolicyTests.swift; sourceTree = "<group>"; };
 		F00720261007000100000001 /* TrainingDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingDraftStore.swift; sourceTree = "<group>"; };
@@ -1386,10 +1391,13 @@
 		E17620261031000400000001 /* TrainingNativeCardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingNativeCardsTests.swift; sourceTree = "<group>"; };
 		153A00000000000000000001 /* TrainingNumericScrub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingNumericScrub.swift; sourceTree = "<group>"; };
 		E11020261025000100000005 /* TrainingProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingProgressTests.swift; sourceTree = "<group>"; };
+		BB7026122800091000000007 /* TrainingBenchmarkStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingBenchmarkStoreTests.swift; sourceTree = "<group>"; };
+		BB7026122800091000000005 /* TrainingBenchmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingBenchmarkTests.swift; sourceTree = "<group>"; };
 		E41302026025000000000003 /* DelegatedTrainingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DelegatedTrainingTests.swift; sourceTree = "<group>"; };
 		E4172D019C9F4A30A881C003 /* TrainingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingViews.swift; sourceTree = "<group>"; };
 		E17620261031000300000001 /* TrainingLoadPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingLoadPolicy.swift; sourceTree = "<group>"; };
 		E11020261025000100000003 /* TrainingProgressViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingProgressViews.swift; sourceTree = "<group>"; };
+		BB7026122800091000000003 /* TrainingBenchmarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingBenchmarkView.swift; sourceTree = "<group>"; };
 		E17620261030000100000001 /* TrainingSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSelectionView.swift; sourceTree = "<group>"; };
 		E4C0A5110000000000000001 /* MesocycleCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MesocycleCanvas.swift; sourceTree = "<group>"; };
 		E41302026025000000000001 /* DelegatedTrainingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DelegatedTrainingView.swift; sourceTree = "<group>"; };
@@ -2045,6 +2053,7 @@
 				03FDBEEB8D81C31AA89864D2 /* TrainingUITestFixture.swift */,
 				E17620261031000100000001 /* TrainingSelectionContract.swift */,
 				E11020261025000100000001 /* TrainingProgress.swift */,
+				BB7026122800091000000001 /* TrainingBenchmark.swift */,
 				26820261025000000000003 /* DatedOutcomeStore.swift */,
 				A24720261025000100000001 /* WorkoutAttendancePolicy.swift */,
 				F00720261007000100000001 /* TrainingDraftStore.swift */,
@@ -2241,6 +2250,7 @@
 				E4172D019C9F4A30A881C003 /* TrainingViews.swift */,
 				E17620261031000300000001 /* TrainingLoadPolicy.swift */,
 				E11020261025000100000003 /* TrainingProgressViews.swift */,
+				BB7026122800091000000003 /* TrainingBenchmarkView.swift */,
 				E17620261030000100000001 /* TrainingSelectionView.swift */,
 				E4C0A5110000000000000001 /* MesocycleCanvas.swift */,
 				E41302026025000000000001 /* DelegatedTrainingView.swift */,
@@ -2364,6 +2374,8 @@
 				F00720261007000100000005 /* TrainingSessionDraftTests.swift */,
 				E17620261031000400000001 /* TrainingNativeCardsTests.swift */,
 				E11020261025000100000005 /* TrainingProgressTests.swift */,
+				BB7026122800091000000007 /* TrainingBenchmarkStoreTests.swift */,
+				BB7026122800091000000005 /* TrainingBenchmarkTests.swift */,
 				26820261025000000000007 /* DatedOutcomeStoreTests.swift */,
 				B34120261107000000000001 /* DatedOutcomeStoreFixtureCase.swift */,
 				A24720261025000100000003 /* WorkoutAttendancePolicyTests.swift */,
@@ -2875,6 +2887,8 @@
 				E17620261031000400000002 /* TrainingNativeCardsTests.swift in Sources */,
 				E24920261025000400000002 /* WorkoutReconciliationPromptTests.swift in Sources */,
 				E11020261025000100000006 /* TrainingProgressTests.swift in Sources */,
+				BB7026122800091000000008 /* TrainingBenchmarkStoreTests.swift in Sources */,
+				BB7026122800091000000006 /* TrainingBenchmarkTests.swift in Sources */,
 				26820261025000000000008 /* DatedOutcomeStoreTests.swift in Sources */,
 				B34120261107000000000002 /* DatedOutcomeStoreFixtureCase.swift in Sources */,
 				A24720261025000100000004 /* WorkoutAttendancePolicyTests.swift in Sources */,
@@ -3166,6 +3180,7 @@
 				48DA51708300DE30E4251452 /* TrainingUITestFixture.swift in Sources */,
 				E17620261031000100000002 /* TrainingSelectionContract.swift in Sources */,
 				E11020261025000100000002 /* TrainingProgress.swift in Sources */,
+				BB7026122800091000000002 /* TrainingBenchmark.swift in Sources */,
 				26820261025000000000004 /* DatedOutcomeStore.swift in Sources */,
 				A24720261025000100000002 /* WorkoutAttendancePolicy.swift in Sources */,
 				F00720261007000100000002 /* TrainingDraftStore.swift in Sources */,
@@ -3178,6 +3193,7 @@
 				E4172D019C9F4A30A881C004 /* TrainingViews.swift in Sources */,
 				E17620261031000300000002 /* TrainingLoadPolicy.swift in Sources */,
 				E11020261025000100000004 /* TrainingProgressViews.swift in Sources */,
+				BB7026122800091000000004 /* TrainingBenchmarkView.swift in Sources */,
 				E17620261030000100000002 /* TrainingSelectionView.swift in Sources */,
 				E4C0A5110000000000000002 /* MesocycleCanvas.swift in Sources */,
 				E41302026025000000000002 /* DelegatedTrainingView.swift in Sources */,
