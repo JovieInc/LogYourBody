@@ -1,4 +1,67 @@
 import Foundation
+import os
+
+/// Immutable comparison inputs are device-only and never enter the set submission journal.
+actor TrainingBenchmarkStore {
+    private static let maximumBytes = 128 * 1_024
+    private let directory: URL
+    private nonisolated let active: OSAllocatedUnfairLock<Bool>
+
+    init(directory: URL, ownerId: String) {
+        self.directory = directory
+        active = OSAllocatedUnfairLock(initialState: Self.validIdentifier(ownerId))
+    }
+
+    // Synchronous purge must wait for a pending commit, then fence all queued calls.
+    nonisolated func invalidate() {
+        active.withLock { $0 = false }
+    }
+
+    func load(sessionId: String) async throws -> Data? {
+        let url = try snapshotURL(sessionId)
+        return try active.withLock { isActive in
+            guard isActive else { throw TrainingDraftError.unavailable }
+            do {
+                let file = try FileHandle(forReadingFrom: url)
+                defer { try? file.close() }
+                let size = try file.seekToEnd()
+                guard size > 0, size <= UInt64(Self.maximumBytes) else { throw TrainingDraftError.unavailable }
+                try file.seek(toOffset: 0)
+                guard let data = try file.read(upToCount: Int(size)), data.count == Int(size)
+                else { throw TrainingDraftError.unavailable }
+                return data
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                return nil
+            }
+        }
+    }
+
+    func lock(_ data: Data, sessionId: String) async throws {
+        let destination = try snapshotURL(sessionId)
+        guard !data.isEmpty, data.count <= Self.maximumBytes else { throw TrainingDraftError.unavailable }
+        let directory = self.directory
+        try active.withLock { isActive in
+            guard isActive else { throw TrainingDraftError.unavailable }
+            try Task.checkCancellation()
+            let manager = FileManager.default
+            try manager.prepareTrainingDirectory(at: directory)
+            // Publish a finished file with a non-replacing move. A duplicate can never overwrite the first plan.
+            let temporary = directory.appendingPathComponent(UUID().uuidString + ".tmp")
+            defer { try? manager.removeItem(at: temporary) }
+            try data.write(to: temporary, options: [.withoutOverwriting, .completeFileProtectionUntilFirstUserAuthentication])
+            try manager.moveItem(at: temporary, to: destination)
+        }
+    }
+
+    private func snapshotURL(_ sessionId: String) throws -> URL {
+        guard Self.validIdentifier(sessionId) else { throw TrainingDraftError.unavailable }
+        return directory.appendingPathComponent("benchmark-" + TrainingDraftStore.digest(sessionId) + ".bin")
+    }
+
+    private static func validIdentifier(_ value: String) -> Bool {
+        value.utf8.count <= 512 && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
 
 /// A comparison template contains no executable LYB prescriptions or workout records.
 struct TrainingBenchmarkPlan: Codable, Sendable {

@@ -1,7 +1,35 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct TrainingBenchmarkView: View {
+struct TrainingBenchmarkEntry: View {
+    let draft: TrainingSessionDraft
+    let store: TrainingBenchmarkStore
+    let busy: Bool
+    let history: [TrainingProgress.SessionHistory]
+    let authorize: () -> Bool
+    @State private var presented = false
+
+    var body: some View {
+        Button {
+            if !busy && draft.ownsSession && authorize() { presented = true }
+        } label: {
+            Label("Compare with RP", systemImage: "rectangle.split.2x1")
+                .frame(minHeight: JovieTokens.minimumHitTarget)
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("training_compare_rp")
+        .sheet(isPresented: $presented) {
+            if draft.ownsSession {
+                TrainingBenchmarkView(
+                    draft: draft, store: store, history: history,
+                    canSave: { !busy && draft.ownsSession }
+                )
+            }
+        }
+    }
+}
+
+private struct TrainingBenchmarkView: View {
     let draft: TrainingSessionDraft
     let store: TrainingBenchmarkStore
     let history: [TrainingProgress.SessionHistory]
