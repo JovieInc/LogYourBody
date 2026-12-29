@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// An occasional movement check-in, with unknown values preserved until explicitly reported.
 struct TrainingSelectionView: View {
@@ -283,6 +284,182 @@ struct TrainingSelectionView: View {
         } catch {
             if !(error is URLError), (error as? TrainingServiceError) != .invalidResponse { pendingAction = nil }
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct TrainingBenchmarkView: View {
+    let draft: TrainingSessionDraft
+    let store: TrainingBenchmarkStore
+    let history: [TrainingProgress.SessionHistory]
+    let canSave: () -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var template: TrainingBenchmarkPlan?
+    @State private var inputs = [TrainingBenchmarkInput]()
+    @State private var reports = [TrainingBenchmarkReview]()
+    @State private var pounds = true
+    @State private var importing = false
+    @State private var confirming = false
+    @State private var locked = false
+    @State private var busy = true
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if busy { ProgressView("Reading comparison…") }
+                if let message {
+                    Section { Text(message).foregroundStyle(Color.appWarning) }
+                }
+                if !busy && draft.ownsSession {
+                    if !locked && canStart {
+                        editor
+                    } else if !locked {
+                        Text("Start the comparison before logging a set in your next workout.")
+                    }
+                    ForEach(reports) { review in
+                        TrainingBenchmarkResults(review: review)
+                    }
+                }
+            }
+            .navigationTitle("RP comparison")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.disabled(busy)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .interactiveDismissDisabled(busy)
+        .task { await refresh() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            if case let .success(url) = result { Task { await readTemplate(url) } }
+        }
+        .confirmationDialog("Save both plans for this session?", isPresented: $confirming) {
+            Button("Save and lock") { Task { await save() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This snapshot stays on this device. You can still adjust the workout in each app.")
+        }
+    }
+
+    private var canStart: Bool {
+        canSave() && draft.ownsSession && draft.rows.isEmpty && draft.loggedSets.isEmpty &&
+            !draft.isSaving && draft.session.executionPaused != true && !draft.session.safetyStop &&
+            draft.nextSetRecommendation?.action != .symptomSafety && draft.session.executionEvents?.last?.kind != "ended"
+    }
+
+    @ViewBuilder
+    private var editor: some View {
+        Section("Before your first set") {
+            Text("Follow RP. Pair only the same movements. Leave missing targets blank. Log each real set once per app.")
+                .font(.footnote)
+            Picker("RP load", selection: $pounds) {
+                Text("lb").tag(true)
+                Text("kg").tag(false)
+            }
+            .disabled(!inputs.isEmpty)
+            if inputs.isEmpty {
+                Button("Open comparison template…") { importing = true }
+                    .accessibilityIdentifier("training_benchmark_import")
+                if let template {
+                    ForEach(template.days) { day in
+                        Button(day.title) {
+                            Task {
+                                let prepared = await Task.detached { day.lifts.map(TrainingBenchmarkInput.init) }.value
+                                if canStart && inputs.isEmpty { inputs = prepared }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Section("LYB · current plan") {
+            ForEach(draft.session.exercises) { exercise in
+                VStack(alignment: .leading) {
+                    Text(exercise.name)
+                    Text(TrainingBenchmarkReview.describe(.init(exercise)))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("RP · copy today’s targets") {
+            ForEach($inputs) { $input in
+                TrainingBenchmarkEditor(input: $input, exercises: draft.session.exercises, pounds: pounds)
+            }
+            .onDelete { inputs.remove(atOffsets: $0) }
+            if inputs.count < 16 {
+                Button("Add RP movement") { inputs.append(TrainingBenchmarkInput()) }
+            }
+            Button("Save both plans") { confirming = true }
+                .disabled(inputs.isEmpty)
+                .accessibilityIdentifier("training_benchmark_lock")
+        }
+        Text("Check all sets and first-set targets against RP today, including deload changes. " +
+            "Saving here never starts a workout or changes either app’s plan.")
+            .font(.footnote)
+    }
+
+    private func readTemplate(_ url: URL) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let plan = try await Task.detached { try TrainingBenchmarkPlan.read(url) }.value
+            guard canStart else { return }
+            template = plan
+            message = nil
+        } catch {
+            message = TrainingBenchmarkError.invalidPlan.localizedDescription
+        }
+    }
+
+    private func save() async {
+        guard !busy, canStart else { return }
+        busy = true
+        defer { busy = false }
+        let session = draft.session
+        let rows = inputs
+        let usePounds = pounds
+        do {
+            let data = try await Task.detached {
+                let value = try TrainingBenchmark.freeze(session, inputs: rows, pounds: usePounds)
+                return try JSONEncoder().encode(value)
+            }.value
+            guard canStart, draft.session == session else { throw TrainingBenchmarkError.changed }
+            try await store.lock(data, sessionId: session.id)
+            guard draft.ownsSession else { return }
+            locked = true
+            await refresh()
+        } catch {
+            message = (error as? TrainingBenchmarkError)?.localizedDescription ??
+                "Couldn’t save. Reopen the comparison to check for an existing snapshot."
+        }
+    }
+
+    private func refresh() async {
+        guard draft.ownsSession else {
+            dismiss()
+            return
+        }
+        let session = draft.session
+        let saved = draft.loggedSets
+        let recent = history
+        let storage = store
+        busy = true
+        defer { busy = false }
+        do {
+            let results = try await Task.detached {
+                try await TrainingBenchmarkReview.load(session: session, saved: saved, history: recent, store: storage)
+            }.value
+            guard !Task.isCancelled, draft.ownsSession, draft.session.id == session.id else { return }
+            reports = results.reviews
+            locked = results.reviews.first?.id == session.id
+            message = results.incomplete ? "Some older comparisons couldn’t be read." : nil
+        } catch {
+            locked = true
+            message = "Couldn’t read comparisons on this device. Close and try again. Your workout is unchanged."
         }
     }
 }
