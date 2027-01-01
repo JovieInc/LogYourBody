@@ -43,6 +43,15 @@ if (!probe.includes("JovieInc/LogYourBody/.github/workflows/lyb-386-uptime-probe
 if (!probe.includes('incidentId(hostname, kind)')) {
   errors.push('probe must key Linear upserts by hostname and failure class');
 }
+if (probe.includes('SLACK') || workflow.includes('SLACK_WEBHOOK')) {
+  errors.push('uptime probe path must not reference Slack');
+}
+if (!workflow.includes('SUMMER_CUSTOMER_VOICE_SIGNATURE_SECRET')) {
+  errors.push('uptime workflow must wire Summer fail-loud founder-alert secrets');
+}
+if (!probe.includes('deliverUptimeFounderAlert')) {
+  errors.push('probe must deliver through Summer fail-loud founder alerts');
+}
 if (!probeTest.includes('duplicate Linear issue ID')) {
   errors.push('probe tests must refuse a second Linear issue for the same key');
 }
