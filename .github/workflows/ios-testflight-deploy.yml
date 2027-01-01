@@ -91,7 +91,7 @@ env:
 jobs:
   deploy-testflight:
     name: Deploy to TestFlight (${{ inputs.distribution_group }})
-    runs-on: macos-26
+    runs-on: xcode-27
     # Receipt: run 31306434865 cancelled after 60m waiting on ASC processing.
     # Upload returns after transport; distribute_testflight waits and can be resumed
     # for the same version/build without rebuilding a timestamped IPA.
@@ -115,7 +115,6 @@ jobs:
     - name: Setup iOS Build Environment
       uses: ./.github/actions/setup-ios-build
       with:
-        xcode-version: 'latest-stable'
         working-directory: apps/ios
         create-config-files: 'true'
         setup-ruby: 'true'

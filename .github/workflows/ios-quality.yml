@@ -66,7 +66,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    runs-on: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(github.workflow_ref, format('{0}/.github/workflows/ios-quality.yml@', github.repository))) && inputs.mac-child && fromJSON('["self-hosted","macOS","ARM64","jovie-mac"]') || 'macos-15' }}
+    runs-on: ${{ !(github.event_name == 'workflow_dispatch' && startsWith(github.workflow_ref, format('{0}/.github/workflows/ios-quality.yml@', github.repository))) && inputs.mac-child && fromJSON('["self-hosted","macOS","ARM64","jovie-mac"]') || 'xcode-27' }}
     # Setup allowance (4m) plus one 57-minute audit plus the 8-minute performance cap.
     timeout-minutes: 69
     steps:
@@ -100,9 +100,7 @@ jobs:
         id: receipt-xcode
         if: ${{ runner.environment == 'github-hosted' && !inputs.static-audits && ((inputs.receipt-mode == 'ci' && github.event_name == 'pull_request') || (inputs.receipt-mode == 'canary' && github.event_name == 'schedule' && github.ref == 'refs/heads/main')) }}
         continue-on-error: true
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: 'latest-stable'
+        run: python3 -I scripts/ios/app-store-sdk.py setup
 
       - name: Resolve Launch Quality receipt
         id: launch-receipt
@@ -135,25 +133,33 @@ jobs:
         if: steps.launch-receipt.outputs.reused != 'true'
         uses: ./.github/actions/setup-ios-build
         with:
-          xcode-version: 'latest-stable'
           working-directory: apps/ios
           setup-ruby: 'true'
           create-config-files: 'true'
 
       # Hosted VMs start cold. A persistent Mac keeps these locally, and
       # saving multi-GB caches over its home uplink would outlast the job.
-      - name: Cache Swift packages
+      # DerivedData from another Xcode is rebuilt anyway, so never restore it.
+      - name: Restore Swift packages
+        id: swift-packages
         if: ${{ runner.environment == 'github-hosted' && steps.launch-receipt.outputs.reused != 'true' }}
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             apps/ios/.build
             ~/Library/Developer/Xcode/DerivedData
             ~/Library/Caches/org.swift.swiftpm
-          key: ${{ runner.os }}-quality-spm-xcode-latest-stable-${{ hashFiles('**/Package.resolved', '**/project.pbxproj') }}
+          key: ${{ runner.os }}-quality-spm-xcode-${{ hashFiles('.xcode-version') }}-${{ hashFiles('**/Package.resolved', '**/project.pbxproj') }}
           restore-keys: |
-            ${{ runner.os }}-quality-spm-xcode-latest-stable-
-            ${{ runner.os }}-spm-
+            ${{ runner.os }}-quality-spm-xcode-${{ hashFiles('.xcode-version') }}-
+
+      # Fetching packages took 108s of the audit's 900s build cap (run 52130571658).
+      - name: Resolve Swift packages
+        id: resolve-packages
+        if: steps.launch-receipt.outputs.reused != 'true'
+        timeout-minutes: 8
+        working-directory: apps/ios
+        run: xcodebuild -resolvePackageDependencies -project LogYourBody.xcodeproj -scheme LogYourBody
 
       - name: Run launch quality audit
         id: native-audit
@@ -175,6 +181,18 @@ jobs:
           RUN_STATIC_UI_REGRESSION_AUDIT: ${{ format('{0}', inputs.static-audits) }}
           RUN_OPTICAL_GRID_AUDIT: ${{ format('{0}', inputs.static-audits) }}
         run: bash scripts/ios/launch-quality-audit.sh
+
+      # Save after a failed audit too: a cold build that times out must leave the next run warm.
+      - name: Save Swift packages
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' && steps.resolve-packages.outcome == 'success' && steps.swift-packages.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            apps/ios/.build
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
 
       - name: Confirm Launch Quality receipt inputs stayed unchanged
         id: receipt-source

@@ -140,7 +140,7 @@ jobs:
 
   ios-beta:
     name: iOS Beta
-    runs-on: macos-26
+    runs-on: xcode-27
     needs: [detect-changes, web]
     if: needs.detect-changes.outputs.ios == 'true' && false # Enable when ready
     timeout-minutes: 30
@@ -153,7 +153,6 @@ jobs:
       - name: Setup iOS build environment
         uses: ./.github/actions/setup-ios-build
         with:
-          xcode-version: 'latest-stable'
           working-directory: apps/ios
           setup-ruby: 'true'
           create-config-files: 'true'

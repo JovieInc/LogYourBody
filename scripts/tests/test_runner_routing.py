@@ -460,7 +460,7 @@ def test_required_ios_jobs_try_an_idle_mac_and_never_hold_on_one() -> None:
         assert f"uses: ./.github/workflows/{reusable}" in child
         lane = _job_block(reusable, work)
         manual_guard = f"!({_MANUAL_QUALITY_DISPATCH}) && " if name == "ios_quality" else ""
-        assert f"runs-on: ${{{{ {manual_guard}inputs.mac-child && {_SELF_HOSTED_MAC} || 'macos-15' }}}}" in lane
+        assert f"runs-on: ${{{{ {manual_guard}inputs.mac-child && {_SELF_HOSTED_MAC} || 'xcode-27' }}}}" in lane
         assert "needs.mac.outputs.run_hosted == 'true'" in lane
         assert "uses: ./.github/workflows/mac-lane-route.yml" in _job_block(reusable, "mac")
     assert child.count("group: ${{ inputs.join-group }}") == len(_IOS_LANES)
@@ -639,11 +639,11 @@ def test_manual_quality_selection_preserves_reusable_dispatch_callers() -> None:
     expressions = [next(line for line in block.splitlines() if line.strip().startswith(prefix))
                    for block, prefix in ((guard, "if:"), (mac, "if:"), (quality, "runs-on:"))]
     for event, caller, mac_first, mac_child, expected_guard, expected_mac, expected_runner in (
-        ("workflow_dispatch", "ios-quality.yml", True, True, True, False, "macos-15"),
+        ("workflow_dispatch", "ios-quality.yml", True, True, True, False, "xcode-27"),
         ("workflow_dispatch", "mac-lane.yml", False, True, False, False, ["self-hosted", "macOS", "ARM64", "jovie-mac"]),
-        ("workflow_dispatch", "ios-post-merge-quality.yml", True, False, False, True, "macos-15"),
-        ("pull_request", "ci.yml", True, False, False, True, "macos-15"),
-        ("merge_group", "ci.yml", False, False, False, False, "macos-15"),
+        ("workflow_dispatch", "ios-post-merge-quality.yml", True, False, False, True, "xcode-27"),
+        ("pull_request", "ci.yml", True, False, False, True, "xcode-27"),
+        ("merge_group", "ci.yml", False, False, False, False, "xcode-27"),
     ):
         github = SimpleNamespace(event_name=event, repository="JovieInc/LogYourBody",
                                  workflow_ref=f"JovieInc/LogYourBody/.github/workflows/{caller}@refs/heads/main")
@@ -1193,7 +1193,7 @@ def test_simulator_resolver_recovers_stale_testmanager_socket_before_admitting_d
 
 @pytest.mark.parametrize('scenario', [
     'success', 'build-failure', 'build-dirty', 'test-failure', 'skipped', 'duplicate',
-    'coverage-failure', 'fourth-test-failure', 'fourth-coverage-failure', 'boot-failure', 'dirty',
+    'coverage-failure', 'fourth-test-failure', 'fourth-coverage-failure', 'boot-failure', 'dirty', 'prime-failure',
 ])
 def test_storekit_lifecycles_use_fresh_devices_and_preserve_failure_evidence(
     tmp_path: Path, live_testmanager_socket: Path, scenario: str,
@@ -1241,7 +1241,7 @@ def test_storekit_lifecycles_use_fresh_devices_and_preserve_failure_evidence(
                 if scenario == 'dirty':
                     Path('changed-source.swift').write_text('unreviewed generation')
                     os.system('git add changed-source.swift')
-                if scenario == 'test-failure' or (scenario == 'fourth-test-failure' and 'MonthlyTrialPurchaseRestoreRefund' in case):
+                if (scenario == 'test-failure' and 'Prime' not in case) or (scenario == 'prime-failure') or (scenario == 'fourth-test-failure' and 'MonthlyTrialPurchaseRestoreRefund' in case):
                     print('No active subscriptions found', flush=True)
                     sys.exit(65)
         elif args == ['simctl', 'list', '--json']:
@@ -1285,7 +1285,10 @@ def test_storekit_lifecycles_use_fresh_devices_and_preserve_failure_evidence(
     events = [json.loads(line) for line in calls.read_text().splitlines()]
     invocations = [e for e in events if e[0] == 'xcodebuild' and '-showdestinations' not in e]
     builds = [e for e in invocations if 'build-for-testing' in e]
-    executions = [e for e in invocations if 'build-for-testing' not in e]
+    prime = '-only-testing:LogYourBodyTests/StoreKitPurchaseRestoreTests/testPrimesLocalStoreKit'
+    runs = [e for e in invocations if 'build-for-testing' not in e]
+    primes = [e for e in runs if prime in e]
+    executions = [e for e in runs if prime not in e]
     creates = [e for e in events if e[:3] == ['xcrun', 'simctl', 'create']]
     deletes = [e[-1] for e in events if e[:3] == ['xcrun', 'simctl', 'delete']]
     assert len(builds) == 1, 'Prepare StoreKit once instead of rebuilding every isolated lifecycle'
@@ -1302,6 +1305,13 @@ def test_storekit_lifecycles_use_fresh_devices_and_preserve_failure_evidence(
     assert deletes == [f'fresh-{i + 1}' for i in range(len(creates))], result.stderr
     assert (results / 'source-working-tree.patch').exists()
     assert (results / 'storekit.log').exists()
+    # iOS 27: each new device spends its first process on the test that buys nothing, then runs one lifecycle.
+    assert [prime in e for e in runs] == [i % 2 == 0 for i in range(len(runs))]
+    for primer, invocation in zip(primes, executions):
+        assert primer[primer.index('-destination') + 1] == invocation[invocation.index('-destination') + 1]
+    for run in runs:
+        assert run[run.index('-test-timeouts-enabled') + 1] == 'YES', 'A stuck purchase must fail its own case'
+        assert run[run.index('-maximum-test-execution-time-allowance') + 1] == '300'
     for i, (invocation, case) in enumerate(zip(executions, cases)):
         assert invocation[-1] == 'test-without-building'
         assert f'-only-testing:LogYourBodyTests/StoreKitPurchaseRestoreTests/{case}' in invocation
@@ -1323,6 +1333,8 @@ def test_storekit_lifecycles_use_fresh_devices_and_preserve_failure_evidence(
         assert result.returncode == (70 if scenario == 'boot-failure' else 65), scenario
         assert len(executions) <= 1, 'A failed lifecycle must not be retried or advance to the next case'
         assert not list(results.glob('*.evidence.json'))
+        if scenario == 'prime-failure':
+            assert len(primes) == 1 and not executions, 'A failed prime must not admit a lifecycle'
         if scenario.startswith('build-'):
             assert not creates and not executions, 'A failed or source-dirty build must not admit any lifecycle'
         if scenario == 'test-failure':
@@ -1596,6 +1608,8 @@ def _diagnostic_repository(tmp_path: Path) -> tuple[Path, str]:
     root = (tmp_path / 'repo').resolve()
     (root / 'scripts/ios').mkdir(parents=True)
     (root / 'apps/ios').mkdir(parents=True)
+    for name in ('.xcode-version', 'scripts/ios/app-store-sdk.py'):
+        (root / name).write_bytes((_REPO_ROOT / name).read_bytes())
     (root / 'scripts/ios/launch-quality-audit.sh').write_bytes((_REPO_ROOT / 'scripts/ios/launch-quality-audit.sh').read_bytes())
     (root / 'scripts/ios/launch-quality-diagnostic-seven.sh').write_bytes(
         (_REPO_ROOT / 'scripts/ios/launch-quality-diagnostic-seven.sh').read_bytes())
@@ -2023,7 +2037,7 @@ def test_focused_diagnostic_workflow_has_fixed_nonqualifying_trust_order_and_pre
     assert build_seconds + ui_seconds + 180 + 60 <= step_minutes * 60
     assert step_minutes + 7 == job_minutes
     uses = re.findall(r'uses: ([^\s]+)', source)
-    assert len(uses) == 3 and all(re.fullmatch(r'[\w-]+/[\w-]+@[0-9a-f]{40}', value) for value in uses)
+    assert len(uses) == 2 and all(re.fullmatch(r'[\w-]+/[\w-]+@[0-9a-f]{40}', value) for value in uses)
 
 
 def _reviewed_diagnostic_candidate_bytes() -> bytes:
@@ -2254,7 +2268,7 @@ def test_focused_diagnostic_bound_actual_trusted_cli_accepts_only_reviewed_candi
     expected = '30c67c7a332bb5aff4a234409bf5bfb8a3c00b208233f17703be8a94a8e121b7'
     assert module['REVIEWED_AUDIT_SHA256'] == expected
     dependencies = module['DEPENDENCIES']
-    assert len(dependencies) == 9
+    assert len(dependencies) == 11
     project_name = 'apps/ios/LogYourBody.xcodeproj/project.pbxproj'
     # Admission must exercise current source bytes, as the real main diagnostic does.
     # Refreshing the policy digest remains an explicit review of the project diff.
@@ -2347,7 +2361,8 @@ def test_focused_diagnostic_bound_actual_trusted_cli_accepts_only_reviewed_candi
 
     fixtures = ['positive', 'previous-reviewed-project', 'frozen-main-audit', 'frozen-branch-audit', 'previous-main-audit', 'previous-branch-audit', 'previous-preflight-audit', 'previous-reviewed-audit', 'unlanded-candidate', 'legacy-v16', 'marker-only', 'missing-audit', 'wrong-audit',
                 'dirty', 'untracked', 'audit-symlink', 'wrong-dependency', 'missing-dependency',
-                'dependency-symlink', 'changed-project', 'wrong-resolver', 'previous-reviewed-resolver']
+                'dependency-symlink', 'changed-project', 'wrong-resolver', 'previous-reviewed-resolver',
+                'wrong-xcode-pin', 'wrong-sdk-guard']
     for scenario in fixtures:
         root = (tmp_path / scenario / 'repo').resolve()
         root.mkdir(parents=True)
@@ -2403,6 +2418,9 @@ def test_focused_diagnostic_bound_actual_trusted_cli_accepts_only_reviewed_candi
             (root / project_name).write_bytes(reviewed_project + b'\n')
         elif scenario == 'previous-reviewed-project':
             (root / project_name).write_bytes(previous_project)
+        elif scenario in ('wrong-xcode-pin', 'wrong-sdk-guard'):
+            name = '.xcode-version' if scenario == 'wrong-xcode-pin' else 'scripts/ios/app-store-sdk.py'
+            (root / name).write_bytes(b'unreviewed\n')
         _diagnostic_git(root, 'init', '-q')
         _diagnostic_git(root, 'add', '.')
         _diagnostic_git(root, '-c', 'user.name=Diagnostic Test', '-c', 'user.email=diagnostic@example.invalid',

@@ -34,16 +34,99 @@ final class StoreKitPurchaseRestoreTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         let session = try Self.session()
+        guard !isPriming else { return }
         try await warmUpStoreKitTestSession(session)
         try await resetToCleanStoreKitState(session)
     }
 
     override func tearDown() async throws {
-        if let session = Self.sharedSession {
+        if let session = Self.sharedSession, !isPriming {
             try await resetToCleanStoreKitState(session)
         }
         try await super.tearDown()
     }
+
+    private var isPriming: Bool { name.contains("testPrimesLocalStoreKit") }
+
+    /// Buys nothing. On iOS 27 the first process on a new simulator can connect to StoreKit before the local
+    /// configuration is saved; its purchases then wait forever for an Apple Account sign-in (LYB-376). The runner
+    /// spends that first process here, so each lifecycle starts with the configuration already in place.
+    func testPrimesLocalStoreKit() async throws {
+        let products = try await Product.products(for: [ProductRegistry.Paywall.annualProductID])
+        XCTAssertEqual(products.map(\.id), [ProductRegistry.Paywall.annualProductID])
+    }
+
+    // TMP-PROBE-BEGIN
+    private func probeLog(_ tag: String, _ session: SKTestSession) async {
+        let id = ProductRegistry.Paywall.annualProductID
+        let latest = await StoreKit.Transaction.latest(for: id)
+        let expires = (try? latest?.payloadValue)?.expirationDate.map { "\($0.timeIntervalSinceNow)" } ?? "nil"
+        var entitled = false
+        for await _ in StoreKit.Transaction.currentEntitlements { entitled = true }
+        let server = session.allTransactions().map {
+            "\($0.identifier):renew=\($0.autoRenewingEnabled):exp=\($0.expirationDate?.timeIntervalSinceNow ?? -1)"
+        }
+        NSLog("%@", "STOREKIT_PROBE \(tag) entitled=\(entitled) latestExpiresIn=\(expires) server=\(server)")
+    }
+
+    private func probe(_ tag: String, _ session: SKTestSession, options: Set<Product.PurchaseOption> = [],
+                       wait: UInt64 = 6, _ expire: () async throws -> Void) async {
+        do {
+            let id = ProductRegistry.Paywall.annualProductID
+            let products = try await Product.products(for: [id])
+            let product = try XCTUnwrap(products.first)
+            if case .success(let result) = try await product.purchase(options: options) {
+                try await result.payloadValue.finish()
+            }
+            await probeLog("\(tag) bought", session)
+            try await expire()
+            await probeLog("\(tag) called", session)
+            try await Task.sleep(nanoseconds: wait * 1_000_000_000)
+            await probeLog("\(tag) waited", session)
+            try await resetToCleanStoreKitState(session)
+        } catch {
+            NSLog("%@", "STOREKIT_PROBE \(tag) threw \(error)")
+            try? await resetToCleanStoreKitState(session)
+        }
+    }
+
+    func testPrimesLocalStoreKitProbe() async throws {
+        let session = try Self.session()
+        let id = ProductRegistry.Paywall.annualProductID
+        try await resetToCleanStoreKitState(session)
+        await probe("A plain-first-purchase", session) { try session.expireSubscription(productIdentifier: id) }
+        await probe("B plain-second-purchase", session) { try session.expireSubscription(productIdentifier: id) }
+        await probe("C after-3s", session) {
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+            try session.expireSubscription(productIdentifier: id)
+        }
+        await probe("D autorenew-off-then-expire", session) {
+            for item in session.allTransactions() { try session.disableAutoRenewForTransaction(identifier: item.identifier) }
+            try session.expireSubscription(productIdentifier: id)
+        }
+        await probe("E autorenew-off-fast-clock", session, wait: 15) {
+            for item in session.allTransactions() { try session.disableAutoRenewForTransaction(identifier: item.identifier) }
+            session.timeRate = .oneRenewalEveryTwoSeconds
+        }
+        let almostOver = Date().addingTimeInterval(-3 * 24 * 60 * 60 + 25)
+        await probe("F backdated-purchase", session, options: [.purchaseDate(almostOver)], wait: 35) {
+            for item in session.allTransactions() { try session.disableAutoRenewForTransaction(identifier: item.identifier) }
+        }
+        do {
+            let date = Date().addingTimeInterval(-3 * 24 * 60 * 60 + 25)
+            _ = try await session.buyProduct(identifier: id, options: [.purchaseDate(date)])
+            await probeLog("G bought", session)
+            for item in session.allTransactions() { try session.disableAutoRenewForTransaction(identifier: item.identifier) }
+            try await Task.sleep(nanoseconds: 35_000_000_000)
+            await probeLog("G waited", session)
+        } catch { NSLog("%@", "STOREKIT_PROBE G threw \(error)") }
+        try? await resetToCleanStoreKitState(session)
+        await probe("H relaxed-delegate-refund", session) {
+            let item = try XCTUnwrap(session.allTransactions().first)
+            try session.refundTransaction(identifier: item.identifier)
+        }
+    }
+    // TMP-PROBE-END
 
     /// Delete only existing transaction IDs, then wait for both StoreKit views of history to empty.
     /// Repeated global clears can race a later purchase; scoped deletion cannot erase a future transaction.
@@ -93,6 +176,7 @@ final class StoreKitPurchaseRestoreTests: XCTestCase {
                         switch verification {
                         case .verified(let transaction):
                             await transaction.finish()
+                            NSLog("%@", "STOREKIT_STATE_DIAG warm-up purchase verified")
                             Self.storeKitWarmedUp = true
                             return
                         case .unverified(let transaction, let error):
@@ -146,6 +230,7 @@ final class StoreKitPurchaseRestoreTests: XCTestCase {
             identifier: "storekit-ci", serverDescription: "Local StoreKit configuration",
             availablePackages: [package], webCheckoutUrl: nil
         )
+        NSLog("%@", "STOREKIT_STATE_DIAG lifecycle purchase started")
         let purchased = await manager.purchase(packageIdentifier: package.identifier)
         XCTAssertTrue(purchased, manager.errorMessage ?? "Purchase failed")
         let transaction = try XCTUnwrap(client.purchasedTransaction)
