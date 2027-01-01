@@ -25,6 +25,7 @@ Never fix a problem with only a guardrail at one layer. Fix the code that genera
 | Constraint                        | Home                                              | When                                                                          |
 | --------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------- |
 | CI, checks, monitor→Linear filing | [ci-and-checks](docs/agents/ci-and-checks.md)     | Monitors, remediation, JS topology (LYB-INV-CI-001)                           |
+| Ask quota vs stream error         | [ci-and-checks](docs/agents/ci-and-checks.md)     | Persistent provider quota (LYB-INV-CHAT-001)                                  |
 | Smart link `/l/{code}` URL shape  | —                                                 | **N/A:** no smart-links generator in this repo (Jovie owns `POST /api/links`) |
 | iOS / web / monorepo / registry   | [Load context on demand](#load-context-on-demand) | Platform and domain tasks                                                     |
 

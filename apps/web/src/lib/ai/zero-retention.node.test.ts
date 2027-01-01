@@ -106,7 +106,11 @@ describe('provider zero retention', () => {
       events.push(event);
     }
 
-    expect(OpenAIClient).toHaveBeenCalledWith({ apiKey: 'chat-key', logLevel: 'off' });
+    expect(OpenAIClient).toHaveBeenCalledWith({
+      apiKey: 'chat-key',
+      logLevel: 'off',
+      maxRetries: 0,
+    });
     expect(create.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         store: false,

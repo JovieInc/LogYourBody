@@ -38,6 +38,8 @@ JavaScript lanes (when web inputs change) split for parallel critical path versu
 
 Do **not** raise job timeouts or heap sizes to mask slow suites; fix topology (shard, defer, cache). Vitest worker caps live in `scripts/lib/ci-vitest-workers.mjs`.
 
+Ask provider quota (LYB-INV-CHAT-001): `scripts/invariants/chat-provider-quota.mjs` fails if the chat adapter re-enables SDK retries, Ask copy promises recovery in minutes, or Sentry collapses quota into an undifferentiated `LYB_CHAT_STREAM provider_error`.
+
 **`nightly-tests.yml`** runs Playwright launch-funnel projects (route-mocked APIs) on schedule; it is not PR-blocking.
 
 - **`ios` job** (when relevant/required):
