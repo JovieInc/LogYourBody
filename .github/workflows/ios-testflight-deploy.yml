@@ -371,3 +371,11 @@ jobs:
         # Clean up any other temp files
         rm -f /tmp/AuthKey_*.p8 2>/dev/null || true
         rm -f /var/folders/*/T/tmp.* 2>/dev/null || true
+
+    - name: Annotate failed job for CI intake
+      if: failure()
+      env:
+        FAILED_JOB_NAME: Deploy to TestFlight
+        FAILED_WORKFLOW_FILE: .github/workflows/ios-testflight-deploy.yml
+        FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+      run: bash .github/scripts/annotate-failed-job.sh
