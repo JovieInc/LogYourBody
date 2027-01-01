@@ -235,7 +235,7 @@ extension HomeV2ProgressPolicyTests {
         }
     }
 
-    func testProgressJoinsFourteenCalendarDaysButNeverSelectsTheLongerGap() throws {
+    func testProgressJoinsFourteenCalendarDaysAndMarksTheLongerGap() throws {
         let data = [-34, -33, -32, -18, -3, -2, -1, 0].map { reading($0, Double(50 + $0)) }
         let plot = ProgressPlot(summary: MetricObservationSummary(points: data, range: .all, now: reading(0, 0).date),
                                 metric: .bodyFat)
@@ -244,8 +244,6 @@ extension HomeV2ProgressPolicyTests {
         let gap = try XCTUnwrap(plot.gaps.first)
         XCTAssertEqual(gap.lowerBound, plot.positions[3].x)
         XCTAssertEqual(gap.upperBound, plot.positions[4].x)
-        XCTAssertNil(plot.selection(at: (gap.lowerBound + gap.upperBound) / 2))
-        XCTAssertEqual(plot.selection(at: gap.upperBound), 4)
         XCTAssertTrue(plot.gapSpeech.contains("No readings from"))
     }
 

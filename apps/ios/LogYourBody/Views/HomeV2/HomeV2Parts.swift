@@ -480,7 +480,7 @@ private struct HomeV2TabularDigits: ViewModifier {
 
     func body(content: Content) -> some View {
         if isEnabled {
-            content.monospacedDigit()
+            content.monospacedDigit().contentTransition(.numericText())
         } else {
             content
         }
