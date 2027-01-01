@@ -137,18 +137,51 @@ export async function captureSyntheticError(label: string): Promise<string> {
   return id;
 }
 
+const CHAT_PROVIDER_KINDS = new Set([
+  'persistent_quota',
+  'persistent_config',
+  'transient',
+  'unknown',
+]);
+const CHAT_PROVIDER_CODES = new Set([
+  'insufficient_quota',
+  'rate_limit_exceeded',
+  'invalid_api_key',
+  'model_not_found',
+  'context_length_exceeded',
+  'billing_hard_limit_reached',
+  'account_deactivated',
+  'unsupported_parameter',
+  'invalid_value',
+  'server_error',
+  'service_unavailable',
+  'ETIMEDOUT',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'empty_response',
+  'response_too_long',
+]);
+
+function allowlisted(value: unknown, allowed: Set<string>) {
+  return typeof value === 'string' && allowed.has(value) ? value : 'unknown';
+}
+
 /** Group Ask outages without inheriting request data or breadcrumbs. */
-export function alertChatProviderError() {
+export function alertChatProviderError(details?: { code?: string | null; kind?: string | null }) {
+  const kind = allowlisted(details?.kind, CHAT_PROVIDER_KINDS);
+  const code = allowlisted(details?.code, CHAT_PROVIDER_CODES);
+  const level = kind === 'persistent_quota' || kind === 'persistent_config' ? 'warning' : 'error';
   Sentry.withScope((scope) => {
     scope.addEventProcessor(({ event_id, timestamp, environment, release }) => ({
       event_id,
       timestamp,
       environment,
       release,
-      level: 'error',
+      level,
       message: 'LYB_CHAT_STREAM provider_error',
-      fingerprint: ['lyb-chat-provider-error'],
+      fingerprint: ['lyb-chat-provider-error', kind, code],
+      tags: { chat_provider_kind: kind, chat_provider_code: code },
     }));
-    Sentry.captureMessage('LYB_CHAT_STREAM provider_error', 'error');
+    Sentry.captureMessage('LYB_CHAT_STREAM provider_error', level);
   });
 }
