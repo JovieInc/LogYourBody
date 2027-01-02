@@ -26,6 +26,7 @@ extension DashboardViewLiquid {
             isShareContextVisible: isMetricShareContextVisible && !isMetricDetailActive && !isStatsDestinationActive
         )
         .id(owner)
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
     }
 
