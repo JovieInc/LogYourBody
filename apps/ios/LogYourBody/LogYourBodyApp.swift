@@ -263,10 +263,6 @@ struct LogYourBodyApp: App {
                     BugReportPromptSheet()
                         .environmentObject(bugReportManager)
                 }
-                .fullScreenCover(isPresented: $bugReportManager.isFormPresented) {
-                    BugReportFormView()
-                        .environmentObject(bugReportManager)
-                }
                 .sheet(isPresented: $showAddEntrySheet) {
                     AddEntrySheet(isPresented: $showAddEntrySheet, initialTab: selectedEntryTab)
                         .environmentObject(authManager)
@@ -345,6 +341,8 @@ struct LogYourBodyApp: App {
             MesocycleCanvasFixtureView()
         } else if ProcessInfo.processInfo.arguments.contains("-lybUITestTrainingFixture") {
             TrainingLiveSessionFixtureView()
+        } else if let page = YourPageFixture.current {
+            YourPageFixtureView(page: page)
         } else {
             ContentView()
         }

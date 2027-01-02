@@ -1,182 +1,139 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 
+enum BugReportCopy {
+    static let title = "Report a problem"
+    static let headline = "Tell us what happened"
+    static let detail = "Add a screenshot if it helps."
+    static let shake = "Shake \(ProductDevice.name) to report"
+    static let placeholder = "What did you expect, and what happened instead?"
+    static let send = "Send"
+    static let addThis = "Add this screenshot"
+    static let choose = "Add a screenshot"
+    static let includes = "Sends your name, email and \(ProductDevice.name) model too."
+}
+
+/// The name of the device in the hand, for the words on these pages.
+enum ProductDevice {
+    static let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+}
+
+/// Where a report starts: what it is for, and whether a shake brings it up.
 struct BugReportPromptSheet: View {
     @EnvironmentObject var bugReportManager: BugReportManager
-    @State private var sheetDetent = NativeSheetPresentationPolicy.initialDetent(for: .bugReportPrompt)
+    var leave = HomeV2YouPageLeave.close
+    @State private var showsForm = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Text("Tell us what happened. A screenshot is optional and may include whatever is visible on screen.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    Toggle(isOn: $bugReportManager.isShakeToReportEnabled) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Shake iPhone to report a bug")
-                            Text("Toggle off to disable")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(.appPrimary)
-                }
+        HomeV2YouPage(title: BugReportCopy.title, leave: leave, backdrop: .picture(.formSide)) {
+            HomeV2YouHeadline(title: BugReportCopy.headline, detail: BugReportCopy.detail)
+                .padding(.bottom, HomeV2Tokens.Space.compact)
+            HomeV2YouRowContent(title: BugReportCopy.shake) {
+                HomeV2Switch(
+                    isOn: $bugReportManager.isShakeToReportEnabled, label: BugReportCopy.shake, identifier: "bug_report_shake"
+                )
             }
-            .navigationTitle("Report a problem")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                Button("Report a problem") {
-                    HapticManager.shared.buttonTap()
-                    bugReportManager.presentFormFromPrompt()
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
-            }
+        } footer: {
+            HomeV2YouFooter(main: SetupAction(title: BugReportCopy.title, identifier: "bug_report_start") { showsForm = true })
         }
-        .nativeSheetChrome(for: .bugReportPrompt, detent: $sheetDetent)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bug_report_prompt")
+        .sheet(isPresented: $showsForm) {
+            BugReportFormView(onSent: { dismiss() })
+                .environmentObject(bugReportManager)
+        }
+        .onChange(of: showsForm) { _, isShown in bugReportManager.isFormPresented = isShown }
     }
 }
 
 struct BugReportFormView: View {
     @EnvironmentObject var bugReportManager: BugReportManager
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var isTextEditorFocused: Bool
-
-    private var characterCountText: String {
-        let count = bugReportManager.message.count
-        return "\(count)/\(BugReportManager.maxMessageLength)"
-    }
+    var onSent: () -> Void = {}
+    @FocusState private var isTyping: Bool
+    @State private var pick: PhotosPickerItem?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    messageField
-                } header: {
-                    Text("Tell us what happened")
-                } footer: {
-                    Text(characterCountText)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-
-                Section {
-                    infoText
-                }
-
-                screenshotSection
-            }
-            .navigationTitle("Report a problem")
-            .navigationBarTitleDisplayMode(.inline)
-            // Navigation-bar actions stay 36 points tall in the accessibility frame.
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 12) {
-                    Button {
-                        HapticManager.shared.selection()
-                        bugReportManager.cancel()
-                        dismiss()
-                    } label: {
-                        Text("Cancel")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-
-                    Button {
-                        HapticManager.shared.buttonTap()
-                        bugReportManager.submit()
-                        dismiss()
-                    } label: {
-                        Text("Send")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .disabled(!bugReportManager.canSubmit)
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
-            }
-        }
+        HomeV2YouPage(title: BugReportCopy.title, leave: .close, leaveIdentifier: "bug_report_close", backdrop: .drawer) {
+            HomeV2SmallButton(
+                title: BugReportCopy.send, isEnabled: bugReportManager.canSubmit, identifier: "bug_report_send", action: send
+            )
+        } content: {
+            message
+            screenshot
+            Text(BugReportCopy.includes)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+                .padding(.top, HomeV2Tokens.Space.tight)
+        } footer: { EmptyView() }
         .onAppear {
+            isTyping = true
             AppServicePorts.analyticsTracker.track(
                 event: "bug_report_form_opened",
-                properties: [
-                    "has_screenshot": bugReportManager.screenshotData != nil ? "true" : "false"
-                ]
+                properties: ["has_screenshot": bugReportManager.screenshotData != nil ? "true" : "false"]
             )
         }
         .worldClassScreen(.bugReport)
     }
 
-    private var messageField: some View {
-        ZStack(alignment: .topLeading) {
-            TextEditor(text: $bugReportManager.message)
-                .focused($isTextEditorFocused)
-                .frame(minHeight: 160)
-                .onChange(of: bugReportManager.message) { _, newValue in
-                    if newValue.count > BugReportManager.maxMessageLength {
-                        bugReportManager.message = String(newValue.prefix(BugReportManager.maxMessageLength))
-                    }
-                }
-
-            if bugReportManager.message.isEmpty {
-                Text("What did you expect, and what happened instead?")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 8)
-                    .padding(.leading, 4)
-                    .allowsHitTesting(false)
-            }
-        }
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-    }
-
-    private var infoText: some View {
-        let supportLink = Text("contact support.")
-            .foregroundStyle(Color.appPrimary)
-        let combined = Text(
-            "Reports include your description and basic app and device details. Screenshots are optional. " +
-                "If you have additional questions, \(supportLink)"
+    private var message: some View {
+        TextField(
+            BugReportCopy.headline, text: $bugReportManager.message,
+            prompt: Text(BugReportCopy.placeholder).foregroundStyle(HomeV2Tokens.Colors.tertiary), axis: .vertical
         )
-
-        return combined
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .onTapGesture {
-                openSupport()
+        .scaledSystemFont(size: HomeV2Tokens.TypeSize.lead, relativeTo: .body)
+        .foregroundStyle(HomeV2Tokens.Colors.ink)
+        .tint(HomeV2Tokens.Colors.ink)
+        .lineLimit(5...12)
+        .focused($isTyping)
+        .onChange(of: bugReportManager.message) { _, typed in
+            if typed.count > BugReportManager.maxMessageLength {
+                bugReportManager.message = String(typed.prefix(BugReportManager.maxMessageLength))
             }
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+        .padding(.vertical, HomeV2Tokens.Space.inset)
+        .accessibilityIdentifier("bug_report_message")
     }
 
-    @ViewBuilder
-    private var screenshotSection: some View {
-        Section {
-            Toggle("Include screenshot in report", isOn: $bugReportManager.includeScreenshot)
-                .tint(.appPrimary)
-
-            if let data = bugReportManager.screenshotData,
-               let image = UIImage(data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityLabel("Screenshot included in report")
+    @ViewBuilder private var screenshot: some View {
+        if let data = bugReportManager.screenshotData, let image = UIImage(data: data) {
+            HomeV2YouRowContent(title: BugReportCopy.addThis) {
+                HStack(spacing: HomeV2Tokens.Space.row) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: JovieTokens.actionControlHeight, height: JovieTokens.minimumHitTarget)
+                        .clipShape(RoundedRectangle(cornerRadius: HomeV2Tokens.Space.tight, style: .continuous))
+                        .accessibilityHidden(true)
+                    HomeV2Switch(
+                        isOn: $bugReportManager.includeScreenshot, label: BugReportCopy.addThis,
+                        identifier: "bug_report_screenshot"
+                    )
+                }
+            }
+        } else {
+            PhotosPicker(selection: $pick, matching: .screenshots) {
+                HomeV2YouRowContent(title: BugReportCopy.choose, showsChevron: true) { EmptyView() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("bug_report_choose_screenshot")
+            .onChange(of: pick) { _, item in
+                Task {
+                    guard let data = try? await item?.loadTransferable(type: Data.self) else { return }
+                    bugReportManager.attach(screenshot: data)
+                }
             }
         }
     }
 
-    private func openSupport() {
-        guard let url = URL(string: "mailto:\(ProductRegistry.supportEmail)") else {
-            return
-        }
-
-        UIApplication.shared.open(url)
+    private func send() {
+        HapticManager.shared.buttonTap()
+        bugReportManager.submit()
+        dismiss()
+        onSent()
     }
 }

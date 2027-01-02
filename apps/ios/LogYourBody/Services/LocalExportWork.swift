@@ -112,7 +112,7 @@ extension CoreDataManager {
 
     private static func bodySnapshots(in context: NSManagedObjectContext, userId: String) -> [BodyMetrics] {
         let request: NSFetchRequest<CachedBodyMetrics> = CachedBodyMetrics.fetchRequest()
-        request.predicate = NSPredicate(format: "userId == %@", userId)
+        request.predicate = NSPredicate(format: "userId == %@ AND isMarkedDeleted == NO", userId)
         request.sortDescriptors = [NSSortDescriptor(key: "date", ascending: true)]
         let cached = (try? context.fetch(request)) ?? []
         return cached.compactMap { $0.toBodyMetrics() }
@@ -120,7 +120,7 @@ extension CoreDataManager {
 
     private static func dailySnapshots(in context: NSManagedObjectContext, userId: String) -> [DailyLog] {
         let request: NSFetchRequest<CachedDailyMetrics> = CachedDailyMetrics.fetchRequest()
-        request.predicate = NSPredicate(format: "userId == %@", userId)
+        request.predicate = NSPredicate(format: "userId == %@ AND isMarkedDeleted == NO", userId)
         request.sortDescriptors = [NSSortDescriptor(key: "date", ascending: true)]
         guard let cached = try? context.fetch(request) else { return [] }
         return cached.map { log in

@@ -10,6 +10,9 @@ enum HomeV2YouLayout {
     static let photo: CGFloat = 64
     static let nameSize: CGFloat = 28
     static let sectionTop: CGFloat = 28
+    static let detailRowHeight: CGFloat = 62
+    static let headlineWidth: CGFloat = 320
+    static let savingRing: CGFloat = 2
 }
 
 /// A section name: 14 point, third gray.
@@ -43,14 +46,14 @@ struct HomeV2YouValue: View {
     }
 }
 
-/// The note under a row after a save did not go through.
+/// The line under a row while its change is only on this iPhone, or not saved.
 struct HomeV2YouNoteLine: View {
     let note: HomeV2YouRowNote
 
     var body: some View {
         Text(note.text)
             .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
-            .foregroundStyle(note.isFailure ? HomeV2Tokens.Colors.red : HomeV2Tokens.Colors.tertiary)
+            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -311,7 +314,7 @@ struct HomeV2YouReminderRow: View {
     }
 }
 
-/// The person's photo, 64 round, with upload progress over it.
+/// The person's photo, 64 round. While a new one saves it dims inside a ring.
 struct HomeV2YouAvatar: View {
     let url: URL?
     let initials: String
@@ -319,22 +322,24 @@ struct HomeV2YouAvatar: View {
 
     var body: some View {
         ZStack {
-            if let url {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+            Group {
+                if let url {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        placeholder
+                    }
+                } else {
                     placeholder
                 }
-            } else {
-                placeholder
             }
+            .clipShape(Circle())
+            .opacity(isUploading ? 0.4 : 1)
             if isUploading {
-                Circle().fill(.black.opacity(0.45))
-                ProgressView()
+                HomeV2YouSavingRing()
             }
         }
         .frame(width: HomeV2YouLayout.photo, height: HomeV2YouLayout.photo)
-        .clipShape(Circle())
         .contentShape(Circle())
     }
 
@@ -344,6 +349,24 @@ struct HomeV2YouAvatar: View {
             .foregroundStyle(HomeV2Tokens.Colors.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(HomeV2Tokens.Colors.composer)
+    }
+}
+
+/// Most of a circle, going round while something saves. It stands still under
+/// Reduce Motion.
+struct HomeV2YouSavingRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isTurning = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.6)
+            .stroke(HomeV2Tokens.Colors.ink, style: StrokeStyle(lineWidth: HomeV2YouLayout.savingRing, lineCap: .round))
+            .padding(HomeV2YouLayout.savingRing / 2)
+            .rotationEffect(.degrees(isTurning ? 270 : -90))
+            .animation(reduceMotion ? nil : .linear(duration: 1.1).repeatForever(autoreverses: false), value: isTurning)
+            .onAppear { isTurning = !reduceMotion }
+            .accessibilityHidden(true)
     }
 }
 

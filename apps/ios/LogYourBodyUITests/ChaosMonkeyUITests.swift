@@ -611,7 +611,10 @@ final class ChaosMonkeyUITests: XCTestCase {
     private static let denylistedIdentifiers: Set<String> = [
         "delete_account_confirm_button",
         "delete_account_confirmation_field",
-        "delete_account_confirmation_error",
+        "delete_account_confirmation_error", "delete_account_final_delete", "settings_logout_confirm",
+        "session_sign_out", "session_sign_out_confirm", "integrations_health_connect", "integrations_health_try_again",
+        "integrations_health_switch", "integrations_scan_report_add", "export_share", "bug_report_send",
+        "bug_report_choose_screenshot", "legal_document_open_site", "home_v2_target_remove",
         "home_v2_ask_delete",
         "home_v2_log_sheet_delete",
         "glp1DoseHistoryDeleteButton",
@@ -1225,13 +1228,8 @@ final class ChaosMonkeyUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_activeSessions"].waitForExistence(timeout: 8)
         )
-        XCTAssertTrue(app.navigationBars["Active Sessions"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["THIS DEVICE"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["Current device"].exists)
-        XCTAssertTrue(app.staticTexts["Signed-in devices"].exists)
-        XCTAssertFalse(app.staticTexts["Only this device"].exists)
-        XCTAssertFalse(app.buttons["Revoke"].exists)
-        XCTAssertFalse(app.staticTexts["Revoke Session?"].exists)
+        XCTAssertTrue(app.staticTexts["Where you’re signed in"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["session_sign_out"].exists, "This phone never offers to sign itself out here")
 
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "Active sessions current device"

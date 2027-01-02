@@ -80,14 +80,10 @@ struct LegalConsentView: View {
         }
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
         .sheet(isPresented: $showTermsSheet) {
-            NavigationStack {
-                LegalDocumentView(documentType: .terms)
-            }
+            LegalDocumentView(documentType: .terms, leave: .close("legal_document_close"))
         }
         .sheet(isPresented: $showPrivacySheet) {
-            NavigationStack {
-                LegalDocumentView(documentType: .privacy)
-            }
+            LegalDocumentView(documentType: .privacy, leave: .close("legal_document_close"))
         }
         .worldClassScreen(.legalConsent)
     }

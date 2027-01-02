@@ -73,7 +73,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertTrue(tracking.waitForExistence(timeout: 8))
         tracking.tap()
 
-        let weightGoal = app.buttons["settings_weight_goal_edit_button"]
+        let weightGoal = app.buttons["goals_set"]
         swipes = 0
         while !weightGoal.exists && swipes < 4 {
             app.swipeUp()
@@ -85,7 +85,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["settings_goal_editor_text_field"].waitForExistence(timeout: 8)
         )
-        let cancel = app.buttons["Cancel editing"]
+        let cancel = app.buttons["goal_close"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         let frame = cancel.frame
         XCTAssertGreaterThanOrEqual(frame.width, 44, "Goal cancel \(frame)")
@@ -344,11 +344,11 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertTrue(export.waitForExistence(timeout: 8))
         export.tap()
 
-        XCTAssertTrue(app.staticTexts["Export your data"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Everything you logged, in one file"].waitForExistence(timeout: 8))
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_exportData"].waitForExistence(timeout: 5)
         )
-        let cancel = app.buttons["Cancel export"]
+        let cancel = app.buttons["home_v2_you_back"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         let frame = cancel.frame
         XCTAssertGreaterThanOrEqual(frame.width, 44, "Cancel export \(frame)")

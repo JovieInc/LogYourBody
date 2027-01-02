@@ -10,7 +10,7 @@ enum LegalDocumentLoader {
     static func loadMarkdown(
         for documentType: LegalDocumentView.LegalDocumentType,
         in bundle: Bundle = .main
-    ) -> String {
+    ) -> String? {
         // Try to load from Resources/Legal directory in bundle
         if let bundlePath = bundle.path(forResource: "Legal/\(documentType.filename)", ofType: "md"),
            let content = try? String(contentsOfFile: bundlePath, encoding: .utf8) {
@@ -29,90 +29,30 @@ enum LegalDocumentLoader {
             return content
         }
 
-        // Fallback: embedded placeholder content
-        return fallbackMarkdown(for: documentType)
-    }
-
-    static func fallbackMarkdown(for documentType: LegalDocumentView.LegalDocumentType) -> String {
-        switch documentType {
-        case .terms:
-            return """
-            # Terms of Service
-
-            **Last Updated: July 11, 2025**
-
-            We couldn't load the full Terms of Service on this device.
-
-            By using LogYourBody, you agree to our terms and conditions.
-            If you need a full copy of the latest Terms, contact \(ProductRegistry.supportEmail).
-            """
-        case .privacy:
-            return """
-            # Privacy Policy
-
-            **Last Updated: July 11, 2025**
-
-            We couldn't load the full Privacy Policy on this device.
-
-            We are committed to protecting your privacy and personal data.
-            If you need a full copy of the latest Privacy Policy, contact \(ProductRegistry.supportEmail).
-            """
-        case .healthDisclosure:
-            return """
-            # Health Disclosure
-
-            **Last Updated: July 11, 2025**
-
-            We couldn't load the full Health Disclosure on this device.
-
-            LogYourBody is not a medical service and does not provide medical advice.
-            If you need a full copy of the latest Health Disclosure, contact \(ProductRegistry.supportEmail).
-            """
-        case .gdprCompliance:
-            return """
-            # GDPR Compliance
-
-            **Last Updated: July 14, 2025**
-
-            We couldn't load the full GDPR Compliance information on this device.
-
-            We comply with the General Data Protection Regulation for EU users.
-            If you need a full copy of the latest GDPR compliance document, contact \(ProductRegistry.supportEmail).
-            """
-        case .ccpaCompliance:
-            return """
-            # CCPA Compliance
-
-            **Last Updated: July 14, 2025**
-
-            We couldn't load the full CCPA Compliance information on this device.
-
-            We respect the privacy rights of California residents.
-            If you need a full copy of the latest CCPA compliance document, contact \(ProductRegistry.supportEmail).
-            """
-        case .openSourceLicenses:
-            return """
-            # Open Source Licenses
-
-            **Last Updated: July 14, 2025**
-
-            We couldn't load the full list of open source licenses on this device.
-
-            LogYourBody is built with amazing open source software.
-            If you need a full copy of the latest license list, contact \(ProductRegistry.supportEmail).
-            """
-        }
+        return nil
     }
 }
 
-// MARK: - Refactored Legal Document View using Atomic Design
+enum LegalDocumentCopy {
+    static let loading = "Opening the page"
+    static let failed = "This page didn’t load"
+    static let failedDetail = "It’s also on our site."
+    static let openSite = "Open the site"
+}
 
+/// One document in the app's own type: what it says never changes here.
 struct LegalDocumentView: View {
     let documentType: LegalDocumentType
-    @State private var documentContent: String = ""
-    @State private var isLoading = true
-    @State private var loadError = false
-    @Environment(\.dismiss) var dismiss
+    var leave = LegalDocumentLeave.back
+    /// Nil while it loads; `.some(nil)` when the app has no copy of it.
+    @State private var content: String??
+    @Environment(\.openURL) private var openURL
+
+    init(documentType: LegalDocumentType, leave: LegalDocumentLeave = .back, content: String?? = nil) {
+        self.documentType = documentType
+        self.leave = leave
+        _content = State(initialValue: content)
+    }
 
     enum LegalDocumentType: CaseIterable {
         case terms
@@ -144,58 +84,72 @@ struct LegalDocumentView: View {
             }
         }
 
-        var icon: String {
+        /// The name on the page itself, short enough to sit between the buttons.
+        var pageTitle: String {
             switch self {
-            case .terms: return "doc.text"
-            case .privacy: return "hand.raised"
-            case .healthDisclosure: return "heart.text.square"
-            case .gdprCompliance: return "shield.lefthalf.filled"
-            case .ccpaCompliance: return "shield.righthalf.filled"
-            case .openSourceLicenses: return "text.badge.checkmark"
+            case .terms: return "Terms"
+            case .privacy: return "Privacy"
+            default: return title
             }
+        }
+
+        var siteURL: URL? {
+            URL(string: "\(ProductRegistry.Hosts.marketing)/\(self == .terms ? "terms" : "privacy")")
         }
     }
 
     var body: some View {
-        Group {
-            if isLoading {
-                DSLoadingIndicator(message: "Loading...")
-            } else if loadError {
-                ErrorStateView(
-                    title: "Unable to load document",
-                    buttonAction: loadDocument
-                )
-            } else {
-                List {
-                    Section {
-                        DocumentHeader(
-                            icon: documentType.icon,
-                            title: documentType.title
-                        )
-                        .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 8, trailing: 16))
-                        .listRowSeparator(.hidden)
+        switch leave {
+        case .back:
+            page(.back, identifier: "home_v2_you_back")
+        case .close(let identifier):
+            page(.close, identifier: identifier)
+        }
+    }
 
-                        MarkdownView(markdown: documentContent)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 24, trailing: 16))
-                            .listRowSeparator(.hidden)
-                    }
-                }
-                .listStyle(.insetGrouped)
+    private func page(_ leave: HomeV2YouPageLeave, identifier: String) -> some View {
+        HomeV2YouPage(
+            title: documentType.pageTitle, leave: leave, leaveIdentifier: identifier,
+            placement: content == .some(nil) ? .center : .top
+        ) { words }
+        .task {
+            guard content == nil else { return }
+            let type = documentType
+            content = .some(await Task.detached { LegalDocumentLoader.loadMarkdown(for: type) }.value)
+        }
+    }
+
+    @ViewBuilder private var words: some View {
+        switch content {
+        case .none:
+            HomeV2YouBones(label: LegalDocumentCopy.loading) {
+                HomeV2YouBone(width: 236, height: HomeV2Tokens.Space.margin)
+                ForEach([338, 350, 322, 214], id: \.self) { HomeV2YouBone(width: $0) }
+                HomeV2YouBone(width: 150, height: HomeV2Tokens.TypeSize.lead)
+                    .padding(.top, HomeV2Tokens.Space.inset)
+                ForEach([346, 330, 188], id: \.self) { HomeV2YouBone(width: $0) }
             }
-        }
-        .navigationTitle(documentType.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            loadDocument()
+            .padding(.top, HomeV2Tokens.Space.margin)
+        case .some(.none):
+            HomeV2YouProblem(
+                title: LegalDocumentCopy.failed, detail: LegalDocumentCopy.failedDetail,
+                button: LegalDocumentCopy.openSite, identifier: "legal_document_open_site"
+            ) {
+                if let url = documentType.siteURL { openURL(url) }
+            }
+        case .some(.some(let markdown)):
+            MarkdownView(markdown: markdown)
+                .padding(.horizontal, HomeV2Tokens.Space.inset)
+                .padding(.bottom, HomeV2Tokens.Space.margin)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    private func loadDocument() {
-        isLoading = true
-        loadError = false
-        documentContent = LegalDocumentLoader.loadMarkdown(for: documentType)
-        isLoading = false
-    }
+/// How a document is left: back in a stack, or closed when it is a sheet.
+enum LegalDocumentLeave: Equatable {
+    case back
+    case close(String)
 }
 
 // MARK: - Preview

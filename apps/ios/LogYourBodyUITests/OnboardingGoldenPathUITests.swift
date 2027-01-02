@@ -356,9 +356,8 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         let home = app.homeHeaderButton
         XCTAssertTrue(home.waitForExistence(timeout: 30))
 
-        let report = app.buttons["Report a problem"]
+        let report = app.buttons["bug_report_start"]
         XCTAssertTrue(report.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.navigationBars["Report a problem"].waitForExistence(timeout: 5))
         let reportFrame = report.frame
         XCTAssertGreaterThanOrEqual(reportFrame.width, 44, "Report button width \(reportFrame)")
         XCTAssertGreaterThanOrEqual(reportFrame.height, 44, "Report button height \(reportFrame)")
@@ -367,7 +366,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["world_class_screen_bugReport"].waitForExistence(timeout: 8)
         )
-        let cancel = app.buttons["Cancel"]
+        let cancel = app.buttons["bug_report_close"]
         let send = app.buttons["Send"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         XCTAssertTrue(send.waitForExistence(timeout: 5))
@@ -383,6 +382,7 @@ final class OnboardingGoldenPathUITests: XCTestCase {
             app.descendants(matching: .any)["world_class_screen_bugReport"].waitForNonExistence(timeout: 5)
         )
         XCTAssertFalse(app.buttons["Send"].exists)
+        app.buttons["home_v2_you_back"].tap()
         XCTAssertTrue(home.waitForExistence(timeout: 5))
     }
 

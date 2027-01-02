@@ -659,7 +659,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(logoutButton.waitForExistence(timeout: 5))
         logoutButton.tap()
 
-        let confirmLogout = app.buttons["Log Out"]
+        let confirmLogout = app.buttons["settings_logout_confirm"]
         XCTAssertTrue(confirmLogout.waitForExistence(timeout: 5))
         let cancel = app.buttons.matching(identifier: "settings_logout_cancel").firstMatch
         XCTAssertTrue(
@@ -686,57 +686,20 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilHittable(logoutButton, in: app)
         XCTAssertTrue(logoutButton.waitForExistence(timeout: 5))
         XCTAssertTrue(logoutButton.isHittable)
-        let logoutConfirmation = app.alerts["Log out of LogYourBody?"]
-        XCTAssertFalse(logoutConfirmation.exists)
+        let question = app.staticTexts["Log out?"]
+        XCTAssertFalse(question.exists)
         logoutButton.tap()
-
-        // Native alerts can expose both a wrapper button and its action button.
-        // Require one distinct action frame inside this alert.
-        XCTAssertTrue(logoutConfirmation.waitForExistence(timeout: 5), app.debugDescription)
-        let cancelLogout = try hittableLogoutAction(
-            in: logoutConfirmation, identifier: "settings_logout_cancel", label: "Cancel"
-        )
-        cancelLogout.tap()
-        XCTAssertTrue(logoutConfirmation.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(question.waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["settings_logout_cancel"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
         XCTAssertTrue(logoutButton.exists)
         XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
 
         logoutButton.tap()
-        XCTAssertTrue(logoutConfirmation.waitForExistence(timeout: 5), app.debugDescription)
-        let confirmLogout = try hittableLogoutAction(
-            in: logoutConfirmation, identifier: "settings_logout_confirm", label: "Log Out"
-        )
-        confirmLogout.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["settings_logout_confirm"].tap()
 
         XCTAssertTrue(app.buttons["continueWithAppleButton"].waitForExistence(timeout: 8))
-    }
-
-    private func hittableLogoutAction(in alert: XCUIElement, identifier: String, label: String) throws -> XCUIElement {
-        let candidates = alert.buttons.matching(identifier: identifier)
-        func interactiveActions() -> [XCUIElement] {
-            candidates.allElementsBoundByIndex.filter {
-                $0.label == label && $0.isEnabled && $0.isHittable
-            }.reduce(into: [XCUIElement]()) { unique, action in
-                if !unique.contains(where: { $0.frame == action.frame }) {
-                    unique.append(action)
-                }
-            }
-        }
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            interactiveActions().count == 1
-        }, object: nil)
-        let result = XCTWaiter.wait(for: [ready], timeout: 5)
-        let controls = alert.buttons.allElementsBoundByIndex.map {
-            "\($0.identifier)=\($0.label) enabled=\($0.isEnabled) hittable=\($0.isHittable) frame=\($0.frame)"
-        }
-        XCTContext.runActivity(named: "Logout action \(identifier): \(controls)") { activity in
-            let attachment = XCTAttachment(string: alert.debugDescription)
-            attachment.lifetime = .keepAlways
-            activity.add(attachment)
-        }
-        XCTAssertEqual(result, .completed, alert.debugDescription)
-        let actions = interactiveActions()
-        return try XCTUnwrap(actions.count == 1 ? actions.first : nil, alert.debugDescription)
     }
 
     func testProfileEditorProvidesAnEscapeRoute() throws {
@@ -751,15 +714,11 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(fullNameRow.waitForExistence(timeout: 5))
         fullNameRow.tap()
 
-        let identifiedCancelButton = app.buttons["profile_editor_cancel_button"]
-        let cancelButton = identifiedCancelButton.waitForExistence(timeout: 2)
-            ? identifiedCancelButton
-            : app.buttons["Cancel"]
-        XCTAssertTrue(cancelButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(cancelButton.isHittable)
-        cancelButton.tap()
+        let back = app.buttons["profile_editor_cancel_button"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertTrue(back.isHittable)
+        back.tap()
 
-        XCTAssertFalse(app.staticTexts["Edit Profile"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 5))
     }
 
@@ -774,30 +733,30 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(trackingLink.isHittable)
         trackingLink.tap()
 
-        let weightGoalButton = app.buttons["settings_weight_goal_edit_button"]
-        scrollUntilHittable(weightGoalButton, in: app)
-        XCTAssertTrue(weightGoalButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(weightGoalButton.isHittable)
-        weightGoalButton.tap()
+        XCTAssertTrue(app.staticTexts["What are you after?"].waitForExistence(timeout: 5))
+        let setGoal = app.buttons["goals_set"]
+        XCTAssertTrue(setGoal.isHittable)
+        setGoal.tap()
 
         let field = app.descendants(matching: .any)["settings_goal_editor_text_field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
 
-        let error = app.staticTexts["settings_goal_editor_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 3))
-        XCTAssertEqual(error.label, "Enter a value.")
-        XCTAssertFalse(app.buttons["Save"].isEnabled)
-
-        field.tap()
-        field.typeText("180")
-
-        let saveButton = app.buttons["Save"]
+        let saveButton = app.buttons["settings_goal_editor_save"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
+        XCTAssertFalse(saveButton.isEnabled, "Nothing typed yet")
+        app.pressCheckInKeys("9")
+        let line = app.staticTexts["settings_goal_editor_error"]
+        XCTAssertTrue(line.waitForExistence(timeout: 3))
+        XCTAssertTrue(line.label.hasPrefix("Weight goals go from"), line.label)
+        XCTAssertFalse(saveButton.isEnabled, "Nine pounds is not a goal")
+        app.buttons["checkin_key_delete"].tap()
+        app.pressCheckInKeys("180")
         XCTAssertTrue(saveButton.isEnabled)
         saveButton.tap()
 
+        let weightGoalButton = app.buttons["settings_weight_goal_edit_button"]
         XCTAssertTrue(weightGoalButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(weightGoalButton.label.contains("180.0 lbs"))
+        XCTAssertTrue((weightGoalButton.value as? String ?? "").hasPrefix("180 lb"), "\(weightGoalButton.value ?? "")")
 
         weightGoalButton.tap()
         let clearGoalButton = app.buttons["settings_weight_goal_reset_button"]
@@ -806,8 +765,7 @@ final class LogYourBodyUITests: XCTestCase {
         clearGoalButton.tap()
 
         XCTAssertTrue(clearGoalButton.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(weightGoalButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(weightGoalButton.label.contains("Not set"))
+        XCTAssertTrue(setGoal.waitForExistence(timeout: 5), "With no goal left the page asks for one again")
         attachScreenshot(named: "settings-tracking-hardened", from: app)
     }
 
@@ -2129,9 +2087,7 @@ final class LogYourBodyUITests: XCTestCase {
         let importLink = app.descendants(matching: .any)["integrations_bulk_photo_import_link"]
         XCTAssertTrue(importLink.waitForExistence(timeout: 8))
 
-        let importButton = app.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "Import Progress Photos")
-        ).firstMatch
+        let importButton = app.buttons["integrations_bulk_photo_import_link"]
         scrollUntilHittable(importButton, in: app)
         XCTAssertTrue(importButton.waitForExistence(timeout: 5))
         XCTAssertTrue(importButton.isHittable)
@@ -4334,7 +4290,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(integrationsButton.isHittable)
         integrationsButton.tap()
 
-        XCTAssertTrue(app.navigationBars["Integrations"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Connections"].waitForExistence(timeout: 5))
     }
 }
 

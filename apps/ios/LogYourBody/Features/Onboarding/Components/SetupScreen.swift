@@ -281,7 +281,7 @@ struct SetupHeadline: View {
 
 /// Fills slowly and stops short of the end, because nothing reports how far
 /// along a read is. It stands still under Reduce Motion.
-private struct SetupReadingBar: View {
+struct SetupReadingBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fraction: CGFloat = 0.12
 

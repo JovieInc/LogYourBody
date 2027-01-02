@@ -135,7 +135,8 @@ private struct SectionsHarness: View {
             .padding(.horizontal, HomeV2Tokens.Space.inset)
             HomeV2YouSectionHeader(title: "You")
             row("Birthday", "May 4, 1994", strong: true)
-            row("Height", "5' 10\"", strong: true)
+            row("Height", "5′ 10″", strong: true)
+            row("Healthy range", "Male", strong: true)
             HomeV2YouRowContent(title: "Goals") {
                 HStack(spacing: HomeV2Tokens.Space.row) {
                     HomeV2RowValue(value: "175", unit: "lb")

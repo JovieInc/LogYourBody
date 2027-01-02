@@ -9,10 +9,10 @@ import UIKit
 /// Every setting from Settings lives here; changes save as they are made.
 struct HomeV2YouView: View {
     /// Set when the page opens from the plans: no plan, so only the account rows.
-    var isAccountOnly = false
+    let isAccountOnly: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var store = HomeV2YouStore()
+    @State private var store: HomeV2YouStore
     @AppStorage(Constants.preferredMeasurementSystemKey) private var measurementSystem = PreferencesView.defaultMeasurementSystem
     @AppStorage("biometricLockEnabled") private var biometricLockEnabled = false
     @AppStorage(Constants.deletePhotosAfterImportKey) private var deletePhotosAfterImport = false
@@ -20,23 +20,31 @@ struct HomeV2YouView: View {
     @AppStorage(Constants.goalBodyFatPercentageKey) private var bodyFatGoal: Double?
     @AppStorage(Constants.goalFFMIKey) private var ffmiGoal: Double?
 
-    @State private var notes = HomeV2YouNotes()
+    @State private var notes: HomeV2YouNotes
     @State private var showsNameInTitle = false
-    @State private var activeEditor: PreferencesProfileEditor?
-    @State private var editorName = ""
-    @State private var editorDateOfBirth = Date()
-    @State private var editorHeightCm = 170
-    @State private var editorUsesMetricHeight = false
-    @State private var editorHasChanges = false
+    @State private var drawer: HomeV2YouDrawer?
+    /// Runs once the drawer is gone, for what can't open over it.
+    @State private var afterDrawer: (() -> Void)?
+    /// Changes that didn't save, for Try again.
+    @State private var unsaved: [HomeV2YouField: ProfileFieldEdit] = [:]
     @State private var reminderDate = Date()
-    @State private var isUploadingPhoto = false
-    @State private var isRestoringPurchases = false
-    @State private var restoreAlertMessage = ""
-    @State private var showingRestoreAlert = false
+    @State private var isUploadingPhoto: Bool
+    @State private var unsavedPhoto: UIImage?
+    @State private var isRestoringPurchases: Bool
     @State private var showsNotificationsOff = false
-    @State private var showingLogoutConfirmation = false
-    @State private var showingHelp = false
     @State private var showingPaywall = false
+
+    init(
+        isAccountOnly: Bool = false, store: HomeV2YouStore? = nil, notes: HomeV2YouNotes = HomeV2YouNotes(),
+        drawer: HomeV2YouDrawer? = nil, isUploadingPhoto: Bool = false, isRestoring: Bool = false
+    ) {
+        self.isAccountOnly = isAccountOnly
+        _store = State(initialValue: store ?? HomeV2YouStore())
+        _notes = State(initialValue: notes)
+        _drawer = State(initialValue: drawer)
+        _isUploadingPhoto = State(initialValue: isUploadingPhoto)
+        _isRestoringPurchases = State(initialValue: isRestoring)
+    }
 
     private var snapshot: HomeV2YouSnapshot { store.snapshot }
 
@@ -63,7 +71,7 @@ struct HomeV2YouView: View {
                         }
                     }
                     HomeV2SmallButton(title: "Log out", style: .quiet, identifier: "settings_logout_button") {
-                        showingLogoutConfirmation = true
+                        drawer = .logOut
                     }
                     .padding(.horizontal, HomeV2Tokens.Space.inset)
                     .padding(.top, HomeV2YouLayout.sectionTop)
@@ -75,28 +83,16 @@ struct HomeV2YouView: View {
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: HomeV2YouRoute.self) { route in
-            HomeV2YouDestination(route: route) {
-                Task { await store.loadDatedOutcome() }
-            }
+            destination(route)
         }
-        .sheet(item: $activeEditor) { editor in
-            profileEditorSheet(for: editor)
-                .presentationDetents(editor == .height ? [.large] : [.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showingHelp) {
-            BugReportPromptSheet()
-                .environmentObject(BugReportManager.shared)
-        }
+        .sheet(item: $drawer, onDismiss: {
+            afterDrawer?()
+            afterDrawer = nil
+        }, content: drawerView)
         .sheet(isPresented: $showingPaywall) {
             PaywallView()
                 .environmentObject(SubscriptionManager.shared)
         }
-        .modifier(HomeV2YouAlerts(
-            showingRestoreAlert: $showingRestoreAlert,
-            restoreAlertMessage: restoreAlertMessage,
-            showingLogoutConfirmation: $showingLogoutConfirmation
-        ))
         .modifier(HomeV2NotificationsOffDrawer(
             isPresented: $showsNotificationsOff, onAllowed: { reminderBinding.wrappedValue = true }
         ))
@@ -146,30 +142,22 @@ struct HomeV2YouView: View {
     }
 
     private var photo: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            AppPhotosPicker(maxSelectionCount: 1) { assets in
-                await changePhoto(assets.first)
-            } label: {
-                HomeV2YouAvatar(url: snapshot.avatarURL, initials: HomeV2YouPolicy.initials(for: snapshot.name),
-                                isUploading: isUploadingPhoto)
-            }
-            .disabled(isUploadingPhoto)
-            .accessibilityLabel("Change profile photo")
-            .accessibilityValue(notes[.photo]?.text ?? (isUploadingPhoto ? "Uploading" : ""))
-            .accessibilityIdentifier("home_v2_you_photo")
-            if let note = notes[.photo] {
-                HomeV2YouNoteLine(note: note)
-                    .frame(maxWidth: HomeV2YouLayout.photo * 3, alignment: .leading)
-                    .accessibilityHidden(true)
-            }
+        AppPhotosPicker(maxSelectionCount: 1) { assets in
+            await changePhoto(assets.first?.image)
+        } label: {
+            HomeV2YouAvatar(
+                url: snapshot.avatarURL, initials: HomeV2YouPolicy.initials(for: snapshot.name), isUploading: isUploadingPhoto
+            )
         }
+        .disabled(isUploadingPhoto)
+        .accessibilityLabel("Change profile photo")
+        .accessibilityValue(isUploadingPhoto ? HomeV2YouCopy.savingPhoto : "")
+        .accessibilityIdentifier("home_v2_you_photo")
     }
 
     private var identityText: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Button {
-                beginEditor(.fullName)
-            } label: {
+            NavigationLink(value: HomeV2YouRoute.name) {
                 Text(snapshot.name)
                     .font(HomeV2Tokens.Editor.display(size: HomeV2YouLayout.nameSize, weight: .medium, relativeTo: .title))
                     .foregroundStyle(HomeV2Tokens.Colors.ink)
@@ -186,8 +174,8 @@ struct HomeV2YouView: View {
             } action: { shows in
                 showsNameInTitle = shows
             }
-            if !snapshot.email.isEmpty {
-                Text(snapshot.email)
+            if isUploadingPhoto || !snapshot.email.isEmpty {
+                Text(isUploadingPhoto ? HomeV2YouCopy.savingPhoto : snapshot.email)
                     .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
                     .foregroundStyle(HomeV2Tokens.Colors.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -195,6 +183,7 @@ struct HomeV2YouView: View {
             if let note = notes[.name] {
                 HomeV2YouNoteLine(note: note)
                     .accessibilityHidden(true)
+                if unsaved[.name] != nil { saveAgain(.name) }
             }
         }
     }
@@ -205,13 +194,16 @@ struct HomeV2YouView: View {
     private func rowView(_ row: HomeV2YouRow) -> some View {
         switch row {
         case .birthday:
-            profileRow(row, editor: .dateOfBirth, value: snapshot.dateOfBirth.map { ProfileBirthDatePolicy.formatted($0) })
+            profileRow(row, value: snapshot.dateOfBirth.map { ProfileBirthDatePolicy.formatted($0) }) { drawer = .birthday }
         case .height:
-            profileRow(row, editor: .height, value: snapshot.heightCentimeters.flatMap {
-                ProfileSettingsPolicy.storedHeightText($0, useMetric: system == .metric, spaces: true)
-            })
+            heightRow
+        case .healthyRange:
+            profileRow(row, value: snapshot.healthyRange?.rowText) { drawer = .range }
         case .goals:
-            goalsRow
+            HomeV2YouGoalsRow(
+                goals: PreferenceGoalValues(weightKilograms: weightGoalKilograms, bodyFat: bodyFatGoal, ffmi: ffmiGoal),
+                datedOutcome: store.datedOutcome, system: system
+            )
         case .units:
             HomeV2YouUnitsRow(system: Binding(
                 get: { system },
@@ -239,9 +231,11 @@ struct HomeV2YouView: View {
         case .otherConnections:
             linkRow(row, route: .connections, value: HomeV2YouPolicy.countText(snapshot.bodySpecConnected ? 1 : 0))
         case .plan:
-            planRow
+            HomeV2YouPlanRow(snapshot: snapshot) { showingPaywall = true }
         case .restorePurchases:
-            restoreRow
+            HomeV2YouRestoreRow(
+                isRestoring: isRestoringPurchases, note: notes[.row(.restorePurchases)], action: restorePurchases
+            )
         case .importPhotos:
             linkRow(row, route: .importPhotos, value: nil)
         case .scanHistory:
@@ -251,7 +245,7 @@ struct HomeV2YouView: View {
         case .activeSessions:
             linkRow(row, route: .sessions, value: nil)
         case .help:
-            HomeV2YouButtonRow(row: row, action: { showingHelp = true }, trailing: { EmptyView() })
+            linkRow(row, route: .help, value: nil)
         case .legal:
             linkRow(row, route: .legal, value: nil)
         case .deleteAccount:
@@ -260,13 +254,46 @@ struct HomeV2YouView: View {
         }
     }
 
-    private func profileRow(_ row: HomeV2YouRow, editor: PreferencesProfileEditor, value: String?) -> some View {
-        let shown = value ?? HomeV2SettingsCopy.notSet
-        return HomeV2YouButtonRow(row: row, spokenValue: shown, note: notes[.row(row)], action: {
-            beginEditor(editor)
-        }, trailing: {
-            HomeV2YouValue(text: shown, isStrong: value != nil)
-        })
+    @ViewBuilder
+    private func profileRow(_ row: HomeV2YouRow, value: String?, open: @escaping () -> Void) -> some View {
+        if unsaved[.row(row)] != nil {
+            unsavedRow(row)
+        } else {
+            let shown = value ?? HomeV2SettingsCopy.notSet
+            HomeV2YouButtonRow(row: row, spokenValue: shown, note: notes[.row(row)], action: open, trailing: {
+                HomeV2YouValue(text: shown, isStrong: value != nil)
+            })
+        }
+    }
+
+    @ViewBuilder private var heightRow: some View {
+        if unsaved[.row(.height)] != nil {
+            unsavedRow(.height)
+        } else {
+            let value = snapshot.heightCentimeters.flatMap { HomeV2YouPolicy.heightText($0, system: system) }
+            let shown = value ?? HomeV2SettingsCopy.notSet
+            NavigationLink(value: HomeV2YouRoute.height) {
+                HomeV2YouRowContent(title: HomeV2YouRow.height.title, note: notes[.row(.height)]) {
+                    HomeV2YouValue(text: shown, isStrong: value != nil)
+                }
+            }
+            .buttonStyle(.plain)
+            .homeV2YouRowAccessibility(title: HomeV2YouRow.height.title, value: shown, note: notes[.row(.height)])
+            .accessibilityIdentifier(HomeV2YouRow.height.identifier)
+        }
+    }
+
+    /// What was typed stays under the name until it is saved.
+    private func unsavedRow(_ row: HomeV2YouRow) -> some View {
+        HomeV2YouRowContent(title: row.title, note: notes[.row(row)]) { saveAgain(.row(row)) }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(row.identifier)
+    }
+
+    private func saveAgain(_ field: HomeV2YouField) -> some View {
+        HomeV2SmallButton(title: HomeV2YouPageCopy.tryAgain, style: .quiet, identifier: "home_v2_you_save_again") {
+            if let edit = unsaved[field] { saveProfile(edit, field: field) }
+        }
     }
 
     private func linkRow(_ row: HomeV2YouRow, route: HomeV2YouRoute, value: String?) -> some View {
@@ -276,118 +303,99 @@ struct HomeV2YouView: View {
             }
         }
     }
+}
 
-    private var goalsRow: some View {
-        let summary = HomeV2YouPolicy.goalSummary(
-            datedOutcome: store.datedOutcome,
-            weightGoalKilograms: weightGoalKilograms,
-            bodyFatGoal: bodyFatGoal,
-            ffmiGoal: ffmiGoal,
-            system: system
-        )
-        let spokenDate = summary.date.map {
-            HomeV2DateTileText.parts(for: $0, calendar: HomeV2YouPolicy.outcomeDateCalendar).spoken
-        }
-        return HomeV2YouLinkRow(
-            row: .goals, route: .goals, spokenValue: [summary.text, spokenDate].compactMap { $0 }.joined(separator: ", by ")
-        ) {
-            HStack(spacing: HomeV2Tokens.Space.row) {
-                HomeV2RowValue(value: summary.value, unit: summary.unit)
-                if let date = summary.date {
-                    HomeV2DateTile(date: date, calendar: HomeV2YouPolicy.outcomeDateCalendar)
-                }
-            }
-        }
-    }
+// MARK: - Pages and drawers
 
-    private var planRow: some View {
-        let detail = HomeV2YouPolicy.planDetail(
-            isSubscribed: snapshot.isSubscribed, isTrial: snapshot.isTrial,
-            willRenew: snapshot.willRenew, expiration: snapshot.expiration
-        )
-        let title = HomeV2YouPolicy.planTitle(isSubscribed: snapshot.isSubscribed)
-        return Group {
-            if snapshot.isSubscribed {
-                NavigationLink(value: HomeV2YouRoute.plan) {
-                    HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
-                }
-            } else {
-                Button {
-                    showingPaywall = true
-                } label: {
-                    HomeV2YouRowContent(title: title, showsChevron: true) { planValue(detail) }
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .homeV2YouRowAccessibility(title: "\(HomeV2YouRow.plan.title), \(title)", value: detail, note: nil)
-        .accessibilityIdentifier(HomeV2YouRow.plan.identifier)
-    }
-
+private extension HomeV2YouView {
     @ViewBuilder
-    private func planValue(_ detail: String?) -> some View {
-        if let detail { HomeV2YouValue(text: detail) }
-    }
-
-    private var restoreRow: some View {
-        HomeV2YouButtonRow(
-            row: .restorePurchases,
-            spokenValue: isRestoringPurchases ? "In progress" : nil,
-            note: notes[.row(.restorePurchases)],
-            action: restorePurchases
-        ) {
-            if isRestoringPurchases {
-                ProgressView()
+    func destination(_ route: HomeV2YouRoute) -> some View {
+        switch route {
+        case .name:
+            HomeV2YouNamePage(name: AuthManager.shared.currentUser?.profile?.fullName ?? AuthManager.shared.currentUser?.name ?? "") {
+                saveProfile(.fullName($0), field: .name)
             }
-        }
-        .disabled(isRestoringPurchases)
-        .accessibilityHint("Attempts to restore your active subscription.")
-    }
-
-    @ViewBuilder
-    private func profileEditorSheet(for editor: PreferencesProfileEditor) -> some View {
-        switch editor {
-        case .fullName:
-            ProfileNameEditorSheet(name: $editorName, hasChanges: $editorHasChanges, onCommit: {
-                saveProfile(.fullName(editorName.trimmingCharacters(in: .whitespacesAndNewlines)), field: .name)
-            })
-        case .dateOfBirth:
-            DatePickerSheet(date: $editorDateOfBirth, hasChanges: $editorHasChanges, onCommit: {
-                saveProfile(.dateOfBirth(editorDateOfBirth), field: .row(.birthday))
-            })
         case .height:
-            ProfileHeightPickerSheet(
-                heightCm: $editorHeightCm, useMetric: $editorUsesMetricHeight, hasChanges: $editorHasChanges, onCommit: {
-                    saveProfile(.height(centimeters: editorHeightCm, usesMetric: editorUsesMetricHeight), field: .row(.height))
-                }
+            HomeV2YouHeightPage(
+                centimeters: snapshot.heightCentimeters, unit: system == .metric ? .centimeters : .inches
+            ) { entry in
+                guard let centimeters = entry.centimeters else { return }
+                saveProfile(
+                    .height(centimeters: Int(centimeters.rounded()), usesMetric: entry.unit == .centimeters), field: .row(.height)
+                )
+            }
+        default:
+            HomeV2YouDestination(route: route) {
+                Task { await store.loadGoals() }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func drawerView(_ drawer: HomeV2YouDrawer) -> some View {
+        switch drawer {
+        case .birthday:
+            HomeV2YouBirthdayDrawer(date: snapshot.dateOfBirth ?? HomeV2YouPolicy.birthdayStart(), onSave: {
+                self.drawer = nil
+                saveProfile(.dateOfBirth($0), field: .row(.birthday))
+            }, onCancel: { self.drawer = nil })
+        case .range:
+            HomeV2YouRangeDrawer(choice: snapshot.healthyRange ?? .noRange) {
+                self.drawer = nil
+                saveProfile(.healthyRange($0), field: .row(.healthyRange))
+            }
+        case .photoFailed:
+            notice(
+                HomeV2YouCopy.photoTitle, HomeV2YouPageCopy.checkConnection, main: HomeV2YouPageCopy.tryAgain,
+                quiet: HomeV2YouCopy.keepOldPhoto
+            ) { Task { await changePhoto(unsavedPhoto) } }
+        case .restore(let problem):
+            notice(problem.title, problem.detail, main: problem.fixTitle, quiet: HomeV2YouPageCopy.notNow) {
+                if problem.fix == .seePlans { showingPaywall = true } else { restorePurchases() }
+            }
+        case .logOut:
+            SetupDrawer(
+                title: HomeV2YouCopy.logOutTitle,
+                detail: RealtimeSyncManager.shared.pendingSyncCount > 0 ? HomeV2YouCopy.logOutWaiting : HomeV2YouCopy.logOutSaved,
+                main: SetupAction(title: HomeV2YouCopy.logOut, identifier: "settings_logout_confirm") {
+                    self.drawer = nil
+                    Task { await AuthManager.shared.logout() }
+                },
+                quiet: SetupAction(title: HomeV2YouCopy.stay, identifier: "settings_logout_cancel") { self.drawer = nil }
             )
         }
+    }
+
+    /// The main button acts once the drawer is gone.
+    func notice(
+        _ title: String, _ detail: String, main: String, quiet: String, action: @escaping () -> Void
+    ) -> some View {
+        SetupDrawer(
+            title: title, detail: detail,
+            main: SetupAction(title: main, identifier: "home_v2_you_drawer_main") {
+                afterDrawer = action
+                drawer = nil
+            },
+            quiet: SetupAction(title: quiet, identifier: "home_v2_you_drawer_quiet") { drawer = nil }
+        )
     }
 }
 
 // MARK: - Saving
 
 private extension HomeV2YouView {
-    func beginEditor(_ editor: PreferencesProfileEditor) {
-        let user = AuthManager.shared.currentUser
-        editorName = user?.profile?.fullName ?? user?.name ?? ""
-        editorDateOfBirth = user?.profile?.dateOfBirth ?? Date()
-        editorHeightCm = ProfileSettingsPolicy.heightEditorSeed(user?.profile?.height)
-        editorUsesMetricHeight = user?.profile?.heightUnit == "cm"
-        editorHasChanges = false
-        activeEditor = editor
-    }
-
     func saveProfile(_ edit: ProfileFieldEdit, field: HomeV2YouField) {
-        if case .fullName(let name) = edit, name.isEmpty { return }
+        let typed = HomeV2YouPolicy.typedText(edit)
         guard let save = ProfileFieldSaver.save(edit, authManager: AuthManager.shared, showsQueuedChange: true) else {
-            notes.set(HomeV2YouPolicy.profileNote(for: nil), for: field)
+            unsaved[field] = edit
+            notes.set(HomeV2YouPolicy.profileNote(for: nil, typed: typed), for: field)
             return
         }
+        unsaved[field] = nil
         notes.set(nil, for: field)
         Task { @MainActor in
             let outcome = await save.value
-            notes.set(HomeV2YouPolicy.profileNote(for: outcome), for: field)
+            notes.set(HomeV2YouPolicy.profileNote(for: outcome, typed: typed), for: field)
         }
     }
 
@@ -425,59 +433,36 @@ private extension HomeV2YouView {
         }
     }
 
-    func changePhoto(_ asset: AppPhotoAsset?) async {
-        guard let asset else { return }
+    func changePhoto(_ image: UIImage?) async {
+        guard let image else { return }
+        unsavedPhoto = image
         isUploadingPhoto = true
         defer { isUploadingPhoto = false }
-        let newURL = try? await AuthManager.shared.uploadProfilePicture(asset.image)
-        notes.set(newURL == nil ? .couldNotUpload : nil, for: .photo)
+        if await HomeV2YouPhotoSaver.save(image) {
+            unsavedPhoto = nil
+        } else {
+            drawer = .photoFailed
+        }
         store.refresh()
     }
 
     func restorePurchases() {
         guard !isRestoringPurchases else { return }
         isRestoringPurchases = true
+        notes.set(nil, for: .row(.restorePurchases))
         HapticManager.shared.selection()
         Task { @MainActor in
-            let success = await SubscriptionManager.shared.restorePurchases()
+            let billing = SubscriptionManager.shared
+            let isRestored = await billing.restorePurchases()
             isRestoringPurchases = false
-            let message = success
-                ? "Your subscription has been restored"
-                : (SubscriptionManager.shared.errorMessage ?? "No active subscription found")
-            restoreAlertMessage = message
-            notes.set(success ? nil : .message(message), for: .row(.restorePurchases))
-            showingRestoreAlert = true
+            if isRestored {
+                notes.set(.message(HomeV2YouCopy.restored), for: .row(.restorePurchases))
+            } else {
+                drawer = .restore(billing.billingProblem ?? .restoreOffline)
+                billing.errorMessage = nil
+            }
             store.refresh()
         }
-    }
-}
-
-/// The page's alerts, with the ids and words Settings used.
-private struct HomeV2YouAlerts: ViewModifier {
-    @Binding var showingRestoreAlert: Bool
-    let restoreAlertMessage: String
-    @Binding var showingLogoutConfirmation: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .alert("Restore Purchases", isPresented: $showingRestoreAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(restoreAlertMessage)
-                    .accessibilityIdentifier("home_v2_subscription_restore_message")
-            }
-            .alert("Log out of LogYourBody?", isPresented: $showingLogoutConfirmation) {
-                Button("Log Out", role: .destructive) {
-                    Task {
-                        await AuthManager.shared.logout()
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("settings_logout_confirm")
-                Button("Cancel", role: .cancel) {}
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("settings_logout_cancel")
-            }
     }
 }
 

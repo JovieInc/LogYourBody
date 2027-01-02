@@ -211,7 +211,7 @@ struct LoginView: View {
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
         .sheet(item: $legalDocument) { document in
-            NavigationStack { LegalDocumentView(documentType: document) }
+            LegalDocumentView(documentType: document, leave: .close("legal_document_close"))
         }
         .onAppear { AppServicePorts.analyticsTracker.track(event: "login_view") }
         .worldClassScreen(.signIn)

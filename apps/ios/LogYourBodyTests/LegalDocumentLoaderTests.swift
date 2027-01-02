@@ -6,14 +6,10 @@ final class LegalDocumentLoaderTests: XCTestCase {
 
     func testEveryAdvertisedDocumentShipsNonEmptyInAppBundle() {
         for documentType in DocumentType.allCases {
-            let content = LegalDocumentLoader.loadMarkdown(for: documentType, in: .main)
+            let content = LegalDocumentLoader.loadMarkdown(for: documentType, in: .main) ?? ""
             XCTAssertFalse(
                 content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                 "\(documentType.filename) must ship non-empty markdown"
-            )
-            XCTAssertFalse(
-                content.contains("couldn't load"),
-                "\(documentType.filename) served the embedded fallback; the real document is missing from the app bundle"
             )
         }
     }
@@ -21,7 +17,7 @@ final class LegalDocumentLoaderTests: XCTestCase {
     func testEachDocumentTypeMapsToDistinctContent() {
         var seen: Set<String> = []
         for documentType in DocumentType.allCases {
-            let content = LegalDocumentLoader.loadMarkdown(for: documentType, in: .main)
+            let content = LegalDocumentLoader.loadMarkdown(for: documentType, in: .main) ?? ""
             XCTAssertTrue(
                 seen.insert(content).inserted,
                 "\(documentType) serves the same content as another document"
@@ -30,23 +26,13 @@ final class LegalDocumentLoaderTests: XCTestCase {
         XCTAssertEqual(seen.count, DocumentType.allCases.count)
     }
 
-    func testFallbackServesEmbeddedCopyWhenBundleLacksDocument() {
-        let bundleWithoutLegalDocs = Bundle(for: BundleToken.self)
+    /// The page says so and points to the site. It never shows words that aren't the document's.
+    func testAMissingDocumentIsNothingRatherThanMadeUpWords() {
         for documentType in DocumentType.allCases {
-            let content = LegalDocumentLoader.loadMarkdown(for: documentType, in: bundleWithoutLegalDocs)
-            XCTAssertTrue(
-                content.contains("couldn't load"),
-                "\(documentType) fallback should explain the document could not load"
-            )
-            XCTAssertTrue(
-                content.contains(documentType.title),
-                "\(documentType) fallback should keep the document title"
-            )
-            XCTAssertTrue(
-                content.contains(ProductRegistry.supportEmail),
-                "\(documentType) fallback should point at support"
-            )
+            XCTAssertNil(LegalDocumentLoader.loadMarkdown(for: documentType, in: Bundle(for: BundleToken.self)))
         }
+        XCTAssertEqual(DocumentType.terms.siteURL?.path, "/terms")
+        XCTAssertEqual(DocumentType.privacy.siteURL?.path, "/privacy")
     }
 }
 

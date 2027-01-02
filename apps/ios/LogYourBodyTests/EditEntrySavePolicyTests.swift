@@ -81,7 +81,7 @@ final class EditEntrySavePolicyTests: XCTestCase {
         )
         XCTAssertEqual(
             NativeSheetPresentationPolicy.detents(for: .bugReportPrompt),
-            [.medium]
+            [.large]
         )
         XCTAssertTrue(NativeSheetPresentationPolicy.detents(for: .bugReportForm).isEmpty)
         XCTAssertTrue(NativeSheetPresentationPolicy.usesNativeNavigationChrome(.bugReportForm))

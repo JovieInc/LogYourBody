@@ -29,9 +29,20 @@ final class AccountDeletionConfirmationPolicyTests: XCTestCase {
     }
 
     func testValidationMessageShownForNonMatchingInput() {
+        XCTAssertEqual(AccountDeletionConfirmationPolicy.validationMessage(for: "dele"), "Use capitals: DELETE")
+        XCTAssertEqual(AccountDeletionConfirmationPolicy.validationMessage(for: "Delete"), "Use capitals: DELETE")
+        XCTAssertEqual(AccountDeletionConfirmationPolicy.validationMessage(for: "remove"), "Type DELETE to go on")
+        XCTAssertNil(AccountDeletionConfirmationPolicy.validationMessage(for: "DELET"), "Still typing says nothing")
+    }
+
+    func testTheWordsNameWhatGoesAndOnlyMentionAPlanThereIs() {
+        let counts = LoggedCounts(days: 214, photos: 38)
+        XCTAssertEqual(DeleteAccountCopy.headline(counts), "This deletes 214 days and 38 photos")
+        XCTAssertEqual(DeleteAccountCopy.headline(nil), "This deletes your account")
         XCTAssertEqual(
-            AccountDeletionConfirmationPolicy.validationMessage(for: "dele"),
-            "Type DELETE exactly to enable account deletion."
+            DeleteAccountCopy.lastDetail(counts, hasPlan: true),
+            "214 days and 38 photos go for good. Your plan keeps renewing until you cancel it in the App Store."
         )
+        XCTAssertEqual(DeleteAccountCopy.lastDetail(LoggedCounts(days: 0, photos: 0), hasPlan: false), "Your account goes for good.")
     }
 }

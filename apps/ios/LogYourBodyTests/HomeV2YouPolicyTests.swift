@@ -23,7 +23,7 @@ final class HomeV2YouPolicyTests: XCTestCase {
             HomeV2YouPolicy.rows(in: section, availability: all).map(\.title)
         }
         XCTAssertEqual(titles, [
-            ["Birthday", "Height", "Goals"],
+            ["Birthday", "Height", "Healthy range", "Goals"],
             ["Units", "Weigh-in reminder", "Face ID lock", "Apple Health", "Other connections"],
             ["Plan", "Restore purchases"],
             ["Bring in old photos", "Scan history", "Export everything", "Remove from Photos after import"],
@@ -76,7 +76,9 @@ final class HomeV2YouPolicyTests: XCTestCase {
     }
 
     func testChevronsMatchTheDrawing() {
-        let withoutChevron: Set<HomeV2YouRow> = [.birthday, .height, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos]
+        let withoutChevron: Set<HomeV2YouRow> = [
+            .birthday, .height, .healthyRange, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos
+        ]
         for row in HomeV2YouRow.allCases {
             XCTAssertEqual(row.showsChevron, !withoutChevron.contains(row), row.rawValue)
         }
@@ -161,22 +163,22 @@ final class HomeV2YouPolicyTests: XCTestCase {
     }
 
     func testProfileFieldsQueuedForSyncAreNotFailures() {
-        XCTAssertNil(HomeV2YouPolicy.profileNote(for: .synced))
-        XCTAssertEqual(HomeV2YouPolicy.profileNote(for: .queued), .savedOnDevice)
-        XCTAssertFalse(HomeV2YouRowNote.savedOnDevice.isFailure)
-        XCTAssertEqual(HomeV2YouPolicy.profileNote(for: nil), .couldNotSave)
-        XCTAssertTrue(HomeV2YouRowNote.couldNotSave.isFailure)
+        XCTAssertNil(HomeV2YouPolicy.profileNote(for: .synced, typed: "Alex"))
+        XCTAssertEqual(HomeV2YouPolicy.profileNote(for: .queued, typed: "Alex"), .savedOnDevice)
+        XCTAssertEqual(HomeV2YouRowNote.savedOnDevice.text, "Saved on this iPhone for now")
+        let typed = HomeV2YouPolicy.typedText(.height(centimeters: 178, usesMetric: true))
+        XCTAssertEqual(HomeV2YouPolicy.profileNote(for: nil, typed: typed)?.text, "178 cm isn’t saved yet")
     }
 
     func testNotesBelongToOneRowEach() {
         var notes = HomeV2YouNotes()
         notes.set(.couldNotSave, for: .row(.dailyWeighIn))
-        notes.set(.couldNotUpload, for: .photo)
+        notes.set(.savedOnDevice, for: .name)
         XCTAssertEqual(notes[.row(.dailyWeighIn)], .couldNotSave)
         XCTAssertNil(notes[.row(.birthday)])
         notes.set(nil, for: .row(.dailyWeighIn))
         XCTAssertNil(notes[.row(.dailyWeighIn)])
-        XCTAssertEqual(notes[.photo], .couldNotUpload)
+        XCTAssertEqual(notes[.name], .savedOnDevice)
     }
 
     func testTheNameMovesIntoTheTitleOnceItScrollsAway() {

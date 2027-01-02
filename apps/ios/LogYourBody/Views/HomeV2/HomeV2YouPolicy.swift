@@ -28,6 +28,7 @@ enum HomeV2YouSection: String, CaseIterable, Identifiable {
 enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
     case birthday
     case height
+    case healthyRange
     case goals
     case units
     case dailyWeighIn
@@ -52,6 +53,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .birthday: "Birthday"
         case .height: "Height"
+        case .healthyRange: "Healthy range"
         case .goals: "Goals"
         case .units: "Units"
         case .dailyWeighIn: "Weigh-in reminder"
@@ -77,6 +79,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .birthday: SettingsSurfacePolicy.profileDateOfBirthRowIdentifier
         case .height: SettingsSurfacePolicy.profileHeightRowIdentifier
+        case .healthyRange: "home_v2_you_range"
         case .goals: "settings_tracking_link"
         case .units: "home_v2_settings_units"
         case .dailyWeighIn: "settings_daily_weigh_in_reminder_toggle"
@@ -100,7 +103,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
     /// Rows that open another page or sheet show a chevron, as drawn.
     var showsChevron: Bool {
         switch self {
-        case .birthday, .height, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos:
+        case .birthday, .height, .healthyRange, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos:
             false
         case .actionButton, .appleHealth, .otherConnections, .plan, .restorePurchases, .importPhotos, .scanHistory,
              .export, .activeSessions, .help, .legal, .deleteAccount:
@@ -134,28 +137,26 @@ struct HomeV2YouGoalSummary: Equatable {
     }
 }
 
-/// A short line under a row after a save did not go through.
+/// A short line under a row whose change isn't saved everywhere yet.
 enum HomeV2YouRowNote: Equatable {
     case couldNotSave
     case savedOnDevice
-    case couldNotUpload
+    /// What was typed and isn't saved.
+    case notSaved(String)
     case message(String)
 
     var text: String {
         switch self {
         case .couldNotSave: "Couldn’t save. Try again."
-        case .savedOnDevice: "Saved on this iPhone. It syncs when you’re online."
-        case .couldNotUpload: "Couldn’t upload. Try again."
+        case .savedOnDevice: "Saved on this iPhone for now"
+        case .notSaved(let value): "\(value) isn’t saved yet"
         case .message(let text): text
         }
     }
-
-    var isFailure: Bool { self != .savedOnDevice }
 }
 
 /// The things on the page whose save can fail, each with its own note.
 enum HomeV2YouField: Hashable {
-    case photo
     case name
     case row(HomeV2YouRow)
 }
@@ -196,7 +197,7 @@ enum HomeV2YouPolicy {
     private static func allRows(in section: HomeV2YouSection, availability: HomeV2YouAvailability) -> [HomeV2YouRow] {
         switch section {
         case .you:
-            return [.birthday, .height, .goals]
+            return [.birthday, .height, .healthyRange, .goals]
         case .app:
             let rows: [HomeV2YouRow] = [.units, .dailyWeighIn, .actionButton, .faceID, .appleHealth, .otherConnections]
             return availability.showsActionButton ? rows : rows.filter { $0 != .actionButton }
@@ -225,12 +226,35 @@ enum HomeV2YouPolicy {
     /// Profile fields are saved on the device and queued for sync before the
     /// account call, so a failed call is not a lost change. Only a save with no
     /// signed-in account is a failure.
-    static func profileNote(for outcome: ProfileFieldSaver.Outcome?) -> HomeV2YouRowNote? {
+    static func profileNote(for outcome: ProfileFieldSaver.Outcome?, typed: String) -> HomeV2YouRowNote? {
         switch outcome {
         case .synced: nil
         case .queued: .savedOnDevice
-        case nil: .couldNotSave
+        case nil: .notSaved(typed)
         }
+    }
+
+    /// What was typed, for the line that says it isn't saved.
+    static func typedText(_ edit: ProfileFieldEdit) -> String {
+        switch edit {
+        case .fullName(let name): name
+        case .dateOfBirth(let date): ProfileBirthDatePolicy.formatted(date)
+        case let .height(centimeters, usesMetric):
+            heightText(Double(centimeters), system: usesMetric ? .metric : .imperial) ?? "Height"
+        case .healthyRange(let choice): choice.rowText
+        }
+    }
+
+    /// "5′ 10″" or "178 cm", the way the height page shows it.
+    static func heightText(_ centimeters: Double, system: MeasurementSystem) -> String? {
+        let entry = SetupHeightEntry(unit: system == .metric ? .centimeters : .inches, centimeters: centimeters)
+        guard !entry.text.isEmpty else { return nil }
+        return system == .metric ? "\(entry.text) cm" : entry.text
+    }
+
+    /// Where the birthday wheel starts when there is no birthday yet.
+    static func birthdayStart(now: Date = Date()) -> Date {
+        ProfileBirthDatePolicy.calendar.date(byAdding: .year, value: -30, to: ProfileBirthDatePolicy.today(now: now)) ?? now
     }
 
     /// The header title shows the name once the name has scrolled under it:

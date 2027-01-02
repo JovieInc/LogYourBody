@@ -136,13 +136,20 @@ final class BugReportManagerTests: XCTestCase {
         XCTAssertEqual(manager.includeScreenshot, manager.screenshotData != nil)
     }
 
-    func testPromptTransitionsToFormAndCancelDismissesBoth() {
+    func testAPickedScreenshotIsIncludedAndGoneAfterSending() {
+        manager.includeScreenshot = false
+        manager.attach(screenshot: Data([1]))
+        XCTAssertEqual(manager.screenshotData, Data([1]))
+        XCTAssertTrue(manager.includeScreenshot)
+
+        manager.message = "the chart jumps"
+        manager.submit()
+        XCTAssertNil(manager.screenshotData)
+    }
+
+    func testCancelDismissesThePromptAndTheForm() {
         manager.isPromptPresented = true
-
-        manager.presentFormFromPrompt()
-
-        XCTAssertFalse(manager.isPromptPresented)
-        XCTAssertTrue(manager.isFormPresented)
+        manager.isFormPresented = true
 
         manager.cancel()
 

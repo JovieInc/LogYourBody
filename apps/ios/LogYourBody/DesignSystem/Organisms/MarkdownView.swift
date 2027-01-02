@@ -88,64 +88,43 @@ struct MarkdownSectionView: View {
     var body: some View {
         switch section.type {
         case .h1:
-            DSText(
-                section.content,
-                style: .largeTitle,
-                weight: .bold,
-                color: .appText
-            )
-            .padding(.top, 20)
-            .padding(.bottom, 12)
-
+            heading(size: SetupLayout.questionSize, relativeTo: .title)
+                .padding(.top, SetupLayout.questionTop)
         case .h2:
-            DSText(
-                section.content,
-                style: .title2,
-                weight: .semibold,
-                color: .appText
-            )
-            .padding(.top, 16)
-            .padding(.bottom, 8)
-
+            heading(size: HomeV2Tokens.TypeSize.sheetTitle, relativeTo: .title2)
+                .padding(.top, HomeV2Tokens.Space.inset)
         case .h3:
-            DSText(
-                section.content,
-                style: .headline,
-                weight: .medium,
-                color: .appText
-            )
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-
+            heading(size: HomeV2Tokens.TypeSize.lead, relativeTo: .headline)
+                .padding(.top, HomeV2Tokens.Space.tight)
         case .paragraph:
-            Text(parseInlineMarkdown(section.content))
-                .font(.body)
-                .foregroundColor(.appTextSecondary)
-                .lineSpacing(4)
-
+            words(Text(parseInlineMarkdown(section.content)))
         case .bold:
-            DSText(
-                section.content,
-                style: .body,
-                weight: .semibold,
-                color: .appText
-            )
-
+            words(Text(section.content).fontWeight(.medium))
         case .bulletPoint:
-            HStack(alignment: .top, spacing: 8) {
-                DSText("•", style: .body, color: .appTextSecondary)
-                Text(parseInlineMarkdown(section.content))
-                    .font(.body)
-                    .foregroundColor(.appTextSecondary)
-                    .lineSpacing(4)
-                Spacer()
+            HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.row) {
+                words(Text("•")).accessibilityHidden(true)
+                words(Text(parseInlineMarkdown(section.content)))
             }
-            .padding(.leading, 16)
-
         case .divider:
-            DSDivider()
-                .padding(.vertical, 20)
+            EmptyView()
         }
+    }
+
+    private func heading(size: CGFloat, relativeTo style: Font.TextStyle) -> some View {
+        Text(section.content)
+            .font(HomeV2Tokens.Editor.display(size: size, weight: .medium, relativeTo: style))
+            .kerning(-size * 0.02)
+            .foregroundStyle(HomeV2Tokens.Colors.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func words(_ text: Text) -> some View {
+        text
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .lineSpacing(HomeV2Tokens.Space.tight / 2)
+            .foregroundStyle(HomeV2Tokens.Colors.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func parseInlineMarkdown(_ text: String) -> AttributedString {

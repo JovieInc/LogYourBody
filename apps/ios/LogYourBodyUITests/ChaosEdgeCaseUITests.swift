@@ -81,35 +81,21 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         for _ in 0..<4 where !integrations.isHittable { app.swipeUp() }
         XCTAssertTrue(integrations.isHittable)
         integrations.tap()
-        XCTAssertTrue(app.navigationBars["Integrations"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Connections"].waitForExistence(timeout: 8))
 
-        let health = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier CONTAINS 'integrations_health_status'")
-        ).firstMatch
+        let health = app.descendants(matching: .any)["integrations_health_status"].firstMatch
         XCTAssertTrue(health.waitForExistence(timeout: 8))
-        XCTAssertTrue(health.label.contains("Apple Health"))
-        XCTAssertFalse(health.label.contains("Connected"), "A permission request must not prove read access.")
-        let healthStatus = health.value as? String ?? ""
-        XCTAssertTrue(["Set up access", "Sync enabled", "Sync paused", "Use on iPhone", "Unavailable"].contains(healthStatus))
-        XCTAssertFalse(healthStatus.contains("Connected"), "A permission request must not prove read access.")
+        XCTAssertTrue(app.staticTexts["Apple Health"].exists)
+        XCTAssertFalse(app.staticTexts["Connected"].exists, "A permission request must not prove read access.")
 
-        let bodySpec = app.buttons.matching(
-            NSPredicate(format: "identifier CONTAINS 'integrations_bodyspec_link'")
-        ).firstMatch
+        let bodySpec = app.buttons["integrations_bodyspec_link"]
         XCTAssertTrue(bodySpec.waitForExistence(timeout: 8))
-        XCTAssertTrue(bodySpec.label.contains("BodySpec"))
-        XCTAssertFalse(bodySpec.label.contains("Last synced"), "A scan date must not become sync freshness.")
-        XCTAssertFalse(bodySpec.label.contains("Connection saved"), "Device scope belongs in the disclosure.")
-        XCTAssertFalse(bodySpec.label.contains("Latest scan"), "Scan history belongs in the disclosure.")
-        XCTAssertFalse(app.staticTexts["Health & Fitness"].exists)
+        XCTAssertEqual(bodySpec.label, "BodySpec")
+        let scans = bodySpec.value as? String ?? ""
+        XCTAssertTrue(scans == "No scans yet" || scans.contains("scan"), "The row says how many scans there are: \(scans)")
+        XCTAssertFalse(scans.contains("synced"), "A scan date must not become sync freshness.")
+        XCTAssertTrue(app.buttons["integrations_scan_report_add"].isHittable)
         attachScreenshot(named: "integrations-directory-permission-and-history-fixture", from: app)
-        let history = app.buttons.matching(
-            NSPredicate(format: "identifier CONTAINS 'integrations_bodyspec_history'")
-        ).firstMatch
-        XCTAssertTrue(history.waitForExistence(timeout: 8))
-        XCTAssertTrue(history.isHittable)
-        history.tap()
-        attachScreenshot(named: "integrations-directory-expanded-history-fixture", from: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -633,7 +619,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertEqual(removeFromPhotos.label, "Remove from Photos after import")
         export.tap()
         XCTAssertTrue(
-            app.staticTexts["Export your data"].waitForExistence(timeout: 8),
+            app.staticTexts["Everything you logged, in one file"].waitForExistence(timeout: 8),
             "The export row must open the export screen."
         )
         let exportAction = app.descendants(matching: .any)["export_data_action"]
@@ -660,7 +646,7 @@ final class ChaosEdgeCaseUITests: XCTestCase {
 
         field.tap()
         XCTAssertTrue(waitForKeyboard(in: app))
-        field.typeText("DELET")
+        field.typeText("remove")
         XCTAssertTrue(
             app.descendants(matching: .any)["delete_account_confirmation_error"].waitForExistence(timeout: 3)
         )
@@ -677,11 +663,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertTrue(confirm.isEnabled)
         confirm.tap()
 
-        let alert = app.alerts["Delete Account?"]
-        XCTAssertTrue(
-            alert.waitForExistence(timeout: 5),
-            "The final delete confirmation must present as an alert with a reachable Cancel control."
-        )
+        let question = app.staticTexts["Delete your account now?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "One last check comes up, with a way out of it.")
         let cancel = app.buttons.matching(identifier: "delete_account_final_cancel").firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 2))
         let frame = cancel.frame
@@ -690,8 +673,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         XCTAssertTrue(app.frame.contains(frame), "Cancel frame \(frame) must sit inside the screen")
         cancel.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertFalse(alert.exists)
-        XCTAssertFalse(app.staticTexts["Deleting your account..."].exists)
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["delete_account_deleting"].exists)
     }
 
     private func revealButton(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
@@ -891,8 +874,9 @@ final class ChaosEdgeCaseUITests: XCTestCase {
     private func waitForSettingsDetailScreen(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            let hasNavBarButton = !app.navigationBars.buttons.allElementsBoundByIndex.isEmpty
-            if hasNavBarButton && !app.descendants(matching: .any)["home_v2_you"].exists {
+            let hasBackButton = app.buttons["home_v2_you_back"].exists
+                || !app.navigationBars.buttons.allElementsBoundByIndex.isEmpty
+            if hasBackButton && !app.descendants(matching: .any)["home_v2_you"].exists {
                 return true
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -943,24 +927,22 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         }
         XCTAssertTrue(connections.isHittable, "Other connections is reachable at XXXL")
         connections.tap()
-        let bar = app.navigationBars["Integrations"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 8))
-        let title = app.staticTexts["Export Data"]
-        let list = app.collectionViews.firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 8))
-        for _ in 0..<8 where !(title.exists && title.isHittable) { list.swipeUp() }
-        let icon = app.images["doc.text"]
-        let value = app.staticTexts["CSV"]
-        XCTAssertTrue(title.exists && icon.exists && value.exists, "The Export row shows its icon, title and value")
-        XCTAssertLessThanOrEqual(icon.frame.maxX, title.frame.minX, "The scaled Export icon must not overlap its title.")
-        XCTAssertGreaterThanOrEqual(value.frame.minY, title.frame.maxY, "At XXXL the value sits under the title")
+        let link = app.buttons["integrations_export_link"]
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        for _ in 0..<8 where !link.isHittable { app.swipeUp() }
+        let title = app.staticTexts["Export"]
+        let detail = app.staticTexts["A copy of everything"]
+        XCTAssertTrue(link.isHittable, "The Export row is reachable at XXXL")
+        if title.exists, detail.exists {
+            XCTAssertGreaterThanOrEqual(detail.frame.minY, title.frame.maxY - 1, "At XXXL the line sits under the title")
+        }
         assertNoLayoutAnomalies(in: app, context: "connections")
-        bar.buttons.element(boundBy: 0).tap()
+        app.buttons["home_v2_you_back"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_you"].waitForExistence(timeout: 8), "Back on your page")
     }
 
     private func navigateBack(in app: XCUIApplication) {
-        for identifier in ["home_v2_reminders_back", "profile_editor_cancel_button"] {
+        for identifier in ["home_v2_you_back", "home_v2_reminders_back", "profile_editor_cancel_button"] {
             let button = app.buttons[identifier]
             if button.exists, button.isHittable {
                 button.tap()

@@ -13,179 +13,169 @@ enum AccountDeletionConfirmationPolicy {
         text == confirmationPhrase
     }
 
-    /// Guidance shown once the user has typed something that does not match the phrase.
+    /// What to change once something other than the phrase is typed. A word on
+    /// its way there says nothing.
     static func validationMessage(for text: String) -> String? {
-        guard !text.isEmpty, !isValidConfirmation(text) else { return nil }
-        return "Type \(confirmationPhrase) exactly to enable account deletion."
+        guard !confirmationPhrase.hasPrefix(text), !text.isEmpty else { return nil }
+        return confirmationPhrase.hasPrefix(text.uppercased())
+            ? "Use capitals: \(confirmationPhrase)"
+            : "Type \(confirmationPhrase) to go on"
     }
 }
 
+enum DeleteAccountCopy {
+    static let title = "Delete account"
+    static let detail = "It can’t be undone. Apple Health keeps its own copy. "
+        + "Your plan keeps renewing until you cancel it in the App Store."
+    static let detailWithoutPlan = "It can’t be undone. Apple Health keeps its own copy."
+    static let field = "Type DELETE"
+    static let delete = "Delete"
+    static let exportFirst = "Export first"
+    static let lastTitle = "Delete your account now?"
+    static let renews = "Your plan keeps renewing until you cancel it in the App Store."
+    static let deleteNow = "Delete my account"
+    static let deleting = "Deleting your account"
+    static let failedTitle = "Your account is still here"
+    static let failedDetail = "Nothing was deleted. Check your connection, then try again."
+
+    static func headline(_ counts: LoggedCounts?) -> String {
+        "This deletes \(counts?.text ?? "your account")"
+    }
+
+    static func lastDetail(_ counts: LoggedCounts?, hasPlan: Bool) -> String {
+        let loss = "\(counts?.text ?? "Your account") \(counts?.text == nil ? "goes" : "go") for good."
+        return hasPlan ? "\(loss) \(renews)" : loss
+    }
+}
+
+/// What goes, the word that arms it, and one last check.
 struct DeleteAccountView: View {
+    enum Step: Equatable {
+        case asking
+        case lastCheck
+        case deleting
+        case failed
+    }
+
     @EnvironmentObject var authManager: AuthManager
-    @State private var showConfirmation = false
-    @State private var confirmationText = ""
-    @State private var isDeleting = false
-    @State private var showError = false
-    @State private var errorMessage = ""
-    @FocusState private var isTextFieldFocused: Bool
+    @State private var step: Step
+    @State private var counts: LoggedCounts?
+    @State private var typed: String
+    @State private var showsExport = false
+    @FocusState private var isTyping: Bool
 
-    private let confirmationPhrase = AccountDeletionConfirmationPolicy.confirmationPhrase
-
-    private var hasValidConfirmation: Bool {
-        AccountDeletionConfirmationPolicy.isValidConfirmation(confirmationText)
+    init(step: Step = .asking, counts: LoggedCounts? = nil, typed: String = "") {
+        _step = State(initialValue: step)
+        _counts = State(initialValue: counts)
+        _typed = State(initialValue: typed)
     }
 
-    private var confirmationValidationMessage: String? {
-        AccountDeletionConfirmationPolicy.validationMessage(for: confirmationText)
-    }
+    private var isArmed: Bool { AccountDeletionConfirmationPolicy.isValidConfirmation(typed) }
+    private var hasPlan: Bool { SubscriptionManager.shared.isSubscribed }
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Delete account?")
-                        .font(.title2.weight(.bold))
-                    Text(
-                        "This permanently deletes your LogYourBody account, measurements, and uploaded photos. " +
-                            "Apple Health remains separate."
-                    )
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
-
-            SettingsSection(header: "What will be deleted") {
-                DataInfoRow(
-                    icon: "scalemass",
-                    title: "Body records",
-                    description: "Weight, body composition, and measurements",
-                    iconColor: Color.appError
-                )
-
-                DataInfoRow(
-                    icon: "photo.on.rectangle",
-                    title: "Progress data",
-                    description: "Photos, daily logs, and notes stored in LogYourBody",
-                    iconColor: Color.appError
-                )
-
-                DataInfoRow(
-                    icon: "person.crop.circle",
-                    title: "Account data",
-                    description: "Profile, goals, preferences, and local app data",
-                    iconColor: Color.appError
-                )
-            }
-
-            Section {
-                Label("Apple Health data stays in the Health app.", systemImage: "heart.text.square")
-                Label(
-                    "Deleting your account does not cancel an App Store subscription. Manage subscriptions in the App Store.",
-                    systemImage: "creditcard"
-                )
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .combine)
-
-            SettingsSection(
-                header: "Confirm permanent deletion",
-                footer: "Type \"\(confirmationPhrase)\" exactly to enable account deletion."
-            ) {
-                TextField("Type \(confirmationPhrase)", text: $confirmationText)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled(true)
-                    .focused($isTextFieldFocused)
-                    .submitLabel(.done)
-                    .onSubmit {
-                        isTextFieldFocused = false
-                    }
-                    .accessibilityLabel("Deletion confirmation")
-                    .accessibilityHint("Type DELETE exactly to enable account deletion.")
-                    .accessibilityIdentifier("delete_account_confirmation_field")
-
-                if let confirmationValidationMessage {
-                    Label(confirmationValidationMessage, systemImage: "exclamationmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(Color.appError)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("delete_account_confirmation_error")
-                }
-            }
-
-            Section {
-                Button("Delete account", role: .destructive) {
-                    deleteAccount()
-                }
-                .disabled(!hasValidConfirmation || isDeleting)
-                .accessibilityIdentifier("delete_account_confirm_button")
-                .accessibilityHint(
-                    hasValidConfirmation
-                        ? "Shows one final confirmation before permanently deleting your account."
-                        : "Type DELETE exactly to enable this action."
-                )
-            }
-        }
-        .listStyle(.insetGrouped)
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
-        .overlay {
-            if isDeleting {
-                LoadingOverlay(message: "Deleting your account...")
-            }
-        }
-        .navigationTitle("Delete Account")
-        .navigationBarTitleDisplayMode(.inline)
-        .standardErrorAlert(isPresented: $showError, message: errorMessage)
-        // confirmationDialog on this List presents as a popover and omits Cancel,
-        // so the destructive confirmation has no reachable escape hatch.
-        .alert("Delete Account?", isPresented: $showConfirmation) {
-            Button("Delete", role: .destructive) {
-                performDeletion()
-            }
-            .accessibilityIdentifier("delete_account_final_delete")
-            Button("Cancel", role: .cancel) { }
-                .accessibilityIdentifier("delete_account_final_cancel")
-        } message: {
-            Text(
-                "This permanently deletes your account and app-stored data. Apple Health data stays in Health. " +
-                    "This does not cancel an App Store subscription."
-            )
-        }
-        .onChange(of: showError) { _, isShowing in
-            if isShowing {
-                UIAccessibility.post(notification: .announcement, argument: errorMessage)
+        Group {
+            if step == .deleting {
+                deleting
+            } else {
+                asking
             }
         }
         .worldClassScreen(.deleteAccount)
-    }
-
-    private func deleteAccount() {
-        guard hasValidConfirmation, !isDeleting else { return }
-        // Resigning focus in the same turn as presentation drops the alert.
-        isTextFieldFocused = false
-        Task { @MainActor in
-            guard hasValidConfirmation, !isDeleting else { return }
-            showConfirmation = true
+        .navigationDestination(isPresented: $showsExport) {
+            ExportDataView()
+                .environmentObject(authManager)
+        }
+        .sheet(isPresented: Binding(
+            get: { step == .lastCheck || step == .failed },
+            set: { isShown in if !isShown, step != .deleting { step = .asking } }
+        )) { drawer }
+        .task {
+            guard counts == nil, let userId = authManager.currentUser?.id else { return }
+            counts = await LoggedCounts.load(userId: userId)
         }
     }
 
-    private func performDeletion() {
-        isDeleting = true
+    private var asking: some View {
+        HomeV2YouPage(title: DeleteAccountCopy.title) {
+            HomeV2YouHeadline(
+                title: DeleteAccountCopy.headline(counts),
+                detail: hasPlan ? DeleteAccountCopy.detail : DeleteAccountCopy.detailWithoutPlan
+            )
+            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
+                SetupTextField(
+                    placeholder: DeleteAccountCopy.field, text: $typed, identifier: "delete_account_confirmation_field"
+                )
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .focused($isTyping)
+                .submitLabel(.done)
+                .onSubmit { isTyping = false }
+                if let message = AccountDeletionConfirmationPolicy.validationMessage(for: typed) {
+                    Text(message)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
+                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                        .accessibilityIdentifier("delete_account_confirmation_error")
+                }
+            }
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .padding(.top, HomeV2Tokens.Space.margin)
+        } footer: {
+            HomeV2YouFooter(
+                second: SetupAction(title: DeleteAccountCopy.exportFirst, identifier: "delete_account_export") {
+                    isTyping = false
+                    showsExport = true
+                },
+                main: SetupAction(
+                    title: DeleteAccountCopy.delete, isEnabled: isArmed, identifier: "delete_account_confirm_button"
+                ) {
+                    isTyping = false
+                    step = .lastCheck
+                }
+            )
+        }
+    }
 
-        Task {
+    private var drawer: some View {
+        let didFail = step == .failed
+        return SetupDrawer(
+            title: didFail ? DeleteAccountCopy.failedTitle : DeleteAccountCopy.lastTitle,
+            detail: didFail ? DeleteAccountCopy.failedDetail : DeleteAccountCopy.lastDetail(counts, hasPlan: hasPlan),
+            main: SetupAction(
+                title: didFail ? HomeV2YouPageCopy.tryAgain : DeleteAccountCopy.deleteNow,
+                identifier: "delete_account_final_delete", action: performDeletion
+            ),
+            quiet: SetupAction(title: HomeV2YouPageCopy.keepIt, identifier: "delete_account_final_cancel") { step = .asking }
+        )
+    }
+
+    /// No way back while it works: leaving wouldn't stop it.
+    private var deleting: some View {
+        VStack(spacing: HomeV2Tokens.Space.margin) {
+            ProgressView().controlSize(.large)
+            SetupQuestion(title: DeleteAccountCopy.deleting, top: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { HomeV2WeaveBackdrop() }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("delete_account_deleting")
+    }
+
+    private func performDeletion() {
+        guard isArmed, step != .deleting else { return }
+        step = .deleting
+        Task { @MainActor in
             do {
                 try await AccountDeletionCleanupService.live(
                     authManager: authManager,
                     deleteProductAccount: authManager.deleteCurrentAccount
                 ).performDeletion()
             } catch {
-                await MainActor.run {
-                    isDeleting = false
-                    errorMessage = "Failed to delete account: \(error.localizedDescription)"
-                    showError = true
-                }
+                // Signed out means the account went and only a local file stayed.
+                guard authManager.currentUser != nil else { return }
+                step = .failed
             }
         }
     }

@@ -4,11 +4,46 @@
 //
 import Foundation
 
+/// Which range a person is compared with. `noRange` is a choice, kept as its own
+/// word because the account can't store an empty one.
+enum HealthyRangeChoice: String, CaseIterable {
+    case male
+    case female
+    case noRange = "none"
+
+    init?(stored: String?) {
+        let text = stored?.lowercased() ?? ""
+        if text.contains("female") || text.contains("woman") {
+            self = .female
+        } else if text.contains("male") || text.contains("man") {
+            self = .male
+        } else if text == HealthyRangeChoice.noRange.stored {
+            self = .noRange
+        } else {
+            return nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .male: BiologicalSex.male.description
+        case .female: BiologicalSex.female.description
+        case .noRange: "Don’t show one"
+        }
+    }
+
+    /// The row on Your page says "None", because the question isn't beside it.
+    var rowText: String { self == .noRange ? "None" : title }
+
+    var stored: String { self == .noRange ? "unspecified" : title }
+}
+
 /// One profile field edit. Settings and the You page both save through it.
 enum ProfileFieldEdit: Equatable {
     case fullName(String)
     case dateOfBirth(Date)
     case height(centimeters: Int, usesMetric: Bool)
+    case healthyRange(HealthyRangeChoice)
 
     var updates: [String: Any] {
         switch self {
@@ -18,6 +53,8 @@ enum ProfileFieldEdit: Equatable {
             return ["dateOfBirth": date]
         case let .height(centimeters, usesMetric):
             return ["height": Double(centimeters), "heightUnit": usesMetric ? "cm" : "in"]
+        case .healthyRange(let choice):
+            return ["gender": choice.stored]
         }
     }
 
@@ -26,6 +63,7 @@ enum ProfileFieldEdit: Equatable {
         var dateOfBirth = profile.dateOfBirth
         var height = profile.height
         var heightUnit = profile.heightUnit
+        var gender = profile.gender
         switch self {
         case .fullName(let name):
             fullName = name
@@ -34,6 +72,8 @@ enum ProfileFieldEdit: Equatable {
         case let .height(centimeters, usesMetric):
             height = Double(centimeters)
             heightUnit = usesMetric ? "cm" : "in"
+        case .healthyRange(let choice):
+            gender = choice.stored
         }
         return UserProfile(
             id: profile.id,
@@ -43,7 +83,7 @@ enum ProfileFieldEdit: Equatable {
             dateOfBirth: dateOfBirth,
             height: height,
             heightUnit: heightUnit,
-            gender: profile.gender,
+            gender: gender,
             activityLevel: profile.activityLevel,
             goalWeight: profile.goalWeight,
             goalWeightUnit: profile.goalWeightUnit,

@@ -1150,25 +1150,6 @@ final class AuthManager: NSObject, ObservableObject {
         await performLogout(exitReason: .userInitiated)
     }
 
-    func fetchActiveSessions() async throws -> [SessionInfo] {
-        guard let session = authSession else { return [] }
-        return [SessionInfo(
-            id: session.id,
-            deviceName: UIDevice.current.name,
-            deviceType: UIDevice.current.model,
-            location: "Current device",
-            ipAddress: "",
-            lastActiveAt: Date(),
-            createdAt: session.issuedAt,
-            isCurrentSession: true
-        )]
-    }
-
-    func revokeSession(sessionId: String) async throws {
-        guard sessionId == authSession?.id else { return }
-        await logout()
-    }
-
     #if DEBUG
     func applySignedOutUITestFixture() {
         authSession = nil

@@ -66,9 +66,10 @@ final class BugReportManager: ObservableObject {
         }
     }
 
-    func presentFormFromPrompt() {
-        isPromptPresented = false
-        isFormPresented = true
+    /// A screenshot the person picked themselves.
+    func attach(screenshot: Data) {
+        screenshotData = screenshot
+        includeScreenshot = true
     }
 
     func cancel() {
@@ -119,6 +120,7 @@ final class BugReportManager: ObservableObject {
         isFormPresented = false
         isPromptPresented = false
         message = ""
+        screenshotData = nil
     }
 
     private static func captureCurrentScreenshot() async -> Data? {

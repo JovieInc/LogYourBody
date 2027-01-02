@@ -15,6 +15,7 @@ struct HomeV2YouSnapshot: Equatable {
     var avatarURL: URL?
     var dateOfBirth: Date?
     var heightCentimeters: Double?
+    var healthyRange: HealthyRangeChoice?
     var isSubscribed: Bool
     var isTrial: Bool
     var willRenew: Bool
@@ -36,6 +37,7 @@ final class HomeV2YouStore {
     private(set) var scanCount: Int?
     private(set) var progressPhotoCount = 0
     private(set) var datedOutcome: DatedOutcome?
+    @ObservationIgnored private var isFixed = false
     @ObservationIgnored private var subscriptions: Set<AnyCancellable> = []
 
     init() {
@@ -52,7 +54,14 @@ final class HomeV2YouStore {
         .store(in: &subscriptions)
     }
 
+    /// Holds one snapshot and follows nothing, for previews and pictures.
+    init(fixed snapshot: HomeV2YouSnapshot) {
+        self.snapshot = snapshot
+        isFixed = true
+    }
+
     func refresh() {
+        guard !isFixed else { return }
         let next = Self.read()
         if next != snapshot { snapshot = next }
     }
@@ -66,10 +75,10 @@ final class HomeV2YouStore {
         } else {
             scanCount = nil
         }
-        await loadDatedOutcome()
+        await loadGoals()
     }
 
-    func loadDatedOutcome() async {
+    func loadGoals() async {
         let auth = AuthManager.shared
         guard DatedOutcomeEntry.isEnabled(), let owner = auth.captureAccountSession() else {
             datedOutcome = nil
@@ -93,6 +102,7 @@ final class HomeV2YouStore {
             avatarURL: user?.avatarUrl.flatMap { URL(string: $0) },
             dateOfBirth: user?.profile?.dateOfBirth,
             heightCentimeters: user?.profile?.height,
+            healthyRange: HealthyRangeChoice(stored: user?.profile?.gender),
             isSubscribed: billing.isSubscribed,
             isTrial: billing.isInTrialPeriod,
             willRenew: entitlement?.willRenew ?? true,

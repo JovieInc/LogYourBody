@@ -28,19 +28,14 @@ enum NativeSheetPresentationPolicy {
         case .addEntry, .addMedication, .paywallLegal:
             return [.medium, .large]
         case .bugReportPrompt:
-            return [.medium]
+            return [.large]
         case .camera, .progressPhotoAttach, .bugReportForm, .dailyReminder, .bulkPhotoImport:
             return []
         }
     }
 
     static func initialDetent(for surface: Surface) -> PresentationDetent {
-        switch surface {
-        case .bugReportPrompt:
-            return .medium
-        default:
-            return .large
-        }
+        .large
     }
 
     static func dragIndicator(for surface: Surface) -> Visibility {
