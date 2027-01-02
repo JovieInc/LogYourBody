@@ -2988,7 +2988,7 @@ final class LogYourBodyUITests: XCTestCase {
             _ = app.textFields["chat_composer"].waitForExistence(timeout: 10)
             return app
         }
-        var app = open(["-lybUITestComposerLoggingPrototype"])
+        var app = open(["-lybUITestChatFirstFixture", "-lybUITestComposerLoggingPrototype"])
         picture("ask-start", app)
         press(app.buttons["composer_logging_plus"])
         picture("ask-plus", app)
@@ -3042,6 +3042,7 @@ final class LogYourBodyUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.4)),
                    withVelocity: .default, thenHoldForDuration: 4)
         Thread.sleep(forTimeInterval: 2)
+        press(app.buttons["home_v2_progress_tab_ffmi"])
         press(app.buttons["home_v2_provenance_chip"].firstMatch)
         Thread.sleep(forTimeInterval: 1)
         picture("progress-source", app)
