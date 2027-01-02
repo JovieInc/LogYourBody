@@ -145,7 +145,7 @@ final class HomeV2SystemStatePolicyTests: XCTestCase {
         XCTAssertFalse(HomeV2EmptyPhotoLibrary.showsEmptyState(photoCount: 1))
         XCTAssertEqual(HomeV2EmptyPhotoLibrary.title, "Add progress photo")
         XCTAssertTrue(HomeV2EmptyPhotoLibrary.captureOrImport.contains("library"))
-        XCTAssertEqual(HomeV2PhotoCopy.tryPhotoAgain, "Try again")
+        XCTAssertEqual(HomeV2PhotoCopy.tryAgain, "Try again")
     }
 
     func testCompactAndUnspecifiedSizeClassesKeepExistingFullWidth() {
