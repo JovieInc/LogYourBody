@@ -871,7 +871,7 @@ final class LogYourBodyUITests: XCTestCase {
         addPhoto.tap()
 
         XCTAssertTrue(
-            app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForExistence(timeout: 8),
+            app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForExistence(timeout: 8),
             "Tapping the empty stage must open the photo attach sheet"
         )
         attachScreenshot(named: "timeline-add-photo-for-day", from: app)
@@ -895,7 +895,7 @@ final class LogYourBodyUITests: XCTestCase {
         shutter.tap()
         app.buttons["progress_photo_review_save"].tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 12),
+            app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForNonExistence(timeout: 12),
             "A kept photo saves and closes by itself"
         )
     }
@@ -3471,7 +3471,7 @@ final class LogYourBodyUITests: XCTestCase {
 
         plus.tap()
         app.buttons["composer_log_photo"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForExistence(timeout: 5))
         app.buttons["progress_photo_attach_cancel_button"].tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         XCTAssertEqual(composer.value as? String, draft)
