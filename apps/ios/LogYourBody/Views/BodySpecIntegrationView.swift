@@ -70,8 +70,10 @@ struct BodySpecIntegrationView: View {
                     .padding(.top, HomeV2Tokens.Space.margin)
                 }
             }
-            ForEach(store.scans) { ScanRow(scan: $0, system: system) }
-                .padding(.top, HomeV2Tokens.Space.row)
+            VStack(spacing: 0) {
+                ForEach(store.scans) { ScanRow(scan: $0, system: system) }
+            }
+            .padding(.top, HomeV2Tokens.Space.row)
         }
         .padding(.top, HomeV2Tokens.Space.tight)
         .padding(.bottom, HomeV2Tokens.Space.margin)

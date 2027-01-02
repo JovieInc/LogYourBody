@@ -50,8 +50,10 @@ struct HomeV2BodySpecPage: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("body_spec_status")
-            ForEach(store.bodySpecScans) {
-                ScanRow(scan: $0, system: MeasurementSystem.fromStored(rawValue: measurementSystem))
+            VStack(spacing: 0) {
+                ForEach(store.bodySpecScans) {
+                    ScanRow(scan: $0, system: MeasurementSystem.fromStored(rawValue: measurementSystem))
+                }
             }
             .padding(.top, HomeV2Tokens.Space.tight)
         }

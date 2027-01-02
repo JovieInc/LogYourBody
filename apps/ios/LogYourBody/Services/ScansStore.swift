@@ -37,7 +37,7 @@ enum ScansCopy {
     /// What changed from the first scan to the newest one.
     static func change(_ scans: [ScanNumbers], calendar: Calendar = .current, locale: Locale = .current) -> String? {
         let read = scans.filter { $0.bodyFat != nil }
-        guard let newest = read.first, let first = read.last, let new = newest.bodyFat, let old = first.bodyFat else { return nil }
+        guard let newest = read.first, let new = newest.bodyFat, let old = read.last?.bodyFat else { return nil }
         guard read.count > 1 else {
             return newest.date.map { "From your scan on \(ScanText.day($0, calendar: calendar, locale: locale))" }
         }
