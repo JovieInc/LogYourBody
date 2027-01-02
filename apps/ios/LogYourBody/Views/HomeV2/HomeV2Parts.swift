@@ -261,7 +261,7 @@ struct HomeV2SmallButton: View {
         switch style {
         case .primary: return HomeV2Tokens.Colors.ctaInk
         case .quiet: return HomeV2Tokens.Colors.ink
-        case .destructive: return HomeV2Tokens.Colors.red
+        case .destructive: return HomeV2Tokens.Colors.redInk
         }
     }
 }
