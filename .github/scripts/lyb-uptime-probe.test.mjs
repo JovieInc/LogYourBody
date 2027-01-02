@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   acceptanceReport,
   liveProbeEnabled,
   probeHomepages,
   runUptimeProbe,
 } from './lyb-uptime-probe.mjs';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const www = 'https://www.logyourbody.com/';
 const apex = 'https://logyourbody.com/';
@@ -325,4 +330,15 @@ test('operator acceptance report reads both hosts and never files incidents', as
     loopingReport.lines[1],
     'FAIL logyourbody.com: redirect-loop — HTTP 308, redirect loop',
   );
+});
+
+test('legacy synthetic HTTP intake yields to the LYB-386 probe when enabled', () => {
+  const workflow = readFileSync(
+    resolve(repoRoot, '.github/workflows/remediation-signal.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /vars\.LYB_UPTIME_PROBE_ENABLED != 'true'/);
+  assert.match(workflow, /github.event_name == 'schedule'/);
+  assert.match(workflow, /github.event.workflow_run.name == 'CI'/);
+  assert.match(workflow, /github.event.workflow_run.name == 'Deploy'/);
 });

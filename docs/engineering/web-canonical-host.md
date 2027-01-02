@@ -73,11 +73,22 @@ The zone owner should inspect Cloudflare Redirect Rules, Bulk Redirects, Page
 Rules, Workers, and the origin redirect/TLS settings. Only adjust the Vercel
 domain redirect if the apex is meant to be forwarded there.
 
+On 2027-01-01 the live apex answered from Vercel with HTTP 307 to
+`https://www.logyourbody.com/` (no self-loop). That still fails the 301/308
+contract, and it still redirects `/.well-known/apple-app-site-association`.
+Next now uses a path-aware 308: ordinary paths (including
+`/consumer-health-data?utm_source=redirect-check`) go to www; association
+files stay on the requested host. The Vercel project domain redirect still
+answers first until its status is 308 or it is removed so this app can see
+apex requests. LYB-INV-WEB-001 and the uptime probe (`--check`, LYB-386)
+guard the self-loop and 301/308 classes.
+
 Configure one 301 or 308 hop from the HTTPS apex to
-`https://www.logyourbody.com`, preserving the path and query. Verify recovery
-with the read-only probe. It sends two public GETs and exits non-zero on a
-self-loop, a paused deployment (`x-vercel-error: DEPLOYMENT_PAUSED`), an apex
-that does not redirect directly to `www`, or a `www` that is not HTTP 200:
+`https://www.logyourbody.com`, preserving the path and query, except
+association files on entitled hosts. Verify recovery with the read-only
+probe. It sends two public GETs and exits non-zero on a self-loop, a paused
+deployment (`x-vercel-error: DEPLOYMENT_PAUSED`), an apex that does not
+redirect directly to `www`, or a `www` that is not HTTP 200:
 
 ```bash
 node .github/scripts/lyb-uptime-probe.mjs --check
