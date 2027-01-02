@@ -157,6 +157,12 @@ jobs:
       - name: Verify Ask quota and stream-alert contract
         run: node scripts/invariants/chat-provider-quota.mjs
 
+      - name: Verify public apex redirect invariant
+        run: node scripts/invariants/lyb-canonical-host.mjs
+
+      - name: Verify public uptime probe invariant
+        run: node scripts/invariants/lyb-uptime-probe.mjs
+
       - name: Verify repository merge queue policy
         run: node --test .github/scripts/verify-merge-queue-policy.test.mjs
 
