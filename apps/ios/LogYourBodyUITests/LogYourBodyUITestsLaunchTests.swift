@@ -129,7 +129,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         addPhoto.tap()
 
         XCTAssertTrue(
-            app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForExistence(timeout: 8)
+            app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForExistence(timeout: 8)
         )
         let cancel = app.descendants(matching: .any)["progress_photo_attach_cancel_button"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
@@ -142,7 +142,7 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(library.frame.height, 44, "Pick from Photos \(library.frame)")
         cancel.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 5)
+            app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForNonExistence(timeout: 5)
         )
         XCTAssertTrue(addPhoto.waitForExistence(timeout: 5))
     }
