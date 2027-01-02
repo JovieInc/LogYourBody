@@ -42,7 +42,13 @@ struct ProgressPhotoAttachSheet: View {
         NativeSheetPresentationPolicy.allowsAction(owner: presentationOwner, current: authManager.captureAccountSession())
     }
 
+    /// Two names on two containers: on one, the second would replace the first.
     var body: some View {
+        ZStack { page }
+            .worldClassScreen(.addProgressPhoto)
+    }
+
+    private var page: some View {
         Group {
             if let selectedImage {
                 AddPhotoPage(
@@ -81,7 +87,6 @@ struct ProgressPhotoAttachSheet: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("progress_photo_attach_sheet")
-        .worldClassScreen(.addProgressPhoto)
     }
 
     private func usePicked(_ asset: AppPhotoAsset) {
