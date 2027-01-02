@@ -13,31 +13,62 @@ SETTLE_LIMIT_SECONDS=60
 # name|simulator device type|expected pixels
 DEVICES=(
   "iphone-6.9|iPhone 17 Pro Max|1320x2868"
-  "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
 )
 
 # name|launch arguments
 SCREENS=(
-  "cold-launch|"
-  "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
-  "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
-  "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
-  "daily-reminder|-lybUITestDailyReminderPromptFixture"
-  "paywall-plans|-lybUITestPaywallPlansFixture"
-  "paywall-unavailable|-lybUITestPaywallFixture"
-  "onboarding-start|-lybUITestBodyScoreOnboardingFixture"
-  "sign-in|-lybUITestSignedOutFixture"
+  "your-you|-lybUITestYourPage you"
+  "your-offline|-lybUITestYourPage offline"
+  "your-unsaved|-lybUITestYourPage unsaved"
+  "your-photo-saving|-lybUITestYourPage photoSaving"
+  "your-photo-failed|-lybUITestYourPage photoFailed"
+  "your-restoring|-lybUITestYourPage restoring"
+  "your-restore-nothing|-lybUITestYourPage restoreNothing"
+  "your-log-out|-lybUITestYourPage logOut"
+  "your-name|-lybUITestYourPage name"
+  "your-birthday|-lybUITestYourPage birthday"
+  "your-height|-lybUITestYourPage height"
+  "your-range|-lybUITestYourPage range"
+  "your-goals|-lybUITestYourPage goals"
+  "your-goals-empty|-lybUITestYourPage goalsEmpty"
+  "your-goal|-lybUITestYourPage goal"
+  "your-connections|-lybUITestYourPage connections"
+  "your-connections-on|-lybUITestYourPage connectionsOn"
+  "your-connections-reading|-lybUITestYourPage connectionsReading"
+  "your-connections-incomplete|-lybUITestYourPage connectionsIncomplete"
+  "your-connections-pad|-lybUITestYourPage connectionsPad"
+  "your-export|-lybUITestYourPage export"
+  "your-export-ready|-lybUITestYourPage exportReady"
+  "your-delete|-lybUITestYourPage delete"
+  "your-delete-word|-lybUITestYourPage deleteWord"
+  "your-delete-last|-lybUITestYourPage deleteLast"
+  "your-deleting|-lybUITestYourPage deleting"
+  "your-delete-failed|-lybUITestYourPage deleteFailed"
+  "your-devices|-lybUITestYourPage devices"
+  "your-devices-alone|-lybUITestYourPage devicesAlone"
+  "your-devices-loading|-lybUITestYourPage devicesLoading"
+  "your-devices-failed|-lybUITestYourPage devicesFailed"
+  "your-legal|-lybUITestYourPage legal"
+  "your-document|-lybUITestYourPage document"
+  "your-document-failed|-lybUITestYourPage documentFailed"
+  "your-report|-lybUITestYourPage report"
+  "your-plan|-lybUITestYourPage plan"
 )
 
 # UI test|screenshots it attaches
 WALKS=(
-  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
-  "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
-  "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
-  "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
-  "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
+  "HomeV2PhotoViewerLayoutUITests/testPictureYourPages|your-export-making your-export-failed your-devices-sign-out your-devices-signed-out your-health-access your-goal-range your-report-form"
+  "ChaosEdgeCaseUITests/testSettingsHierarchyRoundTripsThroughEverySectionAndBack|"
+  "ChaosEdgeCaseUITests/testPrivacyExportAndDeleteConfirmationStayReachable|"
+  "ChaosEdgeCaseUITests/testIntegrationDirectorySeparatesHealthAccessAndScanHistory|integrations-directory-permission-and-history-fixture"
+  "LogYourBodyUITests/testSubscribedMVPSettingsWeightGoalUsesNativeValidatedEditor|settings-tracking-hardened"
+  "LogYourBodyUITests/testProfileLogoutSignsOutFromPushedDetail|"
+  "LogYourBodyUITests/testProfileEditorProvidesAnEscapeRoute|"
+  "OnboardingGoldenPathUITests/testBugReportFormOpensAndCancelDismissesIt|"
 )
+UNIT_TESTS=(HomeV2YouPagesTests HomeV2YouPolicyTests HomeV2YouRenderTests ExportArchiveTests LocalExportAndPurchaseAdmissionTests
+  BugReportManagerTests AccountDeletionConfirmationPolicyTests LegalDocumentLoaderTests SessionListOrderingTests
+  EditEntrySavePolicyTests NotificationManagerSchedulingTests)
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"

@@ -307,3 +307,55 @@ extension LogYourBodyUITests {
         attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
     }
 }
+
+extension HomeV2PhotoViewerLayoutUITests {
+    func testPictureYourPages() {
+        var app = openYourPage("exportMaking")
+        app.buttons["export_data_action"].tap()
+        sleep(1)
+        capture(app, named: "your-export-making")
+
+        app = openYourPage("exportFailed")
+        app.buttons["export_data_action"].tap()
+        XCTAssertTrue(app.buttons["export_try_again"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "your-export-failed")
+
+        app = openYourPage("devices")
+        app.buttons["session_sign_out"].tap()
+        XCTAssertTrue(app.buttons["session_sign_out_confirm"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "your-devices-sign-out")
+        app.buttons["session_sign_out_confirm"].tap()
+        XCTAssertTrue(app.staticTexts["sessions_note"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "your-devices-signed-out")
+
+        app = openYourPage("connectionsOn")
+        app.switches["integrations_health_switch"].tap()
+        XCTAssertTrue(app.buttons["health_choices_open"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "your-health-access")
+
+        app = openYourPage("goalRange")
+        app.pressCheckInKeys("9")
+        sleep(1)
+        capture(app, named: "your-goal-range")
+
+        app = openYourPage("report")
+        app.buttons["bug_report_start"].tap()
+        XCTAssertTrue(app.buttons["bug_report_send"].waitForExistence(timeout: 8))
+        app.typeText("The chart jumps when I switch to three months.")
+        sleep(1)
+        capture(app, named: "your-report-form")
+    }
+
+    private func openYourPage(_ page: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-lybUITestYourPage", page, "-lybUITestSuppressWhatsNew", "-lybUITestDisableBiometricLock"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home_v2_you_back"].waitForExistence(timeout: 30) || app.buttons["goal_close"].exists, page)
+        sleep(1)
+        return app
+    }
+}
