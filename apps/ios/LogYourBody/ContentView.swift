@@ -297,6 +297,7 @@ struct ContentView: View {
             showLegalConsent = newValue
         }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { Task { await notificationManager.refreshDailyWeighInSchedule() } }
             if BiometricLockPolicy.shouldRelock(
                 onEntering: newPhase,
                 lockEnabled: isBiometricLockArmed

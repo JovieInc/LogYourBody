@@ -98,7 +98,7 @@ func saveWeight(userId: String) {
                         ]
                     )
                     HapticManager.shared.successAction()
-                    NotificationManager.shared.recordWeighInLogged()
+                    NotificationManager.shared.recordWeighInLogged(on: date)
                     onWeightSaved?(savedResult)
                     checkInSaveFailed = false
                     dismiss()

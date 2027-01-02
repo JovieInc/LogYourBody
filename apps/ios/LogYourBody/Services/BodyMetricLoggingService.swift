@@ -3,6 +3,7 @@
 // LogYourBody
 //
 import Foundation
+import HealthKit
 import Intents
 
 enum BodyMetricLoggingError: LocalizedError {
@@ -84,14 +85,14 @@ final class BodyMetricLoggingService {
     static let shared = BodyMetricLoggingService()
 
     private let coreDataManager: CoreDataManager
-    private let healthKitManager: HealthKitManager
+    private let healthCopy: BodyMetricHealthCopying
 
     init(
         coreDataManager: CoreDataManager = .shared,
-        healthKitManager: HealthKitManager = .shared
+        healthCopy: BodyMetricHealthCopying = HealthKitManager.shared
     ) {
         self.coreDataManager = coreDataManager
-        self.healthKitManager = healthKitManager
+        self.healthCopy = healthCopy
     }
 
     func log(
@@ -142,17 +143,6 @@ final class BodyMetricLoggingService {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
 
-        if healthKitManager.isAuthorized {
-            if let weightValue = validation.weightValue {
-                let weightInPounds = unit == "kg" ? weightValue.kgToLbs : weightValue
-                try await healthKitManager.saveWeight(weightInPounds, date: date)
-            }
-
-            if let bodyFatValue = validation.bodyFatValue {
-                try await healthKitManager.saveBodyFatPercentage(bodyFatValue, date: date)
-            }
-        }
-
         let finalWeight = await resolvedWeight(
             suppliedWeightInKg: weightInKg,
             bodyFatValue: validation.bodyFatValue,
@@ -194,18 +184,41 @@ final class BodyMetricLoggingService {
 
         Self.donateLoggedMetricActivity(metrics)
         BodyMetricSpotlightIndexer.indexLatestMetric(metrics)
-        if metrics.weight != nil {
-            await MainActor.run { NotificationManager.shared.recordWeighInLogged() }
+        if weightInKg != nil {
+            await MainActor.run { NotificationManager.shared.recordWeighInLogged(on: date) }
         }
 
+        // Last on purpose: the reading is safe in the app whatever Apple Health answers.
+        let healthEffect = await copyToHealth(
+            weightInPounds: validation.weightValue.map { unit == "kg" ? $0.kgToLbs : $0 },
+            bodyFat: validation.bodyFatValue, date: date, recordId: metrics.id
+        )
+        let summary = Self.loggedSummary(for: metrics, preferredSystem: .preferredFromDefaults)
         return BodyMetricLoggingResult(
             metrics: metrics,
-            dialog: Self.loggedSummary(for: metrics, preferredSystem: .preferredFromDefaults),
-            completion: .separate(
-                localSaved: true,
-                healthKitAuthorized: healthKitManager.isAuthorized
-            )
+            dialog: healthEffect == .failed ? summary + " Apple Health didn't save a copy." : summary,
+            completion: BodyMetricLogCompletion(local: .saved, healthKit: healthEffect, cloud: .notClaimed)
         )
+    }
+
+    private func copyToHealth(
+        weightInPounds: Double?, bodyFat: Double?, date: Date, recordId: String
+    ) async -> BodyMetricDeviceEffect {
+        guard healthCopy.isAuthorized else { return .denied }
+        do {
+            if let weightInPounds {
+                try await healthCopy.saveWeight(weightInPounds, date: date, recordId: recordId)
+            }
+            if let bodyFat {
+                try await healthCopy.saveBodyFatPercentage(bodyFat, date: date, recordId: recordId)
+            }
+            return .saved
+        } catch let error as HKError where error.code == .errorAuthorizationDenied
+            || error.code == .errorAuthorizationNotDetermined {
+            return .denied
+        } catch {
+            return .failed
+        }
     }
 
     func latestMetricsSummary() async throws -> BodyMetricLatestSummary {

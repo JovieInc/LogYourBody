@@ -49,6 +49,8 @@ private final class FakeNotificationSchedulingClient: NotificationSchedulingClie
 
     private(set) var events: [Event] = []
     private(set) var addedRequests: [UNNotificationRequest] = []
+    /// What iOS would still have waiting.
+    private(set) var pending: [String: UNNotificationRequest] = [:]
     var authorizationStatus: UNAuthorizationStatus = .authorized
     var requestAuthorizationGranted = true
     var requestAuthorizationError: Error?
@@ -75,10 +77,12 @@ private final class FakeNotificationSchedulingClient: NotificationSchedulingClie
             throw addError
         }
         addedRequests.append(request)
+        pending[request.identifier] = request
     }
 
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
         events.append(.removePending(identifiers: identifiers))
+        identifiers.forEach { pending[$0] = nil }
     }
 }
 
@@ -92,7 +96,12 @@ final class NotificationManagerSchedulingTests: XCTestCase {
     private var fake: FakeNotificationSchedulingClient!
     private var manager: NotificationManager!
 
-    private let reminderIdentifier = NotificationReminderKind.dailyWeighIn.requestIdentifier
+    /// Every slot a plan can use, and the repeating request earlier versions left behind.
+    private let allIdentifiers = NotificationManager.reminderIdentifiers
+    private let firstSlot = NotificationManager.reminderIdentifier(slot: 0)
+    private let days = DailyReminderPolicy.daysAhead
+    /// Jan 2, 2027, 6 AM: before any reminder time used here.
+    private var clock = Date()
     private let expectedOptions: UNAuthorizationOptions = [.alert, .badge, .sound]
 
     override func setUp() {
@@ -100,7 +109,21 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         suiteName = "NotificationManagerSchedulingTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
         fake = FakeNotificationSchedulingClient()
-        manager = NotificationManager(center: fake, defaults: defaults)
+        clock = moment(day: 2, hour: 6)
+        manager = makeManager()
+    }
+
+    private func makeManager() -> NotificationManager {
+        NotificationManager(center: fake, defaults: defaults, now: { [unowned self] in clock })
+    }
+
+    private func moment(day: Int, hour: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour)) ?? Date()
+    }
+
+    private func scheduledDays() -> [Int?] {
+        fake.pending.values.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.dateComponents }
+            .filter { $0.month == 1 }.map(\.day).sorted { ($0 ?? 0) < ($1 ?? 0) }
     }
 
     override func tearDown() {
@@ -112,7 +135,7 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         super.tearDown()
     }
 
-    func testEnableWithGrantedAuthorizationSchedulesRepeatingDailyReminder() async throws {
+    func testEnableWithGrantedAuthorizationSchedulesAReminderForEachComingDay() async throws {
         let granted = await manager.requestDailyWeighInReminder(hour: 7, minute: 30)
 
         XCTAssertTrue(granted)
@@ -122,17 +145,17 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         XCTAssertEqual(manager.authorizationStatus, .authorized)
         XCTAssertTrue(manager.hasCompletedDailyWeighInPrompt)
         XCTAssertEqual(
-            fake.events,
+            Array(fake.events.prefix(4)),
             [
                 .requestAuthorization(options: expectedOptions),
                 .notificationSettings,
-                .removePending(identifiers: [reminderIdentifier]),
-                .add(identifier: reminderIdentifier)
+                .removePending(identifiers: allIdentifiers),
+                .add(identifier: firstSlot)
             ]
         )
+        XCTAssertEqual(fake.pending.count, days)
 
         let request = try XCTUnwrap(fake.addedRequests.first)
-        XCTAssertEqual(request.identifier, reminderIdentifier)
         XCTAssertEqual(request.content.categoryIdentifier, NotificationReminderKind.dailyWeighIn.rawValue)
         XCTAssertFalse(request.content.title.isEmpty)
         XCTAssertFalse(request.content.body.isEmpty)
@@ -141,10 +164,9 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
         XCTAssertEqual(trigger.dateComponents.hour, 7)
         XCTAssertEqual(trigger.dateComponents.minute, 30)
-        XCTAssertTrue(trigger.repeats)
-        // Only hour/minute are pinned so the trigger repeats daily.
-        XCTAssertNil(trigger.dateComponents.day)
-        XCTAssertNil(trigger.dateComponents.weekday)
+        // One per day, because iOS can't skip a single day of a repeating reminder.
+        XCTAssertFalse(trigger.repeats)
+        XCTAssertEqual(trigger.dateComponents.day, 2)
 
         XCTAssertTrue(defaults.bool(forKey: Constants.dailyWeighInReminderEnabledKey))
         XCTAssertEqual(defaults.integer(forKey: Constants.dailyWeighInReminderHourKey), 7)
@@ -180,7 +202,7 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         XCTAssertFalse(granted)
         XCTAssertFalse(manager.isDailyWeighInReminderEnabled)
         XCTAssertTrue(fake.addedRequests.isEmpty)
-        XCTAssertFalse(fake.events.contains(.add(identifier: reminderIdentifier)))
+        XCTAssertFalse(fake.events.contains(.add(identifier: firstSlot)))
         XCTAssertFalse(defaults.bool(forKey: Constants.dailyWeighInReminderEnabledKey))
     }
 
@@ -199,8 +221,9 @@ final class NotificationManagerSchedulingTests: XCTestCase {
             [
                 .requestAuthorization(options: expectedOptions),
                 .notificationSettings,
-                .removePending(identifiers: [reminderIdentifier]),
-                .add(identifier: reminderIdentifier)
+                .removePending(identifiers: allIdentifiers),
+                .add(identifier: firstSlot),
+                .removePending(identifiers: allIdentifiers)
             ]
         )
         XCTAssertFalse(defaults.bool(forKey: Constants.dailyWeighInReminderEnabledKey))
@@ -212,7 +235,7 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         XCTAssertTrue(result)
         XCTAssertFalse(manager.isDailyWeighInReminderEnabled)
         XCTAssertTrue(manager.hasCompletedDailyWeighInPrompt)
-        XCTAssertEqual(fake.events, [.removePending(identifiers: [reminderIdentifier])])
+        XCTAssertEqual(fake.events, [.removePending(identifiers: allIdentifiers)])
         XCTAssertFalse(defaults.bool(forKey: Constants.dailyWeighInReminderEnabledKey))
     }
 
@@ -224,20 +247,9 @@ final class NotificationManagerSchedulingTests: XCTestCase {
 
         XCTAssertEqual(manager.dailyWeighInHour, 21)
         XCTAssertEqual(manager.dailyWeighInMinute, 15)
-        XCTAssertEqual(fake.addedRequests.count, 2)
-        // Every add is preceded by a remove for the same identifier: the new
-        // request replaces the old one instead of stacking duplicates.
-        XCTAssertEqual(
-            fake.events,
-            [
-                .requestAuthorization(options: expectedOptions),
-                .notificationSettings,
-                .removePending(identifiers: [reminderIdentifier]),
-                .add(identifier: reminderIdentifier),
-                .removePending(identifiers: [reminderIdentifier]),
-                .add(identifier: reminderIdentifier)
-            ]
-        )
+        // The new plan replaces the old one instead of stacking duplicates.
+        XCTAssertEqual(fake.events.filter { $0 == .removePending(identifiers: allIdentifiers) }.count, 2)
+        XCTAssertEqual(fake.pending.count, days)
 
         let latest = try XCTUnwrap(fake.addedRequests.last)
         let trigger = try XCTUnwrap(latest.trigger as? UNCalendarNotificationTrigger)
@@ -262,7 +274,7 @@ final class NotificationManagerSchedulingTests: XCTestCase {
 
     func testRefreshAuthorizationStatusDisablesEnabledReminderWhenDenied() async {
         defaults.set(true, forKey: Constants.dailyWeighInReminderEnabledKey)
-        manager = NotificationManager(center: fake, defaults: defaults)
+        manager = makeManager()
         XCTAssertTrue(manager.isDailyWeighInReminderEnabled)
         fake.authorizationStatus = .denied
 
@@ -275,7 +287,7 @@ final class NotificationManagerSchedulingTests: XCTestCase {
 
     func testRefreshAuthorizationStatusKeepsEnabledReminderWhenAuthorized() async {
         defaults.set(true, forKey: Constants.dailyWeighInReminderEnabledKey)
-        manager = NotificationManager(center: fake, defaults: defaults)
+        manager = makeManager()
         fake.authorizationStatus = .authorized
 
         await manager.refreshAuthorizationStatus()
@@ -316,5 +328,50 @@ final class NotificationManagerSchedulingTests: XCTestCase {
         XCTAssertEqual(reloaded.dailyWeighInHour, 8)
         XCTAssertEqual(reloaded.dailyWeighInMinute, 5)
         XCTAssertTrue(reloaded.hasCompletedDailyWeighInPrompt)
+    }
+
+    func testAWeighInDropsOnlyTodaysReminder() async {
+        _ = await manager.requestDailyWeighInReminder(hour: 7, minute: 30)
+        XCTAssertEqual(scheduledDays().first, 2)
+
+        manager.recordWeighInLogged(on: clock)
+        await manager.refreshDailyWeighInSchedule()
+
+        XCTAssertEqual(scheduledDays().first, 3)
+        XCTAssertEqual(fake.pending.count, days)
+    }
+
+    func testAScalesWeighInCountsButDoesNotUnlockTheOffer() async {
+        _ = await manager.requestDailyWeighInReminder(hour: 7, minute: 30)
+
+        manager.recordImportedWeighIn(on: clock)
+        await manager.refreshDailyWeighInSchedule()
+
+        XCTAssertEqual(scheduledDays().first, 3)
+        XCTAssertFalse(manager.hasLoggedFirstWeighIn)
+    }
+
+    func testAnOlderWeighInKeepsTodaysReminder() async {
+        _ = await manager.requestDailyWeighInReminder(hour: 7, minute: 30)
+
+        manager.recordWeighInLogged(on: moment(day: 1, hour: 20))
+        await manager.refreshDailyWeighInSchedule()
+
+        XCTAssertEqual(scheduledDays().first, 2)
+    }
+
+    func testOpeningTheAppKeepsTheComingDaysSet() async {
+        _ = await manager.requestDailyWeighInReminder(hour: 7, minute: 30)
+        manager.recordWeighInLogged(on: clock)
+        await manager.refreshDailyWeighInSchedule()
+        let settled = fake.events.count
+        await manager.refreshDailyWeighInSchedule()
+        XCTAssertEqual(fake.events.count, settled, "Nothing to set again on the same day")
+
+        clock = moment(day: 9, hour: 12)
+        await makeManager().refreshDailyWeighInSchedule()
+
+        XCTAssertEqual(scheduledDays().first, 10, "Today's time has passed")
+        XCTAssertEqual(fake.pending.count, days)
     }
 }

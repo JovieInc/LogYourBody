@@ -31,6 +31,8 @@ struct LogWeightIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Weight"
     static var description = IntentDescription("Log a body weight measurement in LogYourBody.")
     static var openAppWhenRun = false
+    /// On a locked phone iOS asks for Face ID or the passcode first, then logs, instead of refusing.
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$weight) \(\.$unit)")
     }
@@ -75,6 +77,7 @@ struct LogBodyFatIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Body Fat"
     static var description = IntentDescription("Log a body fat percentage in LogYourBody.")
     static var openAppWhenRun = false
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$bodyFatPercentage)% body fat")
     }

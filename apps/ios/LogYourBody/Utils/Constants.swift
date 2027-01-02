@@ -56,6 +56,7 @@ struct Constants {
     static let dailyWeighInReminderMinuteKey = "dailyWeighInReminderMinute"
     static let dailyWeighInReminderPromptCompletedKey = "dailyWeighInReminderPromptCompleted"
     static let hasLoggedFirstWeighInKey = "hasLoggedFirstWeighIn"
+    static let latestWeighInDayKey = "latestWeighInDay"
 
     // Goal Keys
     static let goalBodyFatPercentageKey = "goalBodyFatPercentage"
