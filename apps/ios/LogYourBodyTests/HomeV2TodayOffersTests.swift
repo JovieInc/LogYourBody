@@ -65,7 +65,7 @@ final class HomeV2TodayOffersTests: XCTestCase {
         XCTAssertNil(model.line, "Nothing is offered before a weigh-in")
         await model.weighInSaved(pause: .zero)
         XCTAssertEqual(model.line, .ask(.actionButton))
-        model.decline(.actionButton)
+        model.decline(.ask(.actionButton))
         XCTAssertEqual(model.line, .later(.actionButton))
         XCTAssertEqual(model.line?.title, "It’s on your page")
 
@@ -77,9 +77,86 @@ final class HomeV2TodayOffersTests: XCTestCase {
     func testShowMeOpensThePage() async {
         let model = HomeV2OfferModel(record: HomeV2OfferRecord(defaults: defaults)) { [.actionButton] }
         await model.weighInSaved(pause: .zero)
-        model.open(.actionButton)
+        model.accept(.ask(.actionButton))
         XCTAssertNil(model.line)
         XCTAssertEqual(model.page, .actionButton)
+    }
+
+    // MARK: - Apple Health, with a stand-in for the real one
+
+    private func health(
+        answers: HealthKitConnectFollowUp = .startSync, before: Int = 0, after: Int = 0, finishes: Bool = true
+    ) -> HomeV2HealthConnection {
+        var counts = [before, after]
+        return HomeV2HealthConnection(
+            ask: { answers }, bringIn: { finishes }, weighIns: { counts.isEmpty ? after : counts.removeFirst() }
+        )
+    }
+
+    func testConnectingCountsWhatCameIn() async {
+        var said: [String] = []
+        let added = await health(before: 2, after: 216).connect { said.append("reading") }
+        XCTAssertEqual(added, .added(214))
+        XCTAssertEqual(said, ["reading"])
+        let nothing = await health().connect {}
+        XCTAssertEqual(nothing, .nothing)
+        let stopped = await health(finishes: false).connect {}
+        XCTAssertEqual(stopped, .failed)
+        let unread = await health(answers: .showInconclusiveRead).connect { XCTFail("Nothing to read yet") }
+        XCTAssertEqual(unread, .nothing)
+        let closed = await health(answers: .showRequestFailure).connect { XCTFail("Nothing to read yet") }
+        XCTAssertEqual(closed, .failed)
+    }
+
+    private func answered(_ health: HomeV2HealthConnection) async -> HomeV2OfferModel {
+        let model = HomeV2OfferModel(record: HomeV2OfferRecord(defaults: defaults), health: health) { [.appleHealth] }
+        await model.weighInSaved(pause: .zero)
+        XCTAssertEqual(model.line, .ask(.appleHealth))
+        model.accept(.ask(.appleHealth))
+        for _ in 0..<50 where model.line == .ask(.appleHealth) || model.line == .readingHealth {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return model
+    }
+
+    func testAppleHealthSaysHowManyCameAndThenGoes() async {
+        let model = await answered(health(after: 1))
+        XCTAssertEqual(model.line, .healthOn(1))
+        XCTAssertEqual(model.line?.detail, "1 weigh-in added")
+        model.leftApp()
+        XCTAssertNil(model.line, "Gone at the next open")
+    }
+
+    func testNothingFromAppleHealthOpensThePageThatSaysWhatToDo() async {
+        let model = await answered(health())
+        XCTAssertEqual(model.page, .appleHealth)
+        XCTAssertNil(model.line)
+    }
+
+    func testAppleHealthIsQuietOnlyWhenAHabitStopped() {
+        typealias WeighIn = HomeV2HealthQuiet.WeighIn
+        let now = time(9, 0)
+        func day(_ ago: Int, health: Bool = true) -> WeighIn {
+            WeighIn(date: Calendar.current.date(byAdding: .day, value: -ago, to: now) ?? now, isFromHealth: health)
+        }
+        let habit = [day(14), day(15), day(17)]
+        XCTAssertEqual(HomeV2HealthQuiet(weighIns: habit, now: now).stopped, day(14).date)
+        XCTAssertNil(HomeV2HealthQuiet(weighIns: habit + [day(3)], now: now).stopped, "Three days isn't quiet")
+        XCTAssertNil(HomeV2HealthQuiet(weighIns: habit + [day(2, health: false)], now: now).stopped, "They type it now")
+        XCTAssertNil(HomeV2HealthQuiet(weighIns: [day(14)], now: now).stopped, "One reading isn't a habit")
+        XCTAssertEqual(HomeV2HealthQuiet(weighIns: [day(14)], now: now).last, day(14).date)
+        XCTAssertNil(HomeV2HealthQuiet(weighIns: [], now: now).last)
+        let today = HomeV2HealthQuiet(weighIns: [WeighIn(date: Date(), isFromHealth: true)], now: Date())
+        XCTAssertNil(today.since(isHealthOff: true), "Never quiet since today")
+    }
+
+    func testNotNowSettlesOneQuietStretch() {
+        let model = HomeV2OfferModel(record: HomeV2OfferRecord(defaults: defaults), health: health()) { [] }
+        XCTAssertEqual(model.stillQuiet(since: time(8, 0)), time(8, 0))
+        model.decline(.healthQuiet(time(8, 0)))
+        XCTAssertNil(model.stillQuiet(since: time(8, 0)))
+        let later = time(8, 0).addingTimeInterval(86_400 * 30)
+        XCTAssertEqual(model.stillQuiet(since: later), later, "A new quiet stretch asks again")
     }
 
     func testAReminderTapOpensTheNumberBoxAndNothingElseDoes() {

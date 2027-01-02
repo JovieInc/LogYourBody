@@ -15,8 +15,8 @@ struct HomeV2TodayComposerPrompt: View {
     var onRetry: () -> Void = {}
     var onConnectHealth: () -> Void = {}
     var onKeep: (String) -> Void = { _ in }
-    var onAccept: (HomeV2Offer) -> Void = { _ in }
-    var onDecline: (HomeV2Offer) -> Void = { _ in }
+    var onAccept: (HomeV2OfferLine) -> Void = { _ in }
+    var onDecline: (HomeV2OfferLine) -> Void = { _ in }
 
     var body: some View {
         switch prompt {

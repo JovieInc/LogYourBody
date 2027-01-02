@@ -215,6 +215,8 @@
 		F7617B4DE10A73098B980B19 /* OnboardingFlowViewModel+Setup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87015F001A9D2C103F7467E /* OnboardingFlowViewModel+Setup.swift */; };
 		8C7414EAC6711493183196F3 /* HomeV2Policy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */; };
 		5EE4C99D974869A8ECE109FB /* HomeV2TodayPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */; };
+		AEBA55C4E93B728E83F2D6E0 /* HomeV2HealthPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */; };
+		4309D23511887D4061226B46 /* HomeV2HealthConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */; };
 		77BBA444186B4C3D919C5E7A /* HomeV2ActionButtonPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E67DF3FEDBFD9D85C4945BC /* HomeV2ActionButtonPage.swift */; };
 		7F7E7EAF331ABDF7C1828FDD /* HomeV2ReminderPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D684E38E143C3D6835AFD61E /* HomeV2ReminderPage.swift */; };
 		C7B210C315E0B2978EEA7AF8 /* HomeV2TodayOffers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92CC8BC93BA2BA4158E9973 /* HomeV2TodayOffers.swift */; };
@@ -1435,6 +1437,8 @@
 		B316A11A0000000000000005 /* PersonalBodyEngine.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PersonalBodyEngine.json; sourceTree = "<group>"; };
 		E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2Policy.swift; sourceTree = "<group>"; };
 		3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2TodayPolicy.swift; sourceTree = "<group>"; };
+		25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2HealthPages.swift; sourceTree = "<group>"; };
+		951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2HealthConnection.swift; sourceTree = "<group>"; };
 		5E67DF3FEDBFD9D85C4945BC /* HomeV2ActionButtonPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2ActionButtonPage.swift; sourceTree = "<group>"; };
 		D684E38E143C3D6835AFD61E /* HomeV2ReminderPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2ReminderPage.swift; sourceTree = "<group>"; };
 		A92CC8BC93BA2BA4158E9973 /* HomeV2TodayOffers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2TodayOffers.swift; sourceTree = "<group>"; };
@@ -1712,6 +1716,8 @@
 			children = (
 				E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */,
 				3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */,
+				25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */,
+				951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */,
 				5E67DF3FEDBFD9D85C4945BC /* HomeV2ActionButtonPage.swift */,
 				D684E38E143C3D6835AFD61E /* HomeV2ReminderPage.swift */,
 				A92CC8BC93BA2BA4158E9973 /* HomeV2TodayOffers.swift */,
@@ -3535,6 +3541,8 @@
 				9DA53BBE5C68C157C1C517F4 /* ExportCSVBuilder.swift in Sources */,
 				8C7414EAC6711493183196F3 /* HomeV2Policy.swift in Sources */,
 				5EE4C99D974869A8ECE109FB /* HomeV2TodayPolicy.swift in Sources */,
+				AEBA55C4E93B728E83F2D6E0 /* HomeV2HealthPages.swift in Sources */,
+				4309D23511887D4061226B46 /* HomeV2HealthConnection.swift in Sources */,
 				77BBA444186B4C3D919C5E7A /* HomeV2ActionButtonPage.swift in Sources */,
 				7F7E7EAF331ABDF7C1828FDD /* HomeV2ReminderPage.swift in Sources */,
 				C7B210C315E0B2978EEA7AF8 /* HomeV2TodayOffers.swift in Sources */,
