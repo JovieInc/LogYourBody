@@ -107,7 +107,7 @@ struct HomeV2SavedPhotoPrompt: View {
                 )
             }
         }
-        .padding(.leading, photo.url == nil ? 0 : Self.size.width - HomeV2Tokens.Space.tight / 2)
+        .padding(.leading, photo.url == nil ? 0 : Self.size.width + HomeV2Tokens.Space.tight)
         .overlay(alignment: .leading) {
             if let url = photo.url {
                 SubjectPlateView(urlString: url, size: Self.size)

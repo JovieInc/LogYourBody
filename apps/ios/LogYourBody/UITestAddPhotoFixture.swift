@@ -24,6 +24,11 @@ enum AddPhotoFixture: String {
     var livePicture: String { "SetupFirstPhoto" }
 
     #if DEBUG
+    /// The same made-up person, standing the other way.
+    static var lastPhoto: UIImage? {
+        current == .camera ? UIImage(named: "SetupFirstPhoto")?.withHorizontallyFlippedOrientation() : nil
+    }
+
     static func asset() -> AppPhotoAsset {
         let image = UIImage(named: "SetupFirstPhoto") ?? UIImage()
         return AppPhotoAsset(
