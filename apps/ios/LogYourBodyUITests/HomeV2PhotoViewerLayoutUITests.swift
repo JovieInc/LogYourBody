@@ -307,3 +307,90 @@ extension LogYourBodyUITests {
         attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
     }
 }
+
+extension HomeV2PhotoViewerLayoutUITests {
+    func testPicturePhotos() {
+        let app = openViewer()
+        capture(app, named: "photo-viewer")
+        app.buttons["home_v2_viewer_tools"].tap()
+        XCTAssertTrue(app.buttons["home_v2_photo_tool_compare"].waitForExistence(timeout: 8))
+        capture(app, named: "photo-tools")
+        app.buttons["home_v2_photo_tool_compare"].tap()
+        for (mode, name) in [("sideBySide", "side"), ("overlay", "overlay"), ("slider", "slide")] {
+            let button = app.buttons["home_v2_compare_mode_\(mode)"]
+            XCTAssertTrue(button.waitForExistence(timeout: 8))
+            button.tap()
+            settle()
+            capture(app, named: "compare-\(name)")
+        }
+        let pick = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home_v2_compare_pick_'")).firstMatch
+        pick.tap()
+        settle()
+        capture(app, named: "compare-pick")
+        app.buttons["home_v2_all_photos_close"].tap()
+        app.buttons["home_v2_compare_close"].tap()
+        openTool("timelapse", in: app)
+        settle()
+        capture(app, named: "timelapse")
+        app.buttons["home_v2_timelapse_settings"].tap()
+        settle()
+        capture(app, named: "timelapse-settings")
+        app.buttons["home_v2_timelapse_close"].tap()
+        openTool("all_photos", in: app)
+        settle()
+        capture(app, named: "photo-grid")
+    }
+
+    func testPictureShareCard() {
+        let app = openViewer()
+        openTool("share", in: app)
+        sleep(6)
+        capture(app, named: "share-ready")
+    }
+
+    func testPictureFailedPhoto() {
+        let app = openViewer(extra: ["-lybUITestHomeV2ShareMissingPhotoFixture"])
+        app.descendants(matching: .any)["home_v2_viewer_stage"].swipeRight()
+        sleep(8)
+        capture(app, named: "photo-failed")
+    }
+
+    func testPictureNoPhotos() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestSuppressWhatsNew",
+            "-lybUITestDisableBiometricLock"
+        ]
+        app.launch()
+        let photos = app.buttons["home_v2_photos"]
+        XCTAssertTrue(photos.waitForExistence(timeout: 30))
+        photos.tap()
+        settle()
+        capture(app, named: "photos-none")
+    }
+
+    private func openViewer(extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture", "-lybUITestSuppressWhatsNew",
+            "-lybUITestDisableBiometricLock"
+        ] + extra
+        app.launch()
+        let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 30))
+        photo.tap()
+        XCTAssertTrue(app.buttons["home_v2_viewer_tools"].waitForExistence(timeout: 8))
+        sleep(3)
+        return app
+    }
+
+    private func openTool(_ tool: String, in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["home_v2_viewer_tools"].waitForExistence(timeout: 8))
+        app.buttons["home_v2_viewer_tools"].tap()
+        let action = app.buttons["home_v2_photo_tool_\(tool)"]
+        XCTAssertTrue(action.waitForExistence(timeout: 8))
+        action.tap()
+    }
+
+    private func settle() { sleep(2) }
+}
