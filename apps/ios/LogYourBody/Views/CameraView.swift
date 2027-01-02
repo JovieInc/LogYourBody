@@ -93,6 +93,12 @@ struct CameraView: View {
         })
         .task(id: "\(usesFront) \(scenePhase == .active) \(taken == nil)") { await run() }
         .task(id: previousPhotoURL) {
+            #if DEBUG
+            if let stand = AddPhotoFixture.lastPhoto {
+                lastPhoto = stand
+                return
+            }
+            #endif
             guard let previousPhotoURL else { return }
             lastPhoto = await ImageCacheService.shared.loadImage(from: previousPhotoURL)
         }

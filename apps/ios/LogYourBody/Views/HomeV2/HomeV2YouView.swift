@@ -72,6 +72,7 @@ struct HomeV2YouView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: HomeV2YouRoute.self) { route in
@@ -402,7 +403,8 @@ private extension HomeV2YouView {
                     store.refresh()
                     reminderDate = NotificationManager.shared.dailyWeighInReminderDate
                     let result = HomeV2YouPolicy.settle(previous: previous, attempted: isEnabled, didSave: didApply)
-                    notes.set(result.note, for: .row(.dailyWeighIn))
+                    // iOS said no to notifications: the drawer explains it, so the row doesn't too.
+                    notes.set(isEnabled ? nil : result.note, for: .row(.dailyWeighIn))
                     if isEnabled && !didApply {
                         HapticManager.shared.notification(type: .warning)
                         showsNotificationsOff = true

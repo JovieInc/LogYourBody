@@ -144,6 +144,7 @@ struct ChatTabView: View {
             // One or the other, so two fields never trade the keyboard back and forth.
             if isSearchPageUp { searchPage } else { chatSurface }
         }
+        .readerWidth()
         .background {
             if showsTranscript {
                 (usesHomeV2Style ? HomeV2Tokens.Colors.canvas : theme.colors.background).ignoresSafeArea()
