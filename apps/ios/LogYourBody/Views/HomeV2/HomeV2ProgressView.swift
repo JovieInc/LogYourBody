@@ -478,7 +478,9 @@ struct HomeV2ProgressView: View {
     private var guidance: String {
         switch metric {
         case .ffmi: return "Log weight and body fat to fill it in."
-        case .steps: return "Connect Apple Health to bring in your steps."
+        case .steps:
+            return period?.points.isEmpty == false ? "They come in from Apple Health each day."
+                : "Connect Apple Health to bring in your steps."
         default: return "Log your \(metric.title.lowercased()), or connect Apple Health to bring in the past."
         }
     }

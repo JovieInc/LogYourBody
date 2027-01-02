@@ -373,7 +373,8 @@ struct ChatTabView: View {
             .scrollDismissesKeyboard(.interactively)
             .task {
                 // Back from search: the question that was picked, or the newest message.
-                proxy.scrollTo(foundQuestionID ?? messages.last?.id, anchor: foundQuestionID == nil ? .bottom : .top)
+                guard let id = foundQuestionID ?? messages.last?.id else { return }
+                proxy.scrollTo(id, anchor: foundQuestionID == nil ? .bottom : .top)
                 foundQuestionID = nil
             }
             .onChange(of: messages.count) { _, _ in
@@ -1320,6 +1321,8 @@ struct ChatTabView: View {
 
     private var loggingPlusButton: some View {
         Button {
+            // A hold that ends without a drag can leave the menu up. The x always closes it.
+            if isMenuUp { return cancelLoggingSelection() }
             guard !didRecognizeLoggingHold else { return }
             isLoggingPlusAccessibilityFocused = false
             loggingSelector.toggleTapSelection()
