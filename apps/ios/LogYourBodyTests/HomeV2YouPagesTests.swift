@@ -13,7 +13,9 @@ final class HomeV2YouPagesTests: XCTestCase {
 
     func testAGoalSaysHowFarItIsInItsOwnUnit() {
         XCTAssertEqual(HomeV2GoalPolicy.comparison(175, today: 181, kind: .weight, system: .imperial), "6 lb less than today")
-        XCTAssertEqual(HomeV2GoalPolicy.comparison(12, today: 15.5, kind: .bodyFat, system: .metric), "3.5 points less than today")
+        XCTAssertEqual(
+            HomeV2GoalPolicy.comparison(12, today: 15.5, kind: .bodyFat, system: .metric), "3.5 points less than today"
+        )
         XCTAssertEqual(HomeV2GoalPolicy.comparison(23, today: 22, kind: .ffmi, system: .metric), "1 more than today")
         XCTAssertEqual(HomeV2GoalPolicy.comparison(181, today: 181, kind: .weight, system: .imperial), "The same as today")
         XCTAssertNil(HomeV2GoalPolicy.comparison(175, today: nil, kind: .weight, system: .imperial))

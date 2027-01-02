@@ -686,20 +686,58 @@ final class LogYourBodyUITests: XCTestCase {
         scrollUntilHittable(logoutButton, in: app)
         XCTAssertTrue(logoutButton.waitForExistence(timeout: 5))
         XCTAssertTrue(logoutButton.isHittable)
-        let question = app.staticTexts["Log out?"]
-        XCTAssertFalse(question.exists)
+        let logoutConfirmation = app.scrollViews
+            .containing(NSPredicate(format: "label == %@", "Log out?")).firstMatch
+        XCTAssertFalse(logoutConfirmation.exists)
         logoutButton.tap()
-        XCTAssertTrue(question.waitForExistence(timeout: 5), app.debugDescription)
-        app.buttons["settings_logout_cancel"].tap()
-        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+
+        // A drawer can expose both a wrapper button and its action button.
+        // Require one distinct action frame inside this drawer.
+        XCTAssertTrue(logoutConfirmation.waitForExistence(timeout: 5), app.debugDescription)
+        let cancelLogout = try hittableLogoutAction(
+            in: logoutConfirmation, identifier: "settings_logout_cancel", label: "Stay"
+        )
+        cancelLogout.tap()
+        XCTAssertTrue(logoutConfirmation.waitForNonExistence(timeout: 5))
         XCTAssertTrue(logoutButton.exists)
         XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)
 
         logoutButton.tap()
-        XCTAssertTrue(question.waitForExistence(timeout: 5), app.debugDescription)
-        app.buttons["settings_logout_confirm"].tap()
+        XCTAssertTrue(logoutConfirmation.waitForExistence(timeout: 5), app.debugDescription)
+        let confirmLogout = try hittableLogoutAction(
+            in: logoutConfirmation, identifier: "settings_logout_confirm", label: "Log out"
+        )
+        confirmLogout.tap()
 
         XCTAssertTrue(app.buttons["continueWithAppleButton"].waitForExistence(timeout: 8))
+    }
+
+    private func hittableLogoutAction(in alert: XCUIElement, identifier: String, label: String) throws -> XCUIElement {
+        let candidates = alert.buttons.matching(identifier: identifier)
+        func interactiveActions() -> [XCUIElement] {
+            candidates.allElementsBoundByIndex.filter {
+                $0.label == label && $0.isEnabled && $0.isHittable
+            }.reduce(into: [XCUIElement]()) { unique, action in
+                if !unique.contains(where: { $0.frame == action.frame }) {
+                    unique.append(action)
+                }
+            }
+        }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            interactiveActions().count == 1
+        }, object: nil)
+        let result = XCTWaiter.wait(for: [ready], timeout: 5)
+        let controls = alert.buttons.allElementsBoundByIndex.map {
+            "\($0.identifier)=\($0.label) enabled=\($0.isEnabled) hittable=\($0.isHittable) frame=\($0.frame)"
+        }
+        XCTContext.runActivity(named: "Logout action \(identifier): \(controls)") { activity in
+            let attachment = XCTAttachment(string: alert.debugDescription)
+            attachment.lifetime = .keepAlways
+            activity.add(attachment)
+        }
+        XCTAssertEqual(result, .completed, alert.debugDescription)
+        let actions = interactiveActions()
+        return try XCTUnwrap(actions.count == 1 ? actions.first : nil, alert.debugDescription)
     }
 
     func testProfileEditorProvidesAnEscapeRoute() throws {

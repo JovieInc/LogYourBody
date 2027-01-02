@@ -73,7 +73,6 @@
       "apps/ios/LogYourBody/Views/PreferencesView.swift": 4,
       "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift": 1,
       "apps/ios/LogYourBody/Views/ProgressPhotoCarouselView.swift": 2,
-      "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1,
       "apps/ios/LogYourBody/Views/TrainingProgressViews.swift": 2,
       "apps/ios/LogYourBody/Views/TrainingViews.swift": 8
     },
@@ -120,8 +119,7 @@
       "apps/ios/LogYourBody/Views/MesocycleCanvas.swift": 2
     },
     "main-actor-sync-io": {
-      "apps/ios/LogYourBody/Services/TrainingDraftStore.swift": 5,
-      "apps/ios/LogYourBody/Views/ExportDataView.swift": 2
+      "apps/ios/LogYourBody/Services/TrainingDraftStore.swift": 5
     },
     "observable-object-type": {
       "apps/ios/LogYourBody/Components/ToastManager.swift": 1,
@@ -192,19 +190,16 @@
       "apps/ios/LogYourBody/Views/BodySpecIntegrationView.swift": 1,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+HeaderAndSync.swift": 1,
       "apps/ios/LogYourBody/Views/DelegatedTrainingView.swift": 2,
-      "apps/ios/LogYourBody/Views/ExportDataView.swift": 1,
       "apps/ios/LogYourBody/Views/HomeV2/HomeV2MetricEditorial.swift": 2,
       "apps/ios/LogYourBody/Views/IntegrationsView.swift": 1,
       "apps/ios/LogYourBody/Views/PreferencesView+Helpers.swift": 1,
-      "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1,
       "apps/ios/LogYourBody/Views/TrainingProgressViews.swift": 1
     },
     "polling-timer": {
       "apps/ios/LogYourBody/DesignSystem/Organisms/VerificationForm.swift": 1,
       "apps/ios/LogYourBody/Services/HealthKitManager+Part02.swift": 1,
       "apps/ios/LogYourBody/Services/LoadingManager.swift": 1,
-      "apps/ios/LogYourBody/Services/RealtimeSyncManager+Part01.swift": 1,
-      "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1
+      "apps/ios/LogYourBody/Services/RealtimeSyncManager+Part01.swift": 1
     },
     "strict-concurrency-not-complete": {
       "apps/ios/LogYourBody.xcodeproj/project.pbxproj": 8

@@ -312,7 +312,8 @@ private extension HomeV2YouView {
     func destination(_ route: HomeV2YouRoute) -> some View {
         switch route {
         case .name:
-            HomeV2YouNamePage(name: AuthManager.shared.currentUser?.profile?.fullName ?? AuthManager.shared.currentUser?.name ?? "") {
+            let user = AuthManager.shared.currentUser
+            HomeV2YouNamePage(name: user?.profile?.fullName ?? user?.name ?? "") {
                 saveProfile(.fullName($0), field: .name)
             }
         case .height:

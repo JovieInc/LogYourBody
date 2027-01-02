@@ -134,12 +134,12 @@ def check_logout_alert(root: Path, violations: list, violation) -> None:
         "actions.count == 1 ? actions.first : nil",
     )
     outcomes = (
-        'identifier: "settings_logout_cancel", label: "Cancel"',
+        'identifier: "settings_logout_cancel", label: "Stay"',
         "cancelLogout.tap()",
         "XCTAssertTrue(logoutConfirmation.waitForNonExistence(timeout: 5))",
         "XCTAssertTrue(logoutButton.exists)",
         'XCTAssertFalse(app.buttons["continueWithAppleButton"].exists)',
-        'identifier: "settings_logout_confirm", label: "Log Out"',
+        'identifier: "settings_logout_confirm", label: "Log out"',
         "confirmLogout.tap()",
         'XCTAssertTrue(app.buttons["continueWithAppleButton"].waitForExistence(timeout: 8))',
     )

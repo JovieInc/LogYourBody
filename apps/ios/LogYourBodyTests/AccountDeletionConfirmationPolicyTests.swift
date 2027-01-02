@@ -43,6 +43,7 @@ final class AccountDeletionConfirmationPolicyTests: XCTestCase {
             DeleteAccountCopy.lastDetail(counts, hasPlan: true),
             "214 days and 38 photos go for good. Your plan keeps renewing until you cancel it in the App Store."
         )
-        XCTAssertEqual(DeleteAccountCopy.lastDetail(LoggedCounts(days: 0, photos: 0), hasPlan: false), "Your account goes for good.")
+        let nothing = LoggedCounts(days: 0, photos: 0)
+        XCTAssertEqual(DeleteAccountCopy.lastDetail(nothing, hasPlan: false), "Your account goes for good.")
     }
 }

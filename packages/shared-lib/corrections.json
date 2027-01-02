@@ -5601,7 +5601,7 @@
     },
     "guard": {
       "path": "apps/ios/LogYourBodyUITests/LogYourBodyUITests.swift",
-      "anchor": "let logoutConfirmation = app.alerts[\"Log out of LogYourBody?\"]"
+      "anchor": ".containing(NSPredicate(format: \"label == %@\", \"Log out?\")).firstMatch"
     },
     "level": "codebase",
     "ruleId": "code-prevention"

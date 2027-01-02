@@ -262,7 +262,8 @@ struct HomeV2ConnectionsPage: View {
                 .environmentObject(AuthManager.shared)
         } label: {
             HomeV2YouDetailRow(
-                title: HomeV2ConnectionsCopy.export, detail: HomeV2ConnectionsCopy.exportDetail, systemImage: "square.and.arrow.down"
+                title: HomeV2ConnectionsCopy.export, detail: HomeV2ConnectionsCopy.exportDetail,
+                systemImage: "square.and.arrow.down"
             ) { HomeV2YouChevron() }
         }
         .buttonStyle(.plain)

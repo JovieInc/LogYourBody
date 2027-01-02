@@ -104,7 +104,8 @@ struct HomeV2YouPage<Trailing: View, Content: View, Footer: View>: View {
 
 extension HomeV2YouPage where Trailing == EmptyView {
     init(
-        title: String, leave: HomeV2YouPageLeave = .back, leaveIdentifier: String = "home_v2_you_back", placement: HomeV2YouPagePlacement = .top,
+        title: String, leave: HomeV2YouPageLeave = .back, leaveIdentifier: String = "home_v2_you_back",
+        placement: HomeV2YouPagePlacement = .top,
         backdrop: HomeV2YouPageBackdrop = .weave,
         @ViewBuilder content: @escaping () -> Content, @ViewBuilder footer: @escaping () -> Footer
     ) {
@@ -117,7 +118,8 @@ extension HomeV2YouPage where Trailing == EmptyView {
 
 extension HomeV2YouPage where Trailing == EmptyView, Footer == EmptyView {
     init(
-        title: String, leave: HomeV2YouPageLeave = .back, leaveIdentifier: String = "home_v2_you_back", placement: HomeV2YouPagePlacement = .top,
+        title: String, leave: HomeV2YouPageLeave = .back, leaveIdentifier: String = "home_v2_you_back",
+        placement: HomeV2YouPagePlacement = .top,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.init(
@@ -283,7 +285,8 @@ struct HomeV2YouFooter: View {
     @ViewBuilder private var secondButton: some View {
         if let second {
             HomeV2SmallButton(
-                title: second.title, style: .quiet, isEnabled: second.isEnabled, identifier: second.identifier, action: second.action
+                title: second.title, style: .quiet, isEnabled: second.isEnabled, identifier: second.identifier,
+                action: second.action
             )
         }
     }

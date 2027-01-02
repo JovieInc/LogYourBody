@@ -46,7 +46,8 @@ struct ExportFile: Equatable, Sendable {
 
     /// "214 days and 38 photos, 86 MB", and how many photos couldn't be fetched.
     var summary: String {
-        var facts = [counts.text, bytes > 0 ? bytes.formatted(.byteCount(style: .file)) : nil].compactMap { $0 }.joined(separator: ", ")
+        let size = bytes > 0 ? bytes.formatted(.byteCount(style: .file)) : nil
+        var facts = [counts.text, size].compactMap { $0 }.joined(separator: ", ")
         if missingPhotos > 0 {
             facts += ". \(LoggedCounts.count(missingPhotos, "photo")) didn’t come through."
         }

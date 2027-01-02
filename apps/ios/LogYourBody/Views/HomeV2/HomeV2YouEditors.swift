@@ -137,7 +137,8 @@ struct HomeV2YouBirthdayDrawer: View {
             detail: HomeV2YouEditorCopy.birthdayDetail,
             main: SetupAction(title: HomeV2YouPageCopy.save, identifier: "profile_editor_save") { onSave(date) },
             quiet: SetupAction(
-                title: HomeV2YouEditorCopy.cancel, identifier: SettingsSurfacePolicy.profileEditorCancelIdentifier, action: onCancel
+                title: HomeV2YouEditorCopy.cancel, identifier: SettingsSurfacePolicy.profileEditorCancelIdentifier,
+                action: onCancel
             )
         ) {
             DatePicker(
