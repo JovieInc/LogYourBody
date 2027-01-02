@@ -63,6 +63,7 @@ struct HomeV2TodayView: View {
     var stepPoints: [MetricChartDataPoint] = []
     var systemState: HomeV2SystemState?
     var loggedConfirmation: String?
+    var savedPhoto: HomeV2SavedPhoto?
     var undoFailed = false
     /// The metric to make a card of, just after a screenshot.
     var shareTitle: String?
@@ -196,6 +197,7 @@ struct HomeV2TodayView: View {
             offer: nil,
             saveFailed: false,
             logged: loggedConfirmation,
+            savedPhoto: savedPhoto,
             hasClash: content?.clash != nil,
             isHealthOff: systemState == .healthOff,
             asksForCheckIn: !isLoading && !needsFirstNumber && content?.asksForCheckIn == true,

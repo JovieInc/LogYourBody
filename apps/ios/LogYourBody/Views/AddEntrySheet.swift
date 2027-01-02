@@ -25,11 +25,11 @@ enum NativeSheetPresentationPolicy {
 
     static func detents(for surface: Surface) -> Set<PresentationDetent> {
         switch surface {
-        case .addEntry, .addMedication, .progressPhotoAttach, .paywallLegal:
+        case .addEntry, .addMedication, .paywallLegal:
             return [.medium, .large]
         case .bugReportPrompt:
             return [.medium]
-        case .camera, .bugReportForm, .dailyReminder, .bulkPhotoImport:
+        case .camera, .progressPhotoAttach, .bugReportForm, .dailyReminder, .bulkPhotoImport:
             return []
         }
     }
@@ -57,7 +57,7 @@ enum NativeSheetPresentationPolicy {
 
     static func usesNativeNavigationChrome(_ surface: Surface) -> Bool {
         switch surface {
-        case .camera:
+        case .camera, .progressPhotoAttach:
             return false
         default:
             return true

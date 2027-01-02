@@ -94,6 +94,7 @@ extension DashboardViewLiquid {
             bodyMetrics: bodyMetrics,
             selectedIndex: $selectedIndex,
             formatters: homeV2Formatters,
+            outline: $pendingOutline,
             onClose: { isHomeV2ViewerPresented = false },
             onTool: { openHomeV2PhotoTool($0) }
         )

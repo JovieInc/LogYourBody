@@ -71,7 +71,7 @@
       "apps/ios/LogYourBody/Views/MesocycleCanvas.swift": 6,
       "apps/ios/LogYourBody/Views/PaywallView.swift": 2,
       "apps/ios/LogYourBody/Views/PreferencesView.swift": 4,
-      "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift": 2,
+      "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift": 1,
       "apps/ios/LogYourBody/Views/ProgressPhotoCarouselView.swift": 2,
       "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1,
       "apps/ios/LogYourBody/Views/TrainingProgressViews.swift": 2,
@@ -102,8 +102,7 @@
     "main-actor-image-decode": {
       "apps/ios/LogYourBody/Services/BackgroundPhotoUploadService.swift": 1,
       "apps/ios/LogYourBody/Services/PhotoUploadManager.swift": 2,
-      "apps/ios/LogYourBody/Views/BugReportViews.swift": 1,
-      "apps/ios/LogYourBody/Views/CameraView.swift": 1
+      "apps/ios/LogYourBody/Views/BugReportViews.swift": 1
     },
     "main-actor-json-codec": {
       "apps/ios/LogYourBody/Services/AuthManager.swift": 8,
@@ -191,7 +190,6 @@
       "apps/ios/LogYourBody/Utils/ExportCSVBuilder.swift": 1,
       "apps/ios/LogYourBody/Utils/UnitConversion.swift": 1,
       "apps/ios/LogYourBody/Views/BodySpecIntegrationView.swift": 1,
-      "apps/ios/LogYourBody/Views/CameraView.swift": 1,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+HeaderAndSync.swift": 1,
       "apps/ios/LogYourBody/Views/DelegatedTrainingView.swift": 2,
       "apps/ios/LogYourBody/Views/ExportDataView.swift": 1,

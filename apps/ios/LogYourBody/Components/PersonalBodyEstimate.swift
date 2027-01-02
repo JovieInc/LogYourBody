@@ -20,8 +20,7 @@ enum PersonalBodyEstimate {
     static let dragGain = 0.008
     static let yawLimit = Double.pi
     static let benefitCopy =
-        "A front and a side from this session can adjust the personal outline for this date. " +
-        "It stays on this phone and does not measure body fat."
+        "An estimate of your shape, drawn on this device. It isn’t a body fat reading."
 
     static func defaultShape(frame: Double) -> PersonalBodyShape {
         PersonalBodyShape(adiposity: 0.5, muscularity: 0.5, frame: clampUnit(frame), depth: 0.5)

@@ -26,7 +26,10 @@ extension DashboardViewLiquid {
             ),
             stepPoints: steps,
             systemState: homeV2SystemState,
-            loggedConfirmation: homeV2Logged.flatMap { Calendar.current.isDateInToday($0.date) ? $0.confirmationText : nil },
+            loggedConfirmation: homeV2Logged.flatMap {
+                $0.photo == nil && Calendar.current.isDateInToday($0.date) ? $0.confirmationText : nil
+            },
+            savedPhoto: homeV2Logged?.photo,
             undoFailed: homeV2Logged?.undoFailed == true,
             shareTitle: screenshotShare?.title,
             actions: homeV2TodayActions,

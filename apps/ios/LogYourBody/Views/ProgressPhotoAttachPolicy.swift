@@ -1,77 +1,51 @@
-import SwiftUI
+import Foundation
 import UIKit
 
 enum ProgressPhotoAttachStatus: Equatable {
+    /// No photo yet: the camera is open.
     case empty
     case ready
-    case permissionDenied
     case processing
     case success
+    /// Why it isn't saved, in words that say what to do about it.
     case failed(String)
 }
 
-struct ProgressPhotoAttachPolicy {
-    static func title(targetHasPhoto: Bool) -> String {
-        targetHasPhoto ? "Update progress photo" : "Add progress photo"
-    }
+/// A photo that is on the timeline now.
+struct SavedProgressPhoto {
+    let metricId: String
+    let accountId: String
+    let date: Date
+    let image: UIImage
+    let pose: PersonalBodyViewKind
+    /// It made its own entry, so taking it back removes only the photo.
+    let isNewEntry: Bool
+}
 
-    static func targetCopy(hasTargetMetric: Bool, targetDate: Date) -> String {
-        let dateText = FormatterCache.mediumDateFormatter.string(from: targetDate)
-        return hasTargetMetric ? "Attaches to \(dateText)" : "Adds to \(dateText)"
-    }
-
-    static func statusTitle(for status: ProgressPhotoAttachStatus) -> String {
+enum ProgressPhotoAttachPolicy {
+    /// What VoiceOver says when something changes; nothing while choosing.
+    static func announcement(for status: ProgressPhotoAttachStatus) -> String? {
         switch status {
-        case .empty:
-            return "Choose a photo"
-        case .ready:
-            return "Ready to attach"
-        case .permissionDenied:
-            return "Permission needed"
-        case .processing:
-            return "Processing photo"
-        case .success:
-            return "Photo added"
-        case .failed:
-            return "Photo failed"
-        }
-    }
-
-    static func statusMessage(for status: ProgressPhotoAttachStatus) -> String {
-        switch status {
-        case .empty:
-            return "Take one photo or choose one from your library."
-        case .ready:
-            return "Review the photo, then attach it to this timeline point."
-        case .permissionDenied:
-            return "Enable camera or photo access in Settings, then try again."
-        case .processing:
-            return "Keep this sheet open while the photo is prepared and uploaded."
-        case .success:
-            return "The photo is now part of your body-composition timeline."
-        case .failed(let message):
-            return message.isEmpty ? "Try again with another photo." : message
-        }
-    }
-
-    static func canUseCamera(isAvailable: Bool, authorizationStatus: AppAuthorizationState) -> Bool {
-        guard isAvailable else { return false }
-        switch authorizationStatus {
-        case .authorized, .notDetermined:
-            return true
-        case .denied, .restricted, .unknown:
-            return false
+        case .empty, .ready: nil
+        case .processing: AddPhotoCopy.saving
+        case .success: AddPhotoCopy.saved
+        case .failed(let detail): "\(AddPhotoCopy.notSaved). \(detail)"
         }
     }
 
     static func isBusy(status: ProgressPhotoAttachStatus) -> Bool {
-        if case .processing = status {
-            return true
-        }
-        return false
+        status == .processing
     }
 
     static func canDismiss(status: ProgressPhotoAttachStatus) -> Bool {
         NativeSheetPresentationPolicy.canDismissProgressPhotoAttach(status: status)
+    }
+
+    /// A day they picked keeps the time of the photo, so it stays in order.
+    static func date(onDayOf day: Date, keepingTimeOf time: Date, calendar: Calendar = .current) -> Date {
+        let parts = calendar.dateComponents([.hour, .minute, .second], from: time)
+        return calendar.date(
+            bySettingHour: parts.hour ?? 12, minute: parts.minute ?? 0, second: parts.second ?? 0, of: day
+        ) ?? day
     }
 }

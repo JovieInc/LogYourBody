@@ -3,7 +3,7 @@ import SwiftUI
 extension DashboardViewLiquid {
     func weeklyPhotoAttachSheet<Content: View>(on content: Content) -> some View {
         content
-            .sheet(isPresented: $isProgressPhotoAttachPresented) {
+            .fullScreenCover(isPresented: $isProgressPhotoAttachPresented) {
                 if !isDatedTimelineEnabled || datedTimelineIsOwned {
                     ProgressPhotoAttachSheet(
                         targetMetric: progressPhotoAttachTarget,
@@ -15,8 +15,8 @@ extension DashboardViewLiquid {
                         },
                         onCheckInSaved: { outcome in
                             pendingWeeklyPhotoMoment = outcome.selectedMoment
-                            pendingWeeklyCompare = outcome.offersComparison && outcome.originalImageUsable
                         },
+                        onSaved: noteSavedPhoto,
                         presentationOwner: isDatedTimelineEnabled ? datedTimelineOwner : nil
                     )
                     .environmentObject(authManager)
@@ -25,17 +25,25 @@ extension DashboardViewLiquid {
             .onChange(of: isProgressPhotoAttachPresented) { _, presented in
                 guard !presented else { return }
                 let moment = pendingWeeklyPhotoMoment
-                let compare = pendingWeeklyCompare
                 pendingWeeklyPhotoMoment = nil
-                pendingWeeklyCompare = false
                 progressPhotoAttachFallbackOverride = nil
                 if let moment {
                     selectClosestMetric(to: moment)
                 }
-                guard compare, HomeV2Policy.isEnabled(), let pair = homeV2DefaultPair else { return }
-                homeV2PhotoRoute = .compare(pair)
-                isHomeV2ViewerPresented = true
             }
+    }
+
+    /// Today says it's saved and can take it back. The outline waits for the
+    /// first time they open that photo.
+    private func noteSavedPhoto(_ photo: SavedProgressPhoto) {
+        homeV2Logged = HomeV2LoggedEntry(
+            metricId: photo.metricId, userId: photo.accountId, date: photo.date, previousMetric: nil,
+            valueText: "", unit: "",
+            photo: HomeV2SavedPhoto(
+                url: bodyMetrics.first { $0.id == photo.metricId }?.photoUrl, canUndo: photo.isNewEntry
+            )
+        )
+        pendingOutline = PersonalBodyOutlineRequest(photo: photo)
     }
 
     /// The newest other diary photo, used only as an optional pose outline.

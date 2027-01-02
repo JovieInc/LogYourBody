@@ -4,303 +4,270 @@
 //
 import SwiftUI
 import UIKit
-import PhotosUI
 
+enum PhotoPose: String, CaseIterable, Identifiable {
+    case front
+    case side
+    case back
+
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+/// A photo taken here, and what is known about how.
+struct TakenPhoto {
+    let image: UIImage
+    let pose: PhotoPose
+    let isMirrored: Bool
+}
+
+/// Takes one photo in the same pose as the last, which shows faintly behind.
 struct CameraView: View {
-    var hasPreviousPhoto = false
     var previousPhotoURL: String?
-    var onCaptureStarted: (String) -> Void = { _ in }
-    var onCaptureContext: (String, String) -> Void = { _, _ in }
-    let onImageCaptured: (UIImage) -> Void
+    /// The day the photo goes on, when it isn't today.
+    var day = Date()
+    var closeIdentifier = "progress_photo_camera_cancel"
+    var onOpened: () -> Void = {}
+    var onOff: () -> Void = {}
+    let onClose: () -> Void
+    let onPicked: (AppPhotoAsset) -> Void
+    let onKeep: (TakenPhoto) -> Void
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var selectedPose = "Front"
+    @State private var camera: PhotoCamera
+    @State private var pose = PhotoPose.front
+    @State private var taken: TakenPhoto?
+    @State private var lastPhoto: UIImage?
     @State private var showsSettings = false
-    @State private var showsSystemCamera = false
     @State private var showsLibrary = false
-    @State private var libraryItem: PhotosPickerItem?
-    @State private var reviewImage: UIImage?
-    @State private var timerSeconds = 0
-    @State private var showsGuidance = true
-    @State private var mirrorIsOn = true
-    @State private var ghostImage: UIImage?
+    @State private var countdown: Int?
+    @State private var countdownTask: Task<Void, Never>?
+    @AppStorage("photoCameraTimer") private var timer = 0
+    @AppStorage("photoCameraShowsLast") private var showsLast = true
+    @AppStorage("photoCameraMirror") private var isMirrored = false
+    @AppStorage("photoCameraFront") private var usesFront = true
+    @Environment(\.scenePhase) private var scenePhase
 
-    private let poses = ["Front", "Side", "Back"]
-    private var guidance: WeeklyPhotoCheckInPolicy.Guidance {
-        WeeklyPhotoCheckInPolicy.guidance(hasPreviousPhoto: hasPreviousPhoto, guideEnabled: showsGuidance)
-    }
+    /// Room under the picture for the poses and the shutter.
+    private static let below: CGFloat = 176
 
-    #if DEBUG
-    private var usesFixture: Bool {
-        ProcessInfo.processInfo.arguments.contains("-lybUITestProgressPhotoReviewFixture")
+    init(
+        previousPhotoURL: String? = nil,
+        day: Date = Date(),
+        closeIdentifier: String = "progress_photo_camera_cancel",
+        onOpened: @escaping () -> Void = {},
+        onOff: @escaping () -> Void = {},
+        onClose: @escaping () -> Void,
+        onPicked: @escaping (AppPhotoAsset) -> Void,
+        onKeep: @escaping (TakenPhoto) -> Void
+    ) {
+        self.previousPhotoURL = previousPhotoURL
+        self.day = day
+        self.closeIdentifier = closeIdentifier
+        self.onOpened = onOpened
+        self.onOff = onOff
+        self.onClose = onClose
+        self.onPicked = onPicked
+        self.onKeep = onKeep
+        _camera = State(initialValue: PhotoCamera(phase: AddPhotoFixture.current?.cameraPhase ?? .starting))
     }
-    #else
-    private let usesFixture = false
-    #endif
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            if let reviewImage {
-                review(image: reviewImage)
+        Group {
+            if let taken {
+                PhotoReviewPage(
+                    photo: taken, day: day, closeIdentifier: closeIdentifier, onClose: onClose,
+                    onRetake: { self.taken = nil }, onKeep: { onKeep(taken) }
+                )
+            } else if camera.phase == .off || camera.phase == .missing {
+                CameraOffPage(
+                    isMissing: camera.phase == .missing, closeIdentifier: closeIdentifier, onClose: onClose,
+                    onPick: pickFromPhotos
+                )
             } else {
-                capture
+                livePage
             }
         }
         .preferredColorScheme(.dark)
-        .statusBarHidden()
-        .fullScreenCover(isPresented: $showsSystemCamera) {
-            PlatformCameraCaptureView { image in
-                reviewImage = image
-            }
-            .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $showsLibrary, selection: $libraryItem, matching: .images)
-        .onChange(of: libraryItem) { _, item in
-            guard let item else { return }
-            Task {
-                guard let data = try? await item.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else { return }
-                await MainActor.run { reviewImage = image }
-            }
-        }
+        .appPhotosPicker(isPresented: $showsLibrary, maxSelectionCount: 1, onStart: {}, onSelection: { assets in
+            if let asset = assets.first { onPicked(asset) }
+        })
+        .task(id: "\(usesFront) \(scenePhase == .active) \(taken == nil)") { await run() }
         .task(id: previousPhotoURL) {
             guard let previousPhotoURL else { return }
-            ghostImage = await ImageCacheService.shared.loadImage(from: previousPhotoURL)
+            lastPhoto = await ImageCacheService.shared.loadImage(from: previousPhotoURL)
         }
-        .onAppear {
-            #if DEBUG
-            if usesFixture { reviewImage = makeFixturePhoto() }
-            #endif
+        .onChange(of: camera.phase) { _, phase in
+            if phase == .off { onOff() }
+            if phase == .live { onOpened() }
         }
+        .onDisappear {
+            cancelCountdown()
+            camera.stop()
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("progress_photo_camera")
     }
 
-    private var capture: some View {
+    private var livePage: some View {
         VStack(spacing: 0) {
-            cameraHeader(title: "Take photo")
-            ZStack {
-                LinearGradient(colors: [Color(white: 0.12), Color(white: 0.025)], startPoint: .top, endPoint: .bottom)
-                if guidance.showsPreviousOutline {
-                    ghostPhoto
-                    PoseGuide()
-                }
-                VStack {
-                    Spacer()
-                    if showsGuidance {
-                        Text("\(guidance.distanceCue) \(guidance.poseCue)")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(.black.opacity(0.55), in: Capsule())
-                            .accessibilityIdentifier("progress_photo_camera_tip")
-                            .padding(.bottom, 16)
-                    }
-                }
-            }
-            .aspectRatio(4.0 / 5.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .padding(.horizontal, 16)
-            Spacer(minLength: 12)
-            captureBar
-        }
-        .padding(.top, 8)
-        .padding(.bottom, 20)
-    }
-
-    private var captureBar: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Button("Library") {
-                    onCaptureStarted("library")
-                    showsLibrary = true
-                }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 76)
-                    .accessibilityLabel("Choose from Library")
-                    .accessibilityIdentifier("progress_photo_camera_library")
-                Button {
-                    showsSystemCamera = true
-                } label: {
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 76, height: 76)
-                        .overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 4).padding(4))
-                }
-                .accessibilityLabel("Capture photo")
-                .accessibilityIdentifier("progress_photo_camera_shutter")
-                Button { showsSettings.toggle() } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Capture settings")
-                        Text("\(selectedPose)  ⌄").foregroundStyle(.white.opacity(0.65))
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 104, alignment: .leading)
-                }
-                .accessibilityLabel("Capture settings, \(selectedPose)")
-                .accessibilityIdentifier("progress_photo_camera_settings")
-            }
-            if showsSettings {
-                HStack(spacing: 8) {
-                    ForEach(poses, id: \.self) { pose in
-                        Button(pose) { selectedPose = pose }
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(selectedPose == pose ? .black : .white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(selectedPose == pose ? .white : .white.opacity(0.12), in: Capsule())
-                    }
-                    Button(timerSeconds == 0 ? "Timer off" : "\(timerSeconds)s") {
-                        timerSeconds = timerSeconds == 0 ? 3 : 0
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.12), in: Capsule())
-                    Button(showsGuidance ? "Hide guidance" : "Show guidance") {
-                        showsGuidance.toggle()
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.12), in: Capsule())
-                    .accessibilityIdentifier("progress_photo_camera_guidance_toggle")
-                    Button(mirrorIsOn ? "Mirrored" : "Original") {
-                        mirrorIsOn.toggle()
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.white.opacity(0.12), in: Capsule())
-                    .accessibilityIdentifier("progress_photo_camera_mirror_toggle")
-                }
-                .accessibilityIdentifier("progress_photo_camera_settings_panel")
-            }
-        }
-        .foregroundStyle(.white)
-    }
-
-    private func review(image: UIImage) -> some View {
-        VStack(spacing: 0) {
-            cameraHeader(title: "Review photo")
-            Image(uiImage: image)
-                .resizable()
-                .aspectRatio(4.0 / 5.0, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.horizontal, 16)
-                .accessibilityLabel("Photo review")
-                .accessibilityIdentifier("progress_photo_review_plate")
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(selectedPose) · \(HomeV2Copy.todayDateText(Date()))")
-                    .font(.system(size: 16, weight: .semibold))
-                Text("Not saved · Pose matched to \(matchedDateText)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.62))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            Spacer(minLength: 12)
-            Button("Retake") { reviewImage = nil }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.68))
-                .accessibilityIdentifier("progress_photo_review_retake")
-            Button {
-                let viewpoint = selectedPose.lowercased()
-                onCaptureContext(viewpoint, mirrorIsOn ? "mirrored" : "original")
-                onImageCaptured(image)
-                dismiss()
-            } label: {
-                Text("Save photo")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(.white, in: Capsule())
-            }
-            .accessibilityIdentifier("progress_photo_review_save")
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-        }
-        .padding(.top, 8)
-        .padding(.bottom, 20)
-    }
-
-    private func cameraHeader(title: String) -> some View {
-        HStack {
-            Button("Cancel") { dismiss() }
-                .foregroundStyle(.white.opacity(0.78))
-                .accessibilityIdentifier("progress_photo_camera_cancel")
-            Spacer()
-            Text(title).font(.system(size: 17, weight: .bold))
-            Spacer()
-            Color.clear.frame(width: 52)
-        }
-        .padding(.horizontal, 20)
-        .frame(height: 44)
-    }
-
-    private var matchedDateText: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        return formatter.string(from: Date().addingTimeInterval(-86_400))
-    }
-
-    private var ghostPhoto: some View {
-        Group {
-            if let ghostImage {
-                Image(uiImage: ghostImage)
-                    .resizable()
-                    .scaledToFit()
-                    .opacity(0.28)
-                    .accessibilityLabel("Outline of the previous photo")
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: 220))
-                    .foregroundStyle(.white.opacity(0.08))
-            }
-        }
-        .accessibilityIdentifier("progress_photo_camera_previous_outline")
-        .accessibilityHidden(ghostImage == nil)
-    }
-
-    #if DEBUG
-    private func makeFixturePhoto() -> UIImage {
-        let size = CGSize(width: 900, height: 1_125)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            context.cgContext.setFillColor(CGColor(red: 0.13, green: 0.14, blue: 0.17, alpha: 1))
-            context.cgContext.fill(CGRect(origin: .zero, size: size))
-            context.cgContext.setFillColor(CGColor(red: 0.46, green: 0.48, blue: 0.53, alpha: 1))
-            context.cgContext.fillEllipse(in: CGRect(x: 325, y: 130, width: 250, height: 250))
-            context.cgContext.fill(CGRect(x: 270, y: 350, width: 360, height: 610))
-        }
-    }
-    #endif
-}
-
-private struct PoseGuide: View {
-    var body: some View {
-        GeometryReader { proxy in
-            Path { path in
-                let width = proxy.size.width * 0.46
-                let height = proxy.size.height * 0.78
-                let rect = CGRect(
-                    x: (proxy.size.width - width) / 2,
-                    y: (proxy.size.height - height) / 2,
-                    width: width,
-                    height: height
+            HomeV2ScreenHeader(
+                title: previousPhotoURL == nil ? AddPhotoCopy.takePhoto : AddPhotoCopy.matchLast,
+                titleIdentifier: "progress_photo_camera_title"
+            ) {
+                HomeV2HeaderIconButton(
+                    systemImage: "xmark", label: HomeV2PhotoCopy.close, identifier: closeIdentifier, action: onClose
                 )
-                path.addRoundedRect(in: rect, cornerSize: CGSize(width: width / 2, height: width / 2))
+            } trailing: {
+                HomeV2HeaderIconButton(
+                    systemImage: "arrow.triangle.2.circlepath.camera", label: AddPhotoCopy.switchCamera,
+                    identifier: "progress_photo_camera_switch"
+                ) {
+                    usesFront.toggle()
+                    HapticManager.shared.selection()
+                }
             }
-            .stroke(.white.opacity(0.62), style: StrokeStyle(lineWidth: 2, dash: [7, 6]))
+            GeometryReader { geometry in
+                let stage = HomeV2PhotoLayout.stage(
+                    width: geometry.size.width, height: geometry.size.height, below: Self.below
+                )
+                VStack(spacing: 0) {
+                    picture.frame(width: stage.width, height: stage.height).clipped()
+                    Group {
+                        if showsSettings { settings } else { controls }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .top)
+                }
+            }
         }
-        .accessibilityIdentifier("progress_photo_camera_pose_guide")
-        .accessibilityHidden(true)
+        .readerWidth(.media)
+        .background(Color.black.ignoresSafeArea())
+    }
+
+    private var picture: some View {
+        ZStack {
+            Color.black
+            if let stand = AddPhotoFixture.current?.livePicture {
+                Image(stand).resizable().scaledToFill()
+            } else {
+                PhotoCameraPreview(camera: camera, isMirrored: isMirrored)
+            }
+            if showsLast, let lastPhoto {
+                Image(uiImage: lastPhoto)
+                    .resizable()
+                    .scaledToFill()
+                    .opacity(AddPhotoLayout.lastPhoto)
+                    .blendMode(.screen)
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityLabel(AddPhotoCopy.lastPhotoBehind)
+                    .accessibilityIdentifier("progress_photo_camera_last")
+            }
+            if let countdown {
+                Text("\(countdown)")
+                    .font(HomeV2Tokens.Editor.display(size: AddPhotoLayout.countdown, weight: .medium, relativeTo: .largeTitle))
+                    .monospacedDigit()
+                    .foregroundStyle(HomeV2Tokens.Colors.ink)
+                    .contentTransition(.numericText(countsDown: true))
+                    .accessibilityIdentifier("progress_photo_camera_countdown")
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { if showsSettings { showsSettings = false } }
+    }
+
+    private var controls: some View {
+        VStack(spacing: HomeV2Tokens.Space.compact) {
+            HomeV2Tabs(
+                items: PhotoPose.allCases.map {
+                    .init(id: $0, title: $0.title, identifier: "progress_photo_camera_\($0.rawValue)")
+                },
+                selection: $pose
+            )
+            PhotoShutterRow(
+                lastPhoto: lastPhoto, isCounting: countdown != nil, isEnabled: camera.phase == .live && !camera.isTaking,
+                timer: timer, onLibrary: pickFromPhotos, onShutter: shutter,
+                onSettings: { showsSettings = true }
+            )
+        }
+        .padding(.top, HomeV2Tokens.Space.row)
+    }
+
+    private var settings: some View {
+        HomeV2PhotoPanel {
+            HomeV2PanelChoice(
+                title: AddPhotoCopy.timer, options: [0, 3, 10], selection: $timer, label: AddPhotoCopy.timerText,
+                identifier: "progress_photo_camera_timer"
+            )
+            HomeV2PanelSwitch(
+                title: AddPhotoCopy.showLast, isOn: $showsLast, identifier: "progress_photo_camera_show_last"
+            )
+            HomeV2PanelSwitch(title: AddPhotoCopy.mirror, isOn: $isMirrored, identifier: "progress_photo_camera_mirror")
+        }
+        .padding(.top, HomeV2Tokens.Space.tight)
+        .accessibilityAction(.escape) { showsSettings = false }
+    }
+
+    // MARK: - Taking it
+
+    private func run() async {
+        guard AddPhotoFixture.current == nil else { return }
+        guard scenePhase == .active, taken == nil else {
+            cancelCountdown()
+            camera.stop()
+            return
+        }
+        await camera.start(front: usesFront)
+    }
+
+    private func pickFromPhotos() {
+        cancelCountdown()
+        #if DEBUG
+        if AddPhotoFixture.current != nil {
+            onPicked(AddPhotoFixture.asset())
+            return
+        }
+        #endif
+        showsLibrary = true
+    }
+
+    /// The same button stops a countdown that is running.
+    private func shutter() {
+        guard countdown == nil else {
+            cancelCountdown()
+            return
+        }
+        guard timer > 0 else {
+            Task { await take() }
+            return
+        }
+        countdownTask = Task {
+            for left in stride(from: timer, to: 0, by: -1) {
+                withAnimation { countdown = left }
+                HapticManager.shared.selection()
+                UIAccessibility.post(notification: .announcement, argument: "\(left)")
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+            }
+            countdown = nil
+            await take()
+        }
+    }
+
+    private func cancelCountdown() {
+        countdownTask?.cancel()
+        countdownTask = nil
+        countdown = nil
+    }
+
+    private func take() async {
+        #if DEBUG
+        if AddPhotoFixture.current != nil {
+            taken = TakenPhoto(image: AddPhotoFixture.asset().image, pose: pose, isMirrored: isMirrored)
+            return
+        }
+        #endif
+        guard let image = await camera.take(mirrored: isMirrored) else { return }
+        HapticManager.shared.successAction()
+        taken = TakenPhoto(image: image, pose: pose, isMirrored: isMirrored)
     }
 }

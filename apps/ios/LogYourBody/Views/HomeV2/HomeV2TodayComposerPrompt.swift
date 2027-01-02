@@ -46,6 +46,8 @@ struct HomeV2TodayComposerPrompt: View {
                     title: HomeV2TodayCopy.undo, style: .quiet, size: .inComposer, identifier: "home_v2_undo", action: onUndo
                 )
             }
+        case .savedPhoto(let photo):
+            HomeV2SavedPhotoPrompt(photo: photo, isBusy: isBusy, onUndo: onUndo)
         case .failed(let offer):
             HomeV2ComposerPrompt(
                 text: HomeV2TodayCopy.notSaved(offer),
@@ -81,6 +83,37 @@ struct HomeV2TodayComposerPrompt: View {
                     identifier: "home_v2_connect_health", action: onConnectHealth
                 )
                 .accessibilityLabel(HomeV2TodayCopy.turnOnHealth)
+            }
+        }
+    }
+}
+
+/// The photo that was just saved, small, and a way to take it back.
+struct HomeV2SavedPhotoPrompt: View {
+    let photo: HomeV2SavedPhoto
+    var isBusy = false
+    let onUndo: () -> Void
+
+    private static let size = CGSize(width: 28, height: 36)
+
+    var body: some View {
+        HomeV2ComposerPrompt(
+            text: AddPhotoCopy.saved, identifier: "home_v2_photo_saved", textIdentifier: "home_v2_photo_saved_text"
+        ) {
+            if photo.canUndo {
+                HomeV2SmallButton(
+                    title: HomeV2TodayCopy.undo, size: .inComposer, isEnabled: !isBusy, identifier: "home_v2_undo",
+                    action: onUndo
+                )
+            }
+        }
+        .padding(.leading, photo.url == nil ? 0 : Self.size.width - HomeV2Tokens.Space.tight / 2)
+        .overlay(alignment: .leading) {
+            if let url = photo.url {
+                SubjectPlateView(urlString: url, size: Self.size)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .padding(.leading, HomeV2Tokens.Space.compact)
+                    .accessibilityHidden(true)
             }
         }
     }

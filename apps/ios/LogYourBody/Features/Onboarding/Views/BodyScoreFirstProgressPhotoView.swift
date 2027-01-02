@@ -74,7 +74,7 @@ struct BodyScoreFirstProgressPhotoView: View {
         .task {
             _ = await viewModel.prepareFirstPhotoBaselineMetric()
         }
-        .sheet(isPresented: $isAttachSheetPresented, onDismiss: showPendingFailure) {
+        .fullScreenCover(isPresented: $isAttachSheetPresented, onDismiss: showPendingFailure) {
             ProgressPhotoAttachSheet(
                 targetMetric: viewModel.onboardingFirstPhotoMetric,
                 fallbackDate: Date(),

@@ -2,26 +2,6 @@ import SwiftUI
 import UIKit
 
 extension ProgressPhotoAttachSheet {
-    func previewHeight(for availableHeight: CGFloat) -> CGFloat {
-        min(260, max(184, availableHeight * 0.30))
-    }
-
-    func announceStatusChange(_ status: ProgressPhotoAttachStatus) {
-        let message = "\(ProgressPhotoAttachPolicy.statusTitle(for: status)). \(ProgressPhotoAttachPolicy.statusMessage(for: status))"
-        UIAccessibility.post(notification: .announcement, argument: message)
-        isStatusFocused = true
-    }
-
-    func updateInitialPermissionState() {
-        switch photoLibrary.weeklyLibraryAccess() {
-        case .denied, .restricted:
-            attachStatus = .permissionDenied
-            finishAbandoned(outcome: "permission_denied", source: "library")
-        case .limited, .authorized, .notDetermined, .unknown:
-            break
-        }
-    }
-
     func noteCaptureStarted(_ source: String) {
         captureSource = source
         captureStartedAt = Date()
@@ -50,102 +30,42 @@ extension ProgressPhotoAttachSheet {
         ])
     }
 
-    func loadSelectedPhoto(_ asset: AppPhotoAsset?) {
+    func loadSelectedPhoto(_ asset: AppPhotoAsset) {
         guard isPresentationCurrent else { return }
-        let loadID = UUID()
-        photoSelectionLoadID = loadID
-
-        guard let asset else {
-            selectedImage = nil
-            selectedOriginalData = nil
-            selectedImageDate = nil
-            chosenPhotoDate = nil
-            attachStatus = .empty
-            return
-        }
-
-        attachStatus = .processing
-        guard photoSelectionLoadID == loadID else { return }
         submissionId = UUID().uuidString
         captureSource = "library"
         captureViewpoint = "unspecified"
         captureMirror = "unknown"
         selectedImage = asset.image
         selectedOriginalData = asset.data
-        let facts = PhotoMetadataService.shared.weeklyPhotoFacts(from: asset.data)
-        selectedImageDate = facts.capturedAt
+        selectedImageDate = PhotoMetadataService.shared.weeklyPhotoFacts(from: asset.data).capturedAt
         chosenPhotoDate = nil
         attachStatus = .ready
     }
 
-    func startCameraCapture() {
+    /// Kept from the camera: they already said yes to it there, so it saves now.
+    func keep(_ photo: TakenPhoto) {
         guard isPresentationCurrent else { return }
-        #if DEBUG
-        if usesProgressPhotoAttachFixture {
-            isCameraPresented = true
-            return
-        }
-        #endif
-        guard cameraAuthorizer.isCameraAvailable else {
-            attachStatus = .failed("Camera is not available in Simulator. Choose from Library instead.")
-            return
-        }
-
-        switch cameraAuthorizer.authorizationStatus() {
-        case .authorized:
-            cameraSessionStarted = true
-            noteCaptureStarted("camera")
-            isCameraPresented = true
-        case .notDetermined:
-            attachStatus = .processing
-            Task {
-                let granted = await cameraAuthorizer.requestAccess()
-                await MainActor.run {
-                    if granted {
-                        cameraSessionStarted = true
-                        noteCaptureStarted("camera")
-                        attachStatus = .empty
-                    } else {
-                        attachStatus = .permissionDenied
-                        finishAbandoned(outcome: "permission_denied", source: "camera")
-                    }
-                    isCameraPresented = granted
-                }
-            }
-        case .denied, .restricted, .unknown:
-            attachStatus = .permissionDenied
-            finishAbandoned(outcome: "permission_denied", source: "camera")
-        }
-    }
-
-    func handleCameraImage(_ image: UIImage) {
-        photoSelectionLoadID = UUID()
         submissionId = UUID().uuidString
         captureSource = "camera"
-        selectedImage = image
+        captureViewpoint = photo.pose.rawValue
+        captureMirror = photo.isMirrored ? "mirrored" : "original"
+        selectedImage = photo.image
         selectedOriginalData = nil
         selectedImageDate = nil
         chosenPhotoDate = nil
-        cameraSessionStarted = false
         attachStatus = .ready
+        attachSelectedPhoto()
     }
 
     func attachSelectedPhoto() {
         guard isPresentationCurrent else { return }
-        if isSuccess {
-            dismiss()
-            return
-        }
-
-        guard let selectedImage else {
-            attachStatus = .empty
-            finishAbandoned(outcome: "empty", source: captureSource)
-            return
-        }
+        guard !ProgressPhotoAttachPolicy.isBusy(status: attachStatus), attachStatus != .success,
+              let selectedImage else { return }
 
         guard let ownership = authManager.captureAccountSession(),
               authManager.ownsAccountSession(ownership) else {
-            attachStatus = .failed("Sign in again to upload photos.")
+            attachStatus = .failed(AddPhotoCopy.signInAgain)
             return
         }
         let userId = ownership.subject
@@ -183,11 +103,11 @@ extension ProgressPhotoAttachSheet {
                 prepared = value
             case .empty:
                 finishAbandoned(outcome: "empty", source: source)
-                attachStatus = .failed("Choose a photo with image data.")
+                attachStatus = .failed(AddPhotoCopy.notReadable)
                 return
             case .unavailable:
                 finishAbandoned(outcome: "offline", source: source)
-                attachStatus = .failed("The photo could not be saved on this device.")
+                attachStatus = .failed(AddPhotoCopy.freeUpSpace)
                 return
             }
 
@@ -241,13 +161,14 @@ extension ProgressPhotoAttachSheet {
                 placeholderMetricId = metrics.id
 
                 #if DEBUG
-                if usesProgressPhotoAttachFixture {
-                    try await attachFixturePhoto(image: image, to: metrics, userId: userId)
-                    try writeAdmission()
+                if AddPhotoFixture.current != nil {
+                    try await AddPhotoFixture.standIn()
+                    _ = try await PhotoMetadataService.shared.createOrUpdateMetrics(
+                        for: metrics.date, photoUrl: try AddPhotoFixture.write(image), userId: userId
+                    )
                     await onComplete()
                     try writeAdmission()
-                    didFinishAttempt = true
-                    markAttached(metricsId: metrics.id, accountId: userId)
+                    finishSaved(metricId: metrics.id, accountId: userId, isNewEntry: metricsResult.createdNewEntry)
                     return
                 }
                 #endif
@@ -286,11 +207,13 @@ extension ProgressPhotoAttachSheet {
                         completedDraft, history: history, elapsed: Date().timeIntervalSince(started)
                     )
                 }.value
-                await finishCheckIn(attempt, ownership: ownership, metricsId: metrics.id, accountId: userId)
+                await finishCheckIn(attempt, ownership: ownership) {
+                    finishSaved(metricId: metrics.id, accountId: userId, isNewEntry: metricsResult.createdNewEntry)
+                }
             } catch {
                 guard authManager.ownsAccountSession(ownership) else { return }
                 didFinishAttempt = true
-                attachStatus = .failed(error.localizedDescription)
+                attachStatus = .failed(AddPhotoCopy.checkConnection)
                 if let placeholderMetricId {
                     _ = await CoreDataManager.shared.deleteEmptyPhotoPlaceholder(
                         id: placeholderMetricId,
@@ -305,92 +228,37 @@ extension ProgressPhotoAttachSheet {
     func finishCheckIn(
         _ attempt: WeeklyPhotoCheckInPolicy.Attempt,
         ownership: AuthManager.ProfileSessionOwnership,
-        metricsId: String? = nil,
-        accountId: String? = nil
+        saved: (() -> Void)? = nil
     ) async {
         guard authManager.ownsAccountSession(ownership) else { return }
         didFinishAttempt = true
         WeeklyPhotoCheckInTelemetry.emit(attempt.metrics)
         guard let outcome = attempt.outcome else {
-            attachStatus = .failed("The photo could not be saved.")
+            attachStatus = .failed(AddPhotoCopy.checkConnection)
             return
         }
         await onComplete()
         onCheckInSaved(outcome)
-        if let metricsId, let accountId {
-            markAttached(metricsId: metricsId, accountId: accountId)
+        if let saved {
+            saved()
         } else {
             attachStatus = .success
-            HapticManager.shared.successAction()
+            dismiss()
         }
-        // The graduated outline offer needs the sheet. Closing still reveals the weekly reward.
-        if PersonalBodyPolicy.isEnabled(), !PersonalBodyEstimate.benefitCopy.isEmpty {
-            return
+    }
+
+    func finishSaved(metricId: String, accountId: String, isNewEntry: Bool) {
+        didFinishAttempt = true
+        attachStatus = .success
+        HapticManager.shared.successAction()
+        if let selectedImage {
+            onSaved(SavedProgressPhoto(
+                metricId: metricId, accountId: accountId, date: targetDate, image: selectedImage,
+                pose: PersonalBodyViewKind(rawValue: captureViewpoint) ?? .front, isNewEntry: isNewEntry
+            ))
         }
         dismiss()
     }
-
-    #if DEBUG
-    func selectFixturePhoto() {
-        photoSelectionLoadID = UUID()
-        selectedImage = makeFixtureProgressPhoto()
-        selectedImageDate = targetDate
-        attachStatus = .ready
-    }
-
-    func makeFixtureProgressPhoto() -> UIImage {
-        let size = CGSize(width: 900, height: 1_200)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { context in
-            context.cgContext.setFillColor(CGColor(red: 0.04, green: 0.04, blue: 0.05, alpha: 1))
-            context.cgContext.fill(CGRect(origin: .zero, size: size))
-
-            context.cgContext.setFillColor(CGColor(red: 0.18, green: 0.19, blue: 0.21, alpha: 1))
-            context.cgContext.fillEllipse(in: CGRect(x: 330, y: 170, width: 240, height: 240))
-
-            context.cgContext.setFillColor(CGColor(red: 0.26, green: 0.27, blue: 0.30, alpha: 1))
-            let bodyPath = UIBezierPath(
-                roundedRect: CGRect(x: 250, y: 430, width: 400, height: 570),
-                cornerRadius: 172
-            )
-            context.cgContext.addPath(bodyPath.cgPath)
-            context.cgContext.fillPath()
-
-            context.cgContext.setStrokeColor(CGColor(red: 0.96, green: 0.96, blue: 0.92, alpha: 0.18))
-            context.cgContext.setLineWidth(10)
-            context.cgContext.move(to: CGPoint(x: 230, y: 1_050))
-            context.cgContext.addLine(to: CGPoint(x: 670, y: 1_050))
-            context.cgContext.strokePath()
-        }
-    }
-
-    func attachFixturePhoto(
-        image: UIImage,
-        to metrics: BodyMetrics,
-        userId: String
-    ) async throws {
-        guard let photoUrl = try writeFixturePhoto(image) else {
-            throw PhotoUploadManager.PhotoError.imageConversionFailed
-        }
-
-        _ = try await PhotoMetadataService.shared.createOrUpdateMetrics(
-            for: metrics.date,
-            photoUrl: photoUrl,
-            userId: userId
-        )
-    }
-
-    func writeFixturePhoto(_ image: UIImage) throws -> String? {
-        guard let data = image.jpegData(compressionQuality: 0.86) else {
-            return nil
-        }
-
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("lyb-progress-photo-fixture.jpg")
-        try data.write(to: url, options: [.atomic])
-        return url.absoluteString
-    }
-    #endif
 
     func targetMetrics(
         userId: String,

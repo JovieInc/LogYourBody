@@ -137,11 +137,9 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(frame.width, 44, "Photo cancel \(frame)")
         XCTAssertGreaterThanOrEqual(frame.height, 44, "Photo cancel \(frame)")
 
-        let attach = app.descendants(matching: .any)["progress_photo_attach_submit_button"]
-        XCTAssertTrue(attach.waitForExistence(timeout: 5))
-        let attachFrame = attach.frame
-        XCTAssertGreaterThanOrEqual(attachFrame.width, 44, "Photo attach \(attachFrame)")
-        XCTAssertGreaterThanOrEqual(attachFrame.height, 44, "Photo attach \(attachFrame)")
+        let library = app.buttons["progress_photo_attach_library_button"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5), "With no camera, a photo can still be picked")
+        XCTAssertGreaterThanOrEqual(library.frame.height, 44, "Pick from Photos \(library.frame)")
         cancel.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 5)
