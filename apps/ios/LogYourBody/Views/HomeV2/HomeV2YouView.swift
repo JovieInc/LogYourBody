@@ -72,6 +72,7 @@ struct HomeV2YouView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: HomeV2YouRoute.self) { route in
