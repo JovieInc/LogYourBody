@@ -88,6 +88,7 @@ struct DexaPDFImportSheet: View {
             EmptyView()
         }
         .presentationDetents(ScanReportLayout.detents)
+        .drawerHitTargets()
         .presentationDragIndicator(.hidden)
     }
 
@@ -123,6 +124,7 @@ struct DexaPDFImportSheet: View {
         }
         .interactiveDismissDisabled(report.phase == .adding)
         .presentationDetents(ScanReportLayout.detents)
+        .drawerHitTargets()
         .presentationDragIndicator(.hidden)
     }
 

@@ -87,7 +87,7 @@ struct HomeV2YouPage<Trailing: View, Content: View, Footer: View>: View {
             }
             footer()
         }
-        .readerWidth(.form)
+        .readerWidth()
         .background { behind }
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
@@ -113,7 +113,9 @@ struct HomeV2YouPage<Trailing: View, Content: View, Footer: View>: View {
     }
 
     private func shape(_ picture: SetupBackdrop.Picture, isMirrored: Bool = false) -> some View {
-        SetupBackdrop(picture: picture, isMirrored: isMirrored)
+        SetupBackdrop(
+            picture: picture, isMirrored: isMirrored, fadesUnderWords: placement == .bottom && picture == .formSide
+        )
             .background(HomeV2Tokens.Colors.canvas)
             .ignoresSafeArea()
             .accessibilityHidden(true)

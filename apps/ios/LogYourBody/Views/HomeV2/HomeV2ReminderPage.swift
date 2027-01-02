@@ -55,7 +55,7 @@ struct HomeV2ReminderPage: View {
             }
             footer
         }
-        .readerWidth(.form)
+        .readerWidth()
         .background { backdrop }
         .preferredColorScheme(.dark)
         .worldClassScreen(.dailyReminder)

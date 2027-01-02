@@ -389,5 +389,6 @@ private extension View {
             .presentationDragIndicator(.hidden)
             .presentationBackground(HomeV2Tokens.Colors.elevated)
             .preferredColorScheme(.dark)
+            .drawerHitTargets()
     }
 }

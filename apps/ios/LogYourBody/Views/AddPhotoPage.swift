@@ -184,6 +184,7 @@ private struct PhotoDayDrawer: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(height)])
+        .drawerHitTargets()
         .presentationBackground(HomeV2Tokens.Colors.elevated)
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("progress_photo_day_drawer")

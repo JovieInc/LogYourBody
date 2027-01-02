@@ -79,8 +79,6 @@ struct ProgressPhotoAttachSheet: View {
             }
             if case .failed = status { onFailureChange(true) } else { onFailureChange(false) }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("progress_photo_attach_sheet")
         .worldClassScreen(.addProgressPhoto)
     }
 

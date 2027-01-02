@@ -465,7 +465,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         let addPhoto = app.buttons["home_v2_context_add_photo"]
         XCTAssertFalse(addPhoto.exists, "A day with a photo changes it from Edit entry")
         let contextCandidates = try snapshotElements(in: app).interactive
-        XCTAssertFalse(contextCandidates.map(\.identifier).contains(addPhoto.identifier),
+        XCTAssertFalse(contextCandidates.map(\.identifier).contains("home_v2_context_add_photo"),
                        "Monkey must not open the personal photo picker from Context.")
         let edit = app.buttons["home_v2_edit_entry"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))

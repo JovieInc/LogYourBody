@@ -129,15 +129,12 @@ struct YourPageFixtureView: View {
     }
 
     private var export: ExportStore {
-        let fails = page == .exportFailed
-        return ExportStore(
+        ExportStore(
             counts: Self.counts,
             file: page == .exportReady
                 ? ExportFile(url: URL(fileURLWithPath: "/dev/null"), counts: Self.counts, bytes: 86_000_000) : nil,
-            work: { _, _ in
-                if !fails { try await Task.sleep(for: .seconds(120)) }
-                throw Refused()
-            }
+            isMaking: page == .exportMaking,
+            work: { _, _ in throw Refused() }
         )
     }
 

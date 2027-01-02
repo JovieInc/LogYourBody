@@ -138,6 +138,8 @@ enum HomeV2Palette {
     static let ultra = Color(hex: "#A67BFF")
     static let peri = Color(hex: "#7381FF")
     static let red = Color(hex: "#F72A36")
+    /// Red for words on `floating`, where `red` falls under 4.5:1.
+    static let redInk = Color(hex: "#FF6A64")
     static let pulse = Color(hex: "#F06AB4")
     static let composer = Color(hex: "#17181C")
     /// Third gray for units, placeholders and axis dates on `canvas` and `composer`.
