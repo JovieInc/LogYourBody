@@ -99,8 +99,9 @@ final class NotificationManager: ObservableObject {
     private let center: NotificationSchedulingClient
     private let defaults: UserDefaults
     private let now: () -> Date
-    /// The plan last handed to iOS, so opening the app only sets reminders again when a day or time changed.
-    private var scheduledTriggers: [DateComponents] = []
+    /// The plan handed to iOS, or on its way there, so opening the app only sets reminders again when a day or time changed.
+    private var plannedTriggers: [DateComponents] = []
+    private var scheduling: Task<Void, Error>?
     private var scheduleGeneration = 0
 
     /// One slot per day, plus the single repeating request earlier versions set.
@@ -170,7 +171,12 @@ final class NotificationManager: ObservableObject {
 
     /// Keeps the coming days set. Does nothing while the reminder is off or the plan hasn't changed.
     func refreshDailyWeighInSchedule() async {
-        guard isDailyWeighInReminderEnabled, upcomingTriggers() != scheduledTriggers else { return }
+        guard isDailyWeighInReminderEnabled else { return }
+        guard upcomingTriggers() != plannedTriggers else {
+            // The same plan may still be on its way; done means it arrived.
+            _ = try? await scheduling?.value
+            return
+        }
         try? await scheduleDailyWeighInReminder()
     }
 
@@ -282,7 +288,7 @@ final class NotificationManager: ObservableObject {
 
     private func cancelScheduledReminders() {
         scheduleGeneration += 1
-        scheduledTriggers = []
+        plannedTriggers = []
         center.removePendingNotificationRequests(withIdentifiers: Self.reminderIdentifiers)
     }
 
@@ -290,7 +296,13 @@ final class NotificationManager: ObservableObject {
         cancelScheduledReminders()
         let generation = scheduleGeneration
         let triggers = upcomingTriggers()
+        plannedTriggers = triggers
+        let task = Task { try await add(triggers, generation: generation) }
+        scheduling = task
+        try await task.value
+    }
 
+    private func add(_ triggers: [DateComponents], generation: Int) async throws {
         let content = UNMutableNotificationContent()
         content.title = "Time to weigh in"
         content.body = "Nothing logged yet today."
@@ -311,7 +323,6 @@ final class NotificationManager: ObservableObject {
             // A weigh-in, a new time or turning it off while this ran has already replaced the plan.
             guard generation == scheduleGeneration else { return }
         }
-        scheduledTriggers = triggers
     }
 
     private func markDailyWeighInPromptCompleted() {
