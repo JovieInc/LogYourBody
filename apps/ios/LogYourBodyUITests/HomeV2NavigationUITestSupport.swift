@@ -63,7 +63,10 @@ extension XCUIApplication {
         let field = textFields[identifier]
         XCTAssertTrue(field.waitForExistence(timeout: 8), identifier, file: file, line: line)
         let old = (field.value as? String).flatMap { $0 == "Add" ? nil : $0 } ?? ""
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        // A tap on a number already being typed moves the cursor in front of it.
+        if field.value(forKey: "hasKeyboardFocus") as? Bool != true {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        }
         XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 5), "The keypad", file: file, line: line)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
         XCTAssertEqual(field.value as? String, text, file: file, line: line)
