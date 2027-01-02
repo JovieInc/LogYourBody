@@ -311,7 +311,6 @@ extension LogYourBodyUITests {
 extension HomeV2PhotoViewerLayoutUITests {
     func testPictureYourPages() {
         var app = openYourPage("exportMaking")
-        app.buttons["export_data_action"].tap()
         sleep(1)
         capture(app, named: "your-export-making")
 
