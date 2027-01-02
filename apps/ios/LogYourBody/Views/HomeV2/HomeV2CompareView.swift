@@ -174,10 +174,14 @@ struct HomeV2CompareView: View {
 
     private func overlay(before: BodyMetrics, after: BodyMetrics, size: CGSize) -> some View {
         let registration = if case .aligned(let found, _, _) = alignment { Optional(found) } else { BodyPhotoRegistration?.none }
+        let blend = BodyPhotoTransition.crossDissolve(
+            earlierDate: before.date, earlierID: before.id, laterDate: after.date, laterID: after.id, progress: fade
+        )
+        // The older photo stays solid underneath, so the middle never goes dark.
         return ZStack {
             SubjectPlateView(urlString: before.photoUrl ?? "", size: size, drawingRegistration: registration)
             SubjectPlateView(urlString: after.photoUrl ?? "", size: size)
-                .opacity(fade)
+                .opacity(blend?.laterOpacity ?? 0.5)
         }
         .frame(width: size.width, height: size.height)
         .accessibilityElement(children: .ignore)

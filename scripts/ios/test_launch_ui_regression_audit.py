@@ -460,18 +460,18 @@ let registration = BodyPhotoRegistration(translation: .zero, rotation: .nan, sca
         compare = self.app / "Views/HomeV2/HomeV2CompareView.swift"
         original_policy = policy.read_text()
         original_compare = compare.read_text()
-        self.assertIn("var earlierOpacity: Double", original_policy)
+        self.assertIn("var laterOpacity: Double", original_policy)
         self.assertEqual(self.run_audit()[0], 0)
 
         policy.write_text(original_policy.replace(
-            "var earlierOpacity: Double", "var earlierOpacity: CGFloat", 1
+            "var laterOpacity: Double", "var laterOpacity: CGFloat", 1
         ))
         self.assert_rejected("swift.optional_cgfloat_opacity")
 
         # A CGFloat member is allowed only after an explicit Double conversion.
         compare.write_text(original_compare.replace(
-            ".opacity(blend?.earlierOpacity ?? 1)",
-            ".opacity(Double(blend?.earlierOpacity ?? 1))",
+            ".opacity(blend?.laterOpacity ?? 0.5)",
+            ".opacity(Double(blend?.laterOpacity ?? 0.5))",
             1,
         ))
         self.assertEqual(self.run_audit()[0], 0)
