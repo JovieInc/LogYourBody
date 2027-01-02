@@ -3008,8 +3008,8 @@ final class LogYourBodyUITests: XCTestCase {
         app.typeText("ure sleep")
         picture("ask-no-match", app)
         press(app.buttons["home_v2_ask_search_back"])
-        press(app.buttons["chat_options_button"], wait: 2)
-        press(app.buttons["Delete chat"], wait: 3)
+        app.swipeUp()
+        press(app.buttons["home_v2_ask_delete"], wait: 3)
         picture("ask-delete", app)
         app.terminate()
 
@@ -3041,7 +3041,9 @@ final class LogYourBodyUITests: XCTestCase {
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4))
             .press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.4)),
                    withVelocity: .default, thenHoldForDuration: 4)
+        Thread.sleep(forTimeInterval: 2)
         press(app.buttons["home_v2_provenance_chip"].firstMatch)
+        Thread.sleep(forTimeInterval: 1)
         picture("progress-source", app)
         app.swipeDown(velocity: .fast)
         press(app.buttons["home_v2_progress_tab_steps"])
@@ -3053,6 +3055,7 @@ final class LogYourBodyUITests: XCTestCase {
         app.terminate()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybUITestHomeV2HistoricalOnlyFixture"])
         press(app.buttons["home_v2_weight_graphic"], wait: 40)
+        picture("today-old", app)
         press(app.buttons["home_v2_range_1M"])
         picture("progress-quiet", app)
     }
@@ -3063,7 +3066,8 @@ final class LogYourBodyUITests: XCTestCase {
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"])
         press(app.buttons["home_v2_log_weight"], wait: 40)
         picture("checkin-weight", app)
-        press(app.checkInTab("photo"))
+        press(app.checkInTab("photos"))
+        Thread.sleep(forTimeInterval: 2)
         picture("checkin-photo", app)
     }
 

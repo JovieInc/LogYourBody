@@ -25,7 +25,7 @@ SCREENS=(
 # UI test|screenshots it attaches
 WALKS=(
   "LogYourBodyUITests/testPictureAsk|ask-start ask-plus ask-delete ask-search ask-no-match ask-failed ask-pending ask-offline ask-voice"
-  "LogYourBodyUITests/testPictureProgress|progress-weight progress-held progress-steps progress-quiet progress-readings progress-source"
+  "LogYourBodyUITests/testPictureProgress|progress-weight progress-held progress-steps today-old progress-readings progress-source"
   "LogYourBodyUITests/testPictureCheckIn|checkin-photo checkin-weight"
 )
 
@@ -100,11 +100,24 @@ for device in "${DEVICES[@]}"; do
   done
   results="$DERIVED_DATA/$device_name.xcresult"
   attachments="$DERIVED_DATA/$device_name-attachments"
+  # When the app is stuck at full speed, say where, so a frozen walk explains itself.
+  (
+    while sleep 15; do
+      pid="$(pgrep -f 'LogYourBody.app/LogYourBody$|LogYourBody.app/LogYourBody ' | tail -1)" || continue
+      busy="$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')"
+      [[ "${busy:-0}" -ge 85 ]] || continue
+      echo "::group::App busy at ${busy}% $(date -u +%T)"
+      sample "$pid" 2 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -220
+      echo "::endgroup::"
+    done
+  ) &
+  watcher=$!
   xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
     -destination "id=$udid" -derivedDataPath "$DERIVED_DATA" -resultBundlePath "$results" \
     -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO "${selectors[@]}" test-without-building \
     || echo "::warning::$device_name UI walk had a failing test; every listed screen must still be attached" >&2
+  kill "$watcher" 2>/dev/null || true
   xcrun xcresulttool export attachments --path "$results" --output-path "$attachments"
   for walk in "${WALKS[@]}"; do
     IFS='|' read -r test_name names <<< "$walk"
