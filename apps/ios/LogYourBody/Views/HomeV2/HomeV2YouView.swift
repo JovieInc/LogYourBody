@@ -98,7 +98,9 @@ struct HomeV2YouView: View {
             restoreAlertMessage: restoreAlertMessage,
             showingLogoutConfirmation: $showingLogoutConfirmation
         ))
-        .modifier(HomeV2NotificationsOffDrawer(isPresented: $showsNotificationsOff, onAllowed: { reminderBinding.wrappedValue = true }))
+        .modifier(HomeV2NotificationsOffDrawer(
+            isPresented: $showsNotificationsOff, onAllowed: { reminderBinding.wrappedValue = true }
+        ))
         .task {
             reminderDate = snapshot.reminderDate
             await NotificationManager.shared.refreshAuthorizationStatus()
