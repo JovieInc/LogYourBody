@@ -4,139 +4,179 @@
 //
 import SwiftUI
 
-/// Entries (Pencil E0): every logged day, one month per section, newest
-/// first. A row opens that day in Context. Viewing needs no action.
+/// Every logged day, one month after another, newest first. A row opens its day.
 struct HomeV2EntriesView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let sections: [HomeV2EntriesSection]
     let onSelect: (HomeV2EntriesRow) -> Void
+    let onLog: () -> Void
     let onBack: () -> Void
+    var now = Date()
+
+    private enum Layout {
+        static let row: CGFloat = 56
+        static let bodyFat: CGFloat = 60
+        static let monthTop: CGFloat = 28
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-
-            ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: []) {
-                    ForEach(sections) { section in
-                        sectionHeader(section)
-                        ForEach(section.rows) { row in
-                            entryRow(row)
-                        }
-                    }
-                }
+            HomeV2ScreenHeader(title: HomeV2ContextCopy.entries, titleIdentifier: "home_v2_entries") {
+                HomeV2HeaderIconButton(
+                    systemImage: "arrow.left", label: HomeV2YouPageCopy.back, identifier: "home_v2_entries_back", action: onBack
+                )
+            } trailing: {
+                EmptyView()
+            }
+            if sections.isEmpty {
+                firstDay
+            } else {
+                list
             }
         }
         .readerWidth()
-        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
+        .background {
+            if sections.isEmpty {
+                HomeV2RoomBackdrop(image: "QuietWindow")
+            } else {
+                HomeV2Tokens.Colors.canvas.ignoresSafeArea()
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
     }
 
-    private var header: some View {
-        HStack(spacing: HomeV2Tokens.Space.tight) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-            .accessibilityIdentifier("home_v2_entries_back")
-
-            Text(HomeV2ContextCopy.entries)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .headline)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("home_v2_entries")
-
-            Color.clear
-                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                .accessibilityHidden(true)
+    private var firstDay: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: HomeV2Tokens.Space.margin)
+            SetupHeadline(title: HomeV2ContextCopy.firstDay, size: SetupLayout.startHeadlineSize)
+                .padding(.horizontal, SetupLayout.headlineInset)
+                .padding(.bottom, SetupLayout.headlineBottom)
+                .accessibilityIdentifier("home_v2_entries_empty")
+            HomeV2YouFooter(
+                main: SetupAction(title: HomeV2ContextCopy.logNumber, identifier: "home_v2_entries_log", action: onLog)
+            )
         }
-        .padding(.horizontal, HomeV2Tokens.Space.row)
-        .frame(minHeight: JovieTokens.compactControlHeight)
     }
 
-    private func sectionHeader(_ section: HomeV2EntriesSection) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: HomeV2Tokens.Space.tight) {
+    private var list: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(sections) { section in
+                    month(section)
+                    ForEach(section.rows) { row in
+                        entry(row)
+                    }
+                }
+            }
+            .padding(.bottom, HomeV2Tokens.Space.margin)
+        }
+    }
+
+    private func month(_ section: HomeV2EntriesSection) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: HomeV2Tokens.Space.tight) {
             Text(section.title)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .bold, relativeTo: .title2)
+                .font(HomeV2Tokens.Editor.display(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .medium, relativeTo: .title2))
+                .kerning(-0.4)
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: HomeV2Tokens.Space.tight)
             if let delta = section.delta {
                 Text(delta)
                     .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
             }
         }
         .padding(.horizontal, HomeV2Tokens.Space.inset)
-        .frame(minHeight: 53)
-        .overlay(alignment: .bottom) { HomeV2Hairline() }
-        .accessibilityElement(children: .combine)
+        .padding(.top, section.id == sections.first?.id ? HomeV2Tokens.Space.compact : Layout.monthTop)
+        .padding(.bottom, HomeV2Tokens.Space.tight)
     }
 
-    private func entryRow(_ row: HomeV2EntriesRow) -> some View {
+    private func entry(_ row: HomeV2EntriesRow) -> some View {
         Button {
             onSelect(row)
         } label: {
-            Group {
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
-                        entryIdentity(row)
-                        entryValue(row)
-                    }
-                } else {
-                    HStack(spacing: HomeV2Tokens.Space.row) {
-                        entryIdentity(row)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: HomeV2Tokens.Space.row) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 2) {
+                            weight(row)
+                            bodyFat(row)
+                        }
                         Spacer(minLength: HomeV2Tokens.Space.tight)
-                        entryValue(row)
+                    } else {
+                        weight(row)
+                        Spacer(minLength: HomeV2Tokens.Space.tight)
+                        thumbnail(row)
+                        bodyFat(row)
+                            .frame(minWidth: Layout.bodyFat, alignment: .trailing)
                     }
+                    HomeV2DateTile(
+                        date: row.date,
+                        style: Calendar.current.isDate(row.date, inSameDayAs: now) ? .highlighted : .quiet
+                    )
+                }
+                .frame(minHeight: Layout.row)
+                if let review = row.review {
+                    Text(review)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, HomeV2Tokens.Space.tight)
                 }
             }
-            .padding(.horizontal, HomeV2Tokens.Space.inset)
-            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? HomeV2Tokens.Space.tight : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minHeight: 72)
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { HomeV2Hairline() }
-        .accessibilityLabel("\(row.dayText), \(row.valueText), \(row.source)")
-        .accessibilityHint("Opens this day for details and corrections")
+        .accessibilityLabel(row.spoken)
+        .accessibilityHint("Opens this day")
         .accessibilityIdentifier("home_v2_entries_row")
     }
 
-    private func entryIdentity(_ row: HomeV2EntriesRow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(row.dayText)
+    @ViewBuilder private func weight(_ row: HomeV2EntriesRow) -> some View {
+        if row.hasWeight {
+            HomeV2NumberWithUnit(text: row.valueText)
+        } else {
+            Text(HomeV2ContextCopy.noWeight)
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-            Text(row.source)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(HomeV2Tokens.Colors.tertiary)
         }
     }
 
-    private func entryValue(_ row: HomeV2EntriesRow) -> some View {
-        HStack(spacing: HomeV2Tokens.Space.tight) {
-            Text(row.valueText)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
+    @ViewBuilder private func bodyFat(_ row: HomeV2EntriesRow) -> some View {
+        if let bodyFat = row.bodyFatText {
+            Text(bodyFat)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                .monospacedDigit()
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .lineLimit(1)
-
-            if let photoURL = row.photoURL {
-                SubjectPlateView(urlString: photoURL, size: CGSize(width: 28, height: 36))
-                    .clipShape(RoundedRectangle(cornerRadius: HomeV2Tokens.thumbRadius, style: .continuous))
-                    .accessibilityHidden(true)
-            } else if !dynamicTypeSize.isAccessibilitySize {
-                Color.clear.frame(width: 28, height: 36)
-            }
         }
+    }
+
+    @ViewBuilder private func thumbnail(_ row: HomeV2EntriesRow) -> some View {
+        if let photoURL = row.photoURL {
+            SubjectPlateView(urlString: photoURL, size: HomeV2Tokens.thumbSize)
+                .clipShape(RoundedRectangle(cornerRadius: HomeV2Tokens.thumbRadius, style: .continuous))
+        }
+    }
+}
+
+/// "182.5 lb" as one piece of text, with the unit in third gray.
+struct HomeV2NumberWithUnit: View {
+    let text: String
+
+    var body: some View {
+        let split = text.lastIndex(of: " ") ?? text.endIndex
+        let number = Text(text[..<split]).fontWeight(.semibold)
+        let unit = Text(text[split...]).foregroundStyle(HomeV2Tokens.Colors.tertiary)
+        Text("\(number)\(unit)")
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+            .monospacedDigit()
+            .foregroundStyle(HomeV2Tokens.Colors.ink)
+            .lineLimit(1)
     }
 }

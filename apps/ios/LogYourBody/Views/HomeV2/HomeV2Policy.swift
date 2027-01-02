@@ -104,15 +104,6 @@ enum HomeV2Copy {
     static let nothingLoggedToday = "Nothing logged today"
     static let earlierEntriesBody = "Your earlier entries are still in Entries. Log today’s weight when you’re ready."
     static let connectHealthInstead = "Connect Apple Health instead"
-    static let logSheetTitle = "Log weight"
-    static let addDetails = "Add details or photos"
-    static let saveWeight = "Save weight"
-    static let bodyFat = "Body fat"
-    static let bodyFatPlaceholder = "Add"
-    static let ghostHint = "Camera opens with a ghost of your last Front photo to match pose."
-    static let poses = ["Front", "Side", "Back"]
-    static let saveFailed = "Your weight could not be saved. Try again."
-    static let bodyFatRangeError = "Body fat should be between 2 and 70%."
     static let addPhotoRow = "Add a progress photo"
     static let addPhotoDetail = "Optional"
     static let estimatedSubline = "Estimated"
@@ -396,7 +387,6 @@ struct HomeV2PhaseRefreshID: Hashable {
 /// range no real weight falls outside of.
 enum HomeV2WeightStepPolicy {
     static let step = 0.1
-    static let bodyFatRange: ClosedRange<Double> = 2...70
 
     static func range(unit: String) -> ClosedRange<Double> {
         unit == "kg" ? 32...300 : 70...660

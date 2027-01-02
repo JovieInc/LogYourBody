@@ -152,7 +152,7 @@ extension DashboardViewLiquid {
         #endif
         .navigationDestination(isPresented: $isHomeV2ContextPresented) {
             homeV2ContextView
-                .sheet(item: $homeV2EditingSession) { session in
+                .sheet(item: $homeV2EditingSession, onDismiss: openAfterPhotos) { session in
                     homeV2EditEntrySheet(for: session)
                         #if DEBUG
                         .onAppear { recordHomeEditTransition("sheet.appear") }

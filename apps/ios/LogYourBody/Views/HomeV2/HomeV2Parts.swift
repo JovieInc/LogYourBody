@@ -185,6 +185,8 @@ struct HomeV2SmallButton: View {
     enum Style: Equatable {
         case primary
         case quiet
+        /// Quiet, with red words: it takes something away.
+        case destructive
     }
 
     enum Size: Equatable {
@@ -250,7 +252,7 @@ struct HomeV2SmallButton: View {
         guard isEnabled else { return HomeV2Tokens.Colors.composer }
         switch style {
         case .primary: return HomeV2Tokens.Colors.ctaFill
-        case .quiet: return HomeV2Tokens.Colors.floating
+        case .quiet, .destructive: return HomeV2Tokens.Colors.floating
         }
     }
 
@@ -259,6 +261,7 @@ struct HomeV2SmallButton: View {
         switch style {
         case .primary: return HomeV2Tokens.Colors.ctaInk
         case .quiet: return HomeV2Tokens.Colors.ink
+        case .destructive: return HomeV2Tokens.Colors.red
         }
     }
 }

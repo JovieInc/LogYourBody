@@ -23,9 +23,11 @@ struct HomeV2EditSession: Identifiable {
     /// Compare with the sheet's displayed values, not its higher-precision source.
     /// A retained field is a nil patch; the stored raw value stays authoritative.
     func measurementReplacements(
-        value: Double?, bodyFat: Double?, initialDisplayedWeight: Double
+        value: Double?, bodyFat: Double?, initialDisplayedWeight: Double?
     ) -> (weight: Double?, bodyFat: Double?) {
-        let displayedWeight = HomeV2WeightStepPolicy.parse(HomeV2WeightStepPolicy.text(initialDisplayedWeight))
+        let displayedWeight = initialDisplayedWeight.flatMap {
+            HomeV2WeightStepPolicy.parse(HomeV2WeightStepPolicy.text($0))
+        }
         return (value == displayedWeight ? nil : value, bodyFat == displayedBodyFat ? nil : bodyFat)
     }
 }
@@ -53,7 +55,7 @@ extension DashboardViewLiquid {
         }
     }
 
-    /// Context (Pencil N2). Its navigation destination owns the edit sheet so
+    /// One day. Its navigation destination owns the edit sheet so
     /// the presenter stays visible while Context is pushed over the timeline.
     var homeV2ContextView: some View {
         HomeV2ContextView(
@@ -87,7 +89,7 @@ extension DashboardViewLiquid {
         )
     }
 
-    /// Entries (Pencil E0).
+    /// Every logged day.
     var homeV2EntriesView: some View {
         let system = currentMeasurementSystem
         return HomeV2EntriesView(
@@ -98,11 +100,12 @@ extension DashboardViewLiquid {
                 hasPhoto: { PhotoTimelineHUDPolicy.hasUsablePhoto($0) }
             ),
             onSelect: { row in openHomeV2Context(on: row.date, metricID: row.id) },
+            onLog: { presentHomeV2LogSheet() },
             onBack: { isHomeV2EntriesPresented = false }
         )
     }
 
-    /// Everything Context shows for a day. Derived values say so.
+    /// Everything the day page shows. Weight first, and calculated numbers say so.
     func homeV2DayDetail(for date: Date, preferredMetricID: String? = nil) -> HomeV2DayDetail {
         let calendar = Calendar.current
         let system = currentMeasurementSystem
@@ -113,42 +116,40 @@ extension DashboardViewLiquid {
         } ?? homeV2Metric(on: date)
         var rows: [HomeV2DayEntryRow] = []
 
-        if let metric, let bodyFat = metric.bodyFatPercentage {
-            rows.append(HomeV2DayEntryRow(
-                id: "body_fat",
-                label: HomeV2ContextCopy.bodyFat,
-                subline: HomeV2Provenance.bodyFatSubline(for: metric),
-                value: String(format: "%.1f%%", bodyFat)
-            ))
-        }
-
-        if let metric, let weight = metric.weight, let bodyFat = metric.bodyFatPercentage {
-            let heightInches = convertHeightToInches(
-                height: authManager.currentUser?.profile?.height,
-                heightUnit: authManager.currentUser?.profile?.heightUnit
-            )
-            if let heightInches,
-               let ffmi = UnitConversion.calculateFFMI(
-                weightKg: weight,
-                bodyFatPercentage: bodyFat,
-                heightCm: heightInches * 2.54
-               ) {
-                rows.append(HomeV2DayEntryRow(
-                    id: "ffmi",
-                    label: HomeV2ContextCopy.ffmi,
-                    subline: HomeV2ContextCopy.estimated,
-                    value: String(format: "%.1f", ffmi)
-                ))
-            }
-        }
-
         if let metric, let weight = metric.weight {
             let value = convertWeight(weight, to: system) ?? weight
             rows.append(HomeV2DayEntryRow(
                 id: "weight",
                 label: HomeV2ContextCopy.weight,
                 subline: HomeV2Provenance.weightSubline(for: metric),
-                value: HomeV2Provenance.weightText(displayValue: value, metric: metric, unit: unit)
+                value: HomeV2Provenance.weightText(displayValue: value, metric: metric, unit: unit),
+                showsSource: true
+            ))
+        }
+
+        if let metric, let bodyFat = metric.bodyFatPercentage {
+            rows.append(HomeV2DayEntryRow(
+                id: "body_fat",
+                label: HomeV2ContextCopy.bodyFat,
+                subline: HomeV2Provenance.bodyFatSubline(for: metric),
+                value: String(format: "%.1f %%", bodyFat),
+                showsSource: true
+            ))
+        }
+
+        if let metric, let weight = metric.weight, let bodyFat = metric.bodyFatPercentage,
+           let heightInches = convertHeightToInches(
+            height: authManager.currentUser?.profile?.height,
+            heightUnit: authManager.currentUser?.profile?.heightUnit
+           ),
+           let ffmi = UnitConversion.calculateFFMI(
+            weightKg: weight, bodyFatPercentage: bodyFat, heightCm: heightInches * 2.54
+           ) {
+            rows.append(HomeV2DayEntryRow(
+                id: "ffmi",
+                label: HomeV2ContextCopy.ffmi,
+                subline: HomeV2ContextCopy.estimated,
+                value: String(format: "%.1f", ffmi)
             ))
         }
 
@@ -156,21 +157,6 @@ extension DashboardViewLiquid {
             dailyMetricsLookup()[calendar.startOfDay(for: date)]?.steps
         ) {
             rows.append(row)
-        }
-
-        if let metric, let weight = metric.weight, let bodyFat = metric.bodyFatPercentage {
-            if let lean = UnitConversion.calculateLeanMass(
-                weightKg: weight,
-                bodyFatPercentage: bodyFat,
-                useMetric: system == .metric
-            ) {
-                rows.append(HomeV2DayEntryRow(
-                    id: "lean_mass",
-                    label: HomeV2ContextCopy.leanMass,
-                    subline: HomeV2ContextCopy.estimated,
-                    value: "\(HomeV2WeightStepPolicy.text(lean)) \(unit)"
-                ))
-            }
         }
 
         let note = metric?.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -183,29 +169,27 @@ extension DashboardViewLiquid {
         )
     }
 
-    /// Edit entry (Pencil E1) with the delete confirmation (E2) inside.
+    /// Changing or deleting the day being looked at.
     func homeV2EditEntrySheet(for session: HomeV2EditSession) -> some View {
         let metric = session.metric
         let system = currentMeasurementSystem
         let unit = homeV2DisplayUnit
-        let initial = metric.weight.map { convertWeight($0, to: system) ?? $0 }
-            ?? HomeV2WeightStepPolicy.defaultValue(unit: unit)
+        let weight = metric.weight.map { convertWeight($0, to: system) ?? $0 }
 
-        return HomeV2LogWeightSheet(
-            mode: .edit,
-            unit: unit,
-            initialValue: initial,
-            initialBodyFat: metric.bodyFatPercentage,
-            initialWeightIsMissing: metric.weight == nil,
-            dateText: HomeV2ContextCopy.entryDateText(metric.date),
-            deleteScope: HomeV2ContextCopy.deleteBody(
-                date: formatHUDDate(metric.date),
-                includesPhoto: PhotoTimelineHUDPolicy.hasUsablePhoto(metric)
+        return HomeV2EditDayDrawer(
+            model: HomeV2EditDayModel(
+                date: metric.date,
+                unit: unit,
+                weight: weight,
+                bodyFat: metric.bodyFatPercentage,
+                photoURL: PhotoTimelineHUDPolicy.hasUsablePhoto(metric) ? metric.photoUrl : nil,
+                keepsHealthCopy: HomeV2Provenance.keepsHealthCopy(
+                    of: metric, writesToHealth: HealthKitManager.shared.isAuthorized
+                )
             ),
-            existingPhotoURL: PhotoTimelineHUDPolicy.hasUsablePhoto(metric) ? metric.photoUrl : nil,
             onSave: { value, bodyFat in
                 let replacement = session.measurementReplacements(
-                    value: value, bodyFat: bodyFat, initialDisplayedWeight: initial
+                    value: value, bodyFat: bodyFat, initialDisplayedWeight: weight
                 )
                 let kilograms = replacement.weight.map { system == .imperial ? $0.lbsToKg : $0 }
                 let bodyFatUnchanged = bodyFat == session.displayedBodyFat
@@ -228,14 +212,10 @@ extension DashboardViewLiquid {
                 guard authManager.ownsAccountSession(session.owner) else { return false }
                 return await deleteHomeV2Entry(metric)
             },
-            onAddPhoto: { _ in
+            onPhoto: {
                 guard authManager.ownsAccountSession(session.owner) else { return }
+                homeV2AfterPhotos = .addTo(metric)
                 homeV2EditingSession = nil
-                Task { @MainActor in
-                    do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
-                    guard authManager.ownsAccountSession(session.owner), isHomeV2ContextPresented else { return }
-                    presentProgressPhotoAttach(for: metric)
-                }
             }
         )
     }

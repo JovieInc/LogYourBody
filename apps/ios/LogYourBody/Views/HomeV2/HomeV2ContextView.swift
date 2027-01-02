@@ -4,8 +4,8 @@
 //
 import SwiftUI
 
-/// Context (Pencil N2): the selected day. Month, week strip, the day's
-/// photos, entries with provenance, the note, and one action.
+/// One day: the week it is in, its photo, its numbers with where they came
+/// from, the note, and one button.
 struct HomeV2ContextView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -20,63 +20,70 @@ struct HomeV2ContextView: View {
     var now = Date()
 
     private let calendar = Calendar.current
-    private static let photoSize = CGSize(width: 135, height: 200)
-    private static let addSlotWidth: CGFloat = 72
+    @State private var width: CGFloat = 0
 
-    private var day: HomeV2DayDetail { detail(selectedDay) }
+    private enum Layout {
+        static let dayTile: CGFloat = 36
+        static let dayRadius: CGFloat = 10
+        static let dot: CGFloat = 3
+        static let photoShape: CGFloat = 0.85
+        static let tallestPhoto: CGFloat = 460
+        static let photoRadius: CGFloat = 20
+        static let noPhoto: CGFloat = 116
+        static let plainRow: CGFloat = 48
+        static let sourcedRow: CGFloat = 58
+        static let headlineTop: CGFloat = 88
+        static let headlineSize: CGFloat = 31
+    }
+
     private var week: [Date] { HomeV2WeekStrip.days(containing: selectedDay, calendar: calendar) }
     private var daysWithEntries: Set<Date> { Set(bodyMetrics.map { calendar.startOfDay(for: $0.date) }) }
     private var isFutureDay: Bool { calendar.startOfDay(for: selectedDay) > calendar.startOfDay(for: now) }
 
     var body: some View {
-        let day = day
+        let day = detail(selectedDay)
+        let isGap = day.metric == nil && day.rows.isEmpty && !isFutureDay
         VStack(spacing: 0) {
-            header
-            weekStrip
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: HomeV2Tokens.Space.row) {
-                    photos(day)
-                    entries(day)
-                    if let note = day.note {
-                        noteRow(note)
-                    }
-                }
-                .padding(.top, HomeV2Tokens.Space.tight)
+            HomeV2ScreenHeader(
+                title: HomeV2ContextCopy.monthTitle(for: selectedDay, now: now, calendar: calendar),
+                titleIdentifier: "home_v2_context"
+            ) {
+                HomeV2HeaderIconButton(
+                    systemImage: "arrow.left", label: "Back to Today", identifier: "home_v2_context_close", action: onClose
+                )
+            } trailing: {
+                EmptyView()
             }
-
-            dock(day)
+            weekStrip
+            if isFutureDay {
+                notHereYet
+            } else {
+                ScrollView {
+                    content(day, isGap: isGap)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.width
+                        } action: { measured in
+                            width = measured
+                        }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            footer(day)
         }
-        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
+        .readerWidth(.form)
+        .background {
+            HomeV2Tokens.Colors.canvas
+                .overlay {
+                    if isGap { SetupBackdrop(picture: .formLow) }
+                }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
     }
 
-    private var header: some View {
-        HStack(spacing: HomeV2Tokens.Space.tight) {
-            Text(HomeV2ContextCopy.monthTitle(for: selectedDay, now: now, calendar: calendar))
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .bold, relativeTo: .title2)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("home_v2_context")
-
-            Spacer(minLength: HomeV2Tokens.Space.tight)
-
-            Button(action: onClose) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back to Today")
-            .accessibilityIdentifier("home_v2_context_close")
-        }
-        .padding(.leading, HomeV2Tokens.Space.inset)
-        .padding(.trailing, HomeV2Tokens.Space.row)
-        .frame(minHeight: JovieTokens.compactControlHeight)
-    }
+    // MARK: - The week
 
     private var weekStrip: some View {
         HStack(spacing: 0) {
@@ -86,7 +93,6 @@ struct HomeV2ContextView: View {
             }
         }
         .padding(.horizontal, HomeV2Tokens.Space.row)
-        .padding(.vertical, HomeV2Tokens.Space.tight)
         .contentShape(Rectangle())
         .highPriorityGesture(
             DragGesture(minimumDistance: 30).onEnded { value in
@@ -98,7 +104,6 @@ struct HomeV2ContextView: View {
 
     private func dayCell(_ date: Date) -> some View {
         let isSelected = calendar.isDate(date, inSameDayAs: selectedDay)
-        let isFuture = calendar.startOfDay(for: date) > calendar.startOfDay(for: now)
         let hasEntry = daysWithEntries.contains(calendar.startOfDay(for: date))
         let dayNumber = calendar.component(.day, from: date)
 
@@ -109,19 +114,22 @@ struct HomeV2ContextView: View {
             VStack(spacing: HomeV2Tokens.Space.tight / 2) {
                 Text(HomeV2WeekStrip.weekdayLetter(for: date, calendar: calendar))
                     .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
                 Text("\(dayNumber)")
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .body)
-                    .foregroundStyle(isFuture ? HomeV2Tokens.Colors.quiet : HomeV2Tokens.Colors.ink)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .body)
+                    .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ctaInk : HomeV2Tokens.Colors.ink)
+                    .frame(width: Layout.dayTile, height: Layout.dayTile)
+                    .background(
+                        isSelected ? HomeV2Tokens.Colors.ctaFill : Color.clear,
+                        in: RoundedRectangle(cornerRadius: Layout.dayRadius, style: .continuous)
+                    )
                 Circle()
-                    .fill(hasEntry ? HomeV2Tokens.Colors.ion : Color.clear)
-                    .frame(width: 4, height: 4)
+                    .fill(hasEntry && !isSelected ? HomeV2Tokens.Colors.tertiary : Color.clear)
+                    .frame(width: Layout.dot, height: Layout.dot)
             }
-            .frame(width: JovieTokens.minimumHitTarget, height: 58)
-            .background(
-                isSelected ? HomeV2Tokens.Colors.card : Color.clear,
-                in: RoundedRectangle(cornerRadius: HomeV2Tokens.photoSlotRadius, style: .continuous)
-            )
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.vertical, HomeV2Tokens.Space.tight)
+            .frame(minWidth: JovieTokens.minimumHitTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -137,133 +145,148 @@ struct HomeV2ContextView: View {
         HapticManager.shared.selection()
     }
 
+    // MARK: - The day
+
     @ViewBuilder
-    private func photos(_ day: HomeV2DayDetail) -> some View {
-        if day.photoURL != nil || day.metric != nil {
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                if let photoURL = day.photoURL, let metric = day.metric {
-                    Button {
-                        onOpenPhoto(metric)
-                    } label: {
-                        SubjectPlateView(urlString: photoURL, size: Self.photoSize)
-                            .clipShape(RoundedRectangle(cornerRadius: HomeV2Tokens.photoSlotRadius, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Progress photo")
-                    .accessibilityHint("Opens the photo")
-                    .accessibilityIdentifier("home_v2_context_photo")
-                }
-
-                if let metric = day.metric, !isFutureDay {
-                    Button {
-                        onAddPhoto(metric)
-                    } label: {
-                        VStack(spacing: HomeV2Tokens.Space.tight) {
-                            Image(systemName: "camera")
-                                .font(.system(size: 20, weight: .medium))
-                            Text(HomeV2ContextCopy.addPhoto)
-                                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                        }
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        .frame(width: Self.addSlotWidth, height: Self.photoSize.height)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: HomeV2Tokens.photoSlotRadius, style: .continuous)
-                                .stroke(HomeV2Tokens.Colors.borderStrong, lineWidth: 1)
-                        )
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add a photo for this day")
-                    .accessibilityIdentifier("home_v2_context_add_photo")
-                }
-            }
-            .padding(.horizontal, HomeV2Tokens.Space.compact)
-        }
-    }
-
-    private func entries(_ day: HomeV2DayDetail) -> some View {
-        VStack(spacing: 0) {
-            if day.rows.isEmpty {
-                Text(HomeV2ContextCopy.nothingLogged)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                    .padding(.horizontal, HomeV2Tokens.Space.inset)
-                    .overlay(alignment: .bottom) { HomeV2Hairline() }
-                    .accessibilityIdentifier("home_v2_context_empty")
-            }
-
-            ForEach(day.rows) { row in
-                Group {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight) {
-                            contextEntryIdentity(row)
-                            contextEntryValue(row)
-                        }
-                    } else {
-                        HStack(spacing: HomeV2Tokens.Space.tight) {
-                            contextEntryIdentity(row)
-                            Spacer(minLength: HomeV2Tokens.Space.tight)
-                            contextEntryValue(row)
-                        }
-                    }
-                }
+    private func content(_ day: HomeV2DayDetail, isGap: Bool) -> some View {
+        if isGap {
+            SetupHeadline(title: HomeV2ContextCopy.nothingLogged, size: Layout.headlineSize)
                 .padding(.horizontal, HomeV2Tokens.Space.inset)
-                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? HomeV2Tokens.Space.tight : 0)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(minHeight: 64)
-                .overlay(alignment: .bottom) { HomeV2Hairline() }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("home_v2_context_row_\(row.id)")
+                .padding(.top, Layout.headlineTop)
+                .accessibilityIdentifier("home_v2_context_empty")
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                photo(day)
+                ForEach(day.rows) { row in
+                    entry(row)
+                }
+                if let note = day.note {
+                    Text(note)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, HomeV2Tokens.Space.row)
+                        .accessibilityIdentifier("home_v2_context_note")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .padding(.top, HomeV2Tokens.Space.tight)
         }
-        .overlay(alignment: .top) { HomeV2Hairline() }
-    }
-
-    private func contextEntryIdentity(_ row: HomeV2DayEntryRow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(row.label)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-            Text(row.subline)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func contextEntryValue(_ row: HomeV2DayEntryRow) -> some View {
-        Text(row.value)
-            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .body)
-            .foregroundStyle(HomeV2Tokens.Colors.ink)
-            .lineLimit(1)
-    }
-
-    private func noteRow(_ note: String) -> some View {
-        HStack(alignment: .top, spacing: HomeV2Tokens.Space.row) {
-            Image(systemName: "note.text")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            Text(note)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, HomeV2Tokens.Space.inset)
-        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-        .accessibilityIdentifier("home_v2_context_note")
     }
 
     @ViewBuilder
-    private func dock(_ day: HomeV2DayDetail) -> some View {
-        if let metric = day.metric {
-            HomeV2Dock(title: HomeV2ContextCopy.editEntry, identifier: "home_v2_edit_entry") {
-                onEditEntry(metric)
+    private func photo(_ day: HomeV2DayDetail) -> some View {
+        let side = max(0, width - HomeV2Tokens.Space.inset * 2)
+        if let photoURL = day.photoURL, let metric = day.metric {
+            if side > 0 {
+                Button {
+                    onOpenPhoto(metric)
+                } label: {
+                    SubjectPlateView(
+                        urlString: photoURL,
+                        size: CGSize(width: side, height: min(side * Layout.photoShape, Layout.tallestPhoto))
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.photoRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, HomeV2Tokens.Space.row)
+                .accessibilityLabel("Progress photo")
+                .accessibilityHint("Opens the photo")
+                .accessibilityIdentifier("home_v2_context_photo")
             }
-        } else if !isFutureDay {
-            HomeV2Dock(title: HomeV2Copy.logWeight, identifier: "home_v2_log_weight_day") {
-                onLogWeight(selectedDay)
+        } else if let metric = day.metric {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: HomeV2Tokens.Space.row) {
+                    noPhoto
+                    Spacer(minLength: HomeV2Tokens.Space.tight)
+                    addOne(metric)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    noPhoto
+                    addOne(metric)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.leading, HomeV2Tokens.Space.inset)
+            .padding(.trailing, HomeV2Tokens.Space.compact)
+            .frame(minHeight: Layout.noPhoto)
+            .background(
+                HomeV2Tokens.Colors.elevated, in: RoundedRectangle(cornerRadius: Layout.photoRadius, style: .continuous)
+            )
+            .padding(.bottom, HomeV2Tokens.Space.row)
+        }
+    }
+
+    private var noPhoto: some View {
+        Text(HomeV2ContextCopy.noPhoto)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
+            .foregroundStyle(HomeV2Tokens.Colors.ink)
+    }
+
+    private func addOne(_ metric: BodyMetrics) -> some View {
+        HomeV2SmallButton(title: HomeV2ContextCopy.addOne, style: .quiet, identifier: "home_v2_context_add_photo") {
+            onAddPhoto(metric)
+        }
+        .accessibilityLabel("Add a photo for this day")
+    }
+
+    /// Weight and body fat say where they came from; the rest say it to VoiceOver only.
+    private func entry(_ row: HomeV2DayEntryRow) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: HomeV2Tokens.Space.row))
+        return layout {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.label)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                    .foregroundStyle(HomeV2Tokens.Colors.ink)
+                if row.showsSource {
+                    Text(row.subline)
+                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HomeV2NumberWithUnit(text: row.value)
+                .fixedSize()
+        }
+        .padding(.vertical, HomeV2Tokens.Space.tight / 2)
+        .frame(maxWidth: .infinity, minHeight: row.showsSource ? Layout.sourcedRow : Layout.plainRow, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.label), \(row.subline), \(row.value)")
+        .accessibilityIdentifier("home_v2_context_row_\(row.id)")
+    }
+
+    private var notHereYet: some View {
+        SetupQuestion(
+            title: HomeV2ContextCopy.notHereYet,
+            detail: HomeV2ContextCopy.notHereYetDetail(selectedDay, now: now, calendar: calendar),
+            top: Layout.headlineTop + Layout.headlineSize
+        )
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityIdentifier("home_v2_context_ahead")
+    }
+
+    @ViewBuilder
+    private func footer(_ day: HomeV2DayDetail) -> some View {
+        if isFutureDay {
+            HomeV2YouFooter(
+                main: SetupAction(title: HomeV2ContextCopy.backToToday, identifier: "home_v2_context_today") {
+                    selectedDay = now
+                    HapticManager.shared.selection()
+                },
+                isMainQuiet: true
+            )
+        } else if let metric = day.metric {
+            HomeV2YouFooter(
+                main: SetupAction(title: HomeV2ContextCopy.editEntry, identifier: "home_v2_edit_entry") { onEditEntry(metric) }
+            )
+        } else {
+            HomeV2YouFooter(
+                main: SetupAction(title: HomeV2Copy.logWeight, identifier: "home_v2_log_weight_day") { onLogWeight(selectedDay) }
+            )
         }
     }
 }

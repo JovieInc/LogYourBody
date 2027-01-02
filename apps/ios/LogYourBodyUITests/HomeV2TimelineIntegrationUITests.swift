@@ -169,7 +169,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
     }
 
     func testBodyFatCheckInUpdatesSelectedHistoricalPhotoWithoutChangingWeight() throws {
-        let app = launch(extra: ["-lybUITestEntryBodyFatPrimary", "-lybUITestHomeEntryEditPreservation"])
+        let app = launch()
         assertPhotoColor(app.buttons["home_v2_photo_stage"], red: true)
         openHistoricalWeightOnlyDay(in: app)
         let weight = contextRow("weight", in: app)
@@ -180,9 +180,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let field = app.textFields["home_v2_log_sheet_body_fat"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         XCTAssertNotEqual(field.value as? String, "15.8", "Historical editing must not preload today's body fat")
-        field.tap()
-        field.typeText("17.5")
-        app.buttons["home_v2_edit_done_editing"].tap()
+        app.retype("home_v2_log_sheet_body_fat", "17.5")
         app.buttons["home_v2_log_sheet_save"].tap()
         XCTAssertTrue(app.buttons["home_v2_edit_entry"].waitForExistence(timeout: 8))
         XCTAssertTrue(contextRow("body_fat", in: app).label.contains("17.5"))
