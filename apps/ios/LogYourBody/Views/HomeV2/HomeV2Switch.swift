@@ -3,33 +3,30 @@
 // LogYourBody
 //
 import SwiftUI
-import UIKit
 
 /// The approved switch: a light track with a dark knob when on, and a quiet
-/// dark track with a light knob when off. The visible switch is SwiftUI so it
-/// renders in ImageRenderer; a nearly transparent UISwitch on top keeps the
-/// native switch role, label, value and UI-test identity. Its opacity stays
-/// above UIKit's 0.01 hit-test floor so taps reach it.
+/// dark track with a light knob when off. A tap anywhere in its 44 points
+/// flips it. VoiceOver and UI tests get the system's switch in its place.
 struct HomeV2Switch: View {
     @Binding var isOn: Bool
     let label: String
     let identifier: String
     var accessibilityValue: String?
 
+    private static let size = CGSize(width: 51, height: 31)
+
     var body: some View {
-        ZStack {
+        Button {
+            isOn.toggle()
+        } label: {
             HomeV2SwitchVisual(isOn: isOn)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            HomeV2NativeSwitch(
-                isOn: $isOn,
-                label: label,
-                identifier: identifier,
-                accessibilityValue: accessibilityValue
-            )
-            .opacity(0.02)
+                .contentShape(Rectangle().inset(by: (Self.size.height - JovieTokens.minimumHitTarget) / 2))
         }
-        .frame(width: 51, height: 31)
+        .buttonStyle(.plain)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .accessibilityRepresentation { Toggle(label, isOn: $isOn) }
+        .accessibilityValue(Text(accessibilityValue ?? ""), isEnabled: accessibilityValue != nil)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -47,48 +44,5 @@ private struct HomeV2SwitchVisual: View {
                     .padding(2)
             }
             .animation(.easeInOut(duration: 0.18), value: isOn)
-    }
-}
-
-private struct HomeV2NativeSwitch: UIViewRepresentable {
-    @Binding var isOn: Bool
-    let label: String
-    let identifier: String
-    var accessibilityValue: String?
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(isOn: $isOn)
-    }
-
-    func makeUIView(context: Context) -> UISwitch {
-        let control = UISwitch()
-        control.overrideUserInterfaceStyle = .dark
-        control.onTintColor = .clear
-        control.thumbTintColor = .clear
-        control.addTarget(context.coordinator, action: #selector(Coordinator.valueChanged(_:)), for: .valueChanged)
-        control.accessibilityLabel = label
-        control.accessibilityIdentifier = identifier
-        control.accessibilityValue = accessibilityValue ?? (isOn ? "1" : "0")
-        return control
-    }
-
-    func updateUIView(_ control: UISwitch, context: Context) {
-        context.coordinator.isOn = $isOn
-        control.setOn(isOn, animated: false)
-        control.accessibilityLabel = label
-        control.accessibilityIdentifier = identifier
-        control.accessibilityValue = accessibilityValue ?? (isOn ? "1" : "0")
-    }
-
-    final class Coordinator: NSObject {
-        var isOn: Binding<Bool>
-
-        init(isOn: Binding<Bool>) {
-            self.isOn = isOn
-        }
-
-        @objc func valueChanged(_ sender: UISwitch) {
-            isOn.wrappedValue = sender.isOn
-        }
     }
 }
