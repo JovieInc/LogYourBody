@@ -75,23 +75,6 @@ struct HomeV2HeaderIconButton: View {
     }
 }
 
-/// A status glyph in the header that is not a button (the crossed-out cloud).
-struct HomeV2HeaderStatusIcon: View {
-    let systemImage: String
-    let label: String
-    let identifier: String
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: HomeV2Tokens.Header.glyph, weight: .regular))
-            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(identifier)
-    }
-}
-
 /// The person's photo at the top left: 30 round, 44 touch area.
 struct HomeV2ProfileButton: View {
     let image: UIImage?
