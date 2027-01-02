@@ -17,18 +17,8 @@ DEVICES=(
 
 # name|launch arguments
 SCREENS=(
-  "list|-lybUITestDays list"
-  "empty|-lybUITestDays empty"
-  "day|-lybUITestDays day"
-  "day-no-photo|-lybUITestDays noPhoto"
-  "day-note|-lybUITestDays note"
-  "day-gap|-lybUITestDays gap"
-  "day-ahead|-lybUITestDays ahead"
   "edit|-lybUITestDays edit"
-  "edit-empty|-lybUITestDays editEmpty"
   "delete|-lybUITestDays delete"
-  "not-saved|-lybUITestDays notSaved"
-  "not-deleted|-lybUITestDays notDeleted"
 )
 
 # UI test|screenshots it attaches
@@ -116,13 +106,14 @@ for device in "${DEVICES[@]}"; do
   for walk in "${WALKS[@]}"; do
     selectors+=("-only-testing:LogYourBodyUITests/${walk%%|*}")
   done
+  for suite in "${UNIT_TESTS[@]}"; do selectors+=("-only-testing:LogYourBodyTests${suite:+/$suite}"); done
   results="$DERIVED_DATA/$device_name.xcresult"
   attachments="$DERIVED_DATA/$device_name-attachments"
   xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
     -destination "id=$udid" -derivedDataPath "$DERIVED_DATA" -resultBundlePath "$results" \
     -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO "${selectors[@]}" test-without-building \
-    || echo "::warning::$device_name UI walk had a failing test; every listed screen must still be attached" >&2
+    || fail "$device_name has a failing test"
   xcrun xcresulttool export attachments --path "$results" --output-path "$attachments"
   for walk in "${WALKS[@]}"; do
     IFS='|' read -r test_name names <<< "$walk"
