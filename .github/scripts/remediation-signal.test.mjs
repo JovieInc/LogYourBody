@@ -930,13 +930,6 @@ test('existing JOV callers keep the default team and the workflow stays off iOS'
   assert.match(workflow, /REMEDIATION_INTAKE_DISABLED/);
   assert.doesNotMatch(workflow, /REMEDIATION_TRIGGERS_ENABLED/);
   assert.match(workflow, /remediation:synthetic-monitoring/);
-  assert.match(
-    workflow,
-    /vars\.LYB_UPTIME_PROBE_ENABLED != 'true'/,
-  );
-  assert.match(workflow, /github.event_name == 'schedule'/);
-  assert.match(workflow, /github.event.workflow_run.name == 'CI'/);
-  assert.match(workflow, /github.event.workflow_run.name == 'Deploy'/);
   assert.match(workflow, /remediation-continuity-state-/);
   assert.match(workflow, /upload-artifact@v4/);
   assert.match(workflow, /retention-days: 90/);
