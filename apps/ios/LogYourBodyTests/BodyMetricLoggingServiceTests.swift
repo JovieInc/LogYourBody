@@ -79,7 +79,7 @@ final class BodyMetricLoggingServiceTests: XCTestCase {
 
         XCTAssertEqual(document?.identifier, "body-metric-metric-spotlight")
         XCTAssertEqual(document?.title, "Latest LogYourBody metrics")
-        XCTAssertEqual(document?.contentDescription, "180.0 lbs, 14.8% body fat on 1970-01-01")
+        XCTAssertEqual(document?.contentDescription, "180.0 lb, 14.8% body fat on 1970-01-01")
         XCTAssertEqual(
             document?.keywords,
             [
