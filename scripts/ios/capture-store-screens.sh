@@ -67,6 +67,8 @@ for device in "${DEVICES[@]}"; do
   udid="$(xcrun simctl create "LYB capture $device_name" "$device_type" "$RUNTIME")"
   xcrun simctl boot "$udid"
   xcrun simctl bootstatus "$udid" -b
+  open -a Simulator --args -CurrentDeviceUDID "$udid" || true
+  sleep 15
   xcrun simctl ui "$udid" appearance dark
   xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
     --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
