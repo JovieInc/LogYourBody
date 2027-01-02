@@ -74,12 +74,14 @@ struct HomeV2YouLegalPage: View {
 
     var body: some View {
         HomeV2YouPage(title: HomeV2YouRow.legal.title) {
-            ForEach(documents, id: \.self) { document in
-                NavigationLink(value: HomeV2YouRoute.legalDocument(document)) {
-                    HomeV2YouRowContent(title: document.pageTitle, showsChevron: true) { EmptyView() }
+            VStack(spacing: 0) {
+                ForEach(documents, id: \.self) { document in
+                    NavigationLink(value: HomeV2YouRoute.legalDocument(document)) {
+                        HomeV2YouRowContent(title: document.pageTitle, showsChevron: true) { EmptyView() }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(document.title)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(document.title)
             }
             .padding(.top, HomeV2Tokens.Space.tight)
         }
