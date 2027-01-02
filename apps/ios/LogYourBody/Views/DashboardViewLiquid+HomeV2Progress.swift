@@ -248,6 +248,9 @@ struct ProgressPlot {
     /// The low and the newest reading: always within reach, and felt a little more. Steps have no low to look for.
     let landmarks: [Int]
     var positions: [CGPoint] = []
+    /// Where a smoothed line passes each reading. Empty when the line goes through the readings themselves.
+    var averages: [ProgressPoint] = []
+    var averagePositions: [CGPoint] = []
     var runs: [Run] = []
     var links = Path()
     var gaps: [ClosedRange<CGFloat>] = []
@@ -330,7 +333,10 @@ struct ProgressPlot {
                     sum -= data[left].value
                     left += 1
                 }
-                point.y = y(sum / Double(i - left + 1))
+                let mean = sum / Double(i - left + 1)
+                point.y = y(mean)
+                averages.append(ProgressPoint(date: reading.date, value: mean, presence: reading.presence))
+                averagePositions.append(point)
             }
             if i > 0, let previous = run.last {
                 let a = data[i - 1].date
@@ -353,6 +359,12 @@ struct ProgressPlot {
             run.append(point)
         }
         finish(run)
+    }
+
+    /// What the line says on a reading's day. A moving finger follows the line, so the scatter of
+    /// single weigh-ins doesn't throw the number about; resting on a day shows its own reading.
+    func average(on reading: ProgressPoint) -> ProgressPoint? {
+        averages.first { $0.date == reading.date }
     }
 
     private mutating func finish(_ points: [CGPoint]) {

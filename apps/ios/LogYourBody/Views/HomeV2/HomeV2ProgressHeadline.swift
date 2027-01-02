@@ -4,13 +4,16 @@
 //
 import SwiftUI
 
-/// Progress's big number and how far it has moved. The number follows the finger, one reading at a
-/// time. The line under it waits for the finger to rest, and neither ever pushes the chart around.
+/// Progress's big number and how far it has moved. Under a moving finger the number follows the line,
+/// and says so when that line is an average. Once the finger rests it is that day's own reading.
+/// Neither text ever pushes the chart around.
 struct ProgressHeadline: View {
     let period: ProgressPeriod
     let point: ProgressPoint
     let focus: ProgressPoint?
     let isMoving: Bool
+
+    private var average: ProgressPoint? { isMoving ? focus.flatMap { period.plot.average(on: $0) } : nil }
 
     /// One size for the whole period, so a longer reading doesn't shrink the number mid-drag.
     private var size: CGFloat {
@@ -21,7 +24,7 @@ struct ProgressHeadline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(period.value(point))
+                Text(period.value(average ?? point))
                     .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size).weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -40,9 +43,9 @@ struct ProgressHeadline: View {
             Text(period.comparison(nil)).hidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .topLeading) {
-                    Text(period.comparison(focus))
+                    Text(average == nil ? period.comparison(focus) : HomeV2TrendPolicy.sevenDayAverageLabel)
                         .minimumScaleFactor(0.6)
-                        .opacity(isMoving ? 0 : 1)
+                        .opacity(isMoving && average == nil ? 0 : 1)
                         .accessibilityIdentifier("home_v2_progress_delta")
                 }
                 .font(.subheadline)

@@ -349,7 +349,7 @@ struct HomeV2ProgressView: View {
             if period.points.isEmpty {
                 Text(HomeV2ProgressCopy.earlierDataHint).font(.footnote)
             } else {
-                ProgressGraph(period: period, selection: Binding(get: { selection }, set: {
+                ProgressGraph(period: period, isMoving: focus?.id != settled?.id, selection: Binding(get: { selection }, set: {
                     if selection != $0 { focusedSnapshot = nil; selection = $0 }
                 }), onRelease: {
                     withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
