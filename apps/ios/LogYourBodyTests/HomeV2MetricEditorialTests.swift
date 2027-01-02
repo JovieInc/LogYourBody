@@ -264,9 +264,9 @@ final class HomeV2MetricEditorialTests: XCTestCase {
         XCTAssertTrue(hero.comparison.contains("daily average"))
         XCTAssertFalse(hero.comparison.contains("Averaging"))
         let visible = hero.visibleLines.joined(separator: "\n")
-        XCTAssertFalse(visible.contains("Apple Health"))
+        XCTAssertTrue(visible.contains("Apple Health"))
         XCTAssertFalse(visible.contains("Steps come from"))
-        XCTAssertTrue(visible.contains("HealthKit"))
+        XCTAssertFalse(visible.contains("HealthKit"))
         XCTAssertTrue(stepsProvenance.body.contains("Apple Health"))
     }
 
