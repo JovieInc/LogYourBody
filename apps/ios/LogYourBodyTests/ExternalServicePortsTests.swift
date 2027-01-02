@@ -104,44 +104,16 @@ final class ExternalServicePortsTests: XCTestCase {
         )
     }
 
-    // MARK: - Camera capture coordinator
+    // MARK: - Camera
 
-    func testCameraCoordinatorDeliversCapturedImage() {
-        var captured: [UIImage] = []
-        let view = PlatformCameraCaptureView(onImageCaptured: { captured.append($0) })
-        let coordinator = view.makeCoordinator()
-        let image = makeTestImage()
-
-        coordinator.imagePickerController(
-            UIImagePickerController(),
-            didFinishPickingMediaWithInfo: [.originalImage: image]
-        )
-
-        XCTAssertEqual(captured.count, 1)
-        XCTAssertTrue(captured.first === image)
-    }
-
-    func testCameraCoordinatorIgnoresPickerResultWithoutOriginalImage() {
-        var captured: [UIImage] = []
-        let view = PlatformCameraCaptureView(onImageCaptured: { captured.append($0) })
-        let coordinator = view.makeCoordinator()
-
-        coordinator.imagePickerController(
-            UIImagePickerController(),
-            didFinishPickingMediaWithInfo: [:]
-        )
-
-        XCTAssertTrue(captured.isEmpty)
-    }
-
-    func testCameraCoordinatorCancelDoesNotDeliverImage() {
-        var captured: [UIImage] = []
-        let view = PlatformCameraCaptureView(onImageCaptured: { captured.append($0) })
-        let coordinator = view.makeCoordinator()
-
-        coordinator.imagePickerControllerDidCancel(UIImagePickerController())
-
-        XCTAssertTrue(captured.isEmpty)
+    @MainActor
+    func testACameraThatIsOffOrMissingNeverTakesAPhoto() async {
+        for phase in [PhotoCamera.Phase.off, .missing, .starting] {
+            let camera = PhotoCamera(phase: phase)
+            let photo = await camera.take(mirrored: false)
+            XCTAssertNil(photo)
+            XCTAssertFalse(camera.isTaking)
+        }
     }
 
     // MARK: - Helpers
@@ -173,14 +145,6 @@ final class ExternalServicePortsTests: XCTestCase {
             return .restricted
         @unknown default:
             return .unknown
-        }
-    }
-
-    private func makeTestImage() -> UIImage {
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
-        return renderer.image { context in
-            UIColor.red.setFill()
-            context.fill(CGRect(origin: .zero, size: CGSize(width: 8, height: 8)))
         }
     }
 }

@@ -111,7 +111,7 @@ struct HomeV2SavedPhotoPrompt: View {
         .overlay(alignment: .leading) {
             if let url = photo.url {
                 SubjectPlateView(urlString: url, size: Self.size)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: HomeV2Tokens.thumbRadius, style: .continuous))
                     .padding(.leading, HomeV2Tokens.Space.compact)
                     .accessibilityHidden(true)
             }

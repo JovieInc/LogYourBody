@@ -14,9 +14,9 @@ enum AddPhotoFixture: String {
 
     static var current: AddPhotoFixture? {
         #if DEBUG
-        UserDefaults.standard.string(forKey: "lybUITestAddPhoto").flatMap(AddPhotoFixture.init)
+        return UserDefaults.standard.string(forKey: "lybUITestAddPhoto").flatMap { AddPhotoFixture(rawValue: $0) }
         #else
-        nil
+        return nil
         #endif
     }
 
