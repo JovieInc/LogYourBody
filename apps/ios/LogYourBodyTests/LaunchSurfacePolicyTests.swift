@@ -132,6 +132,16 @@ final class LaunchSurfacePolicyTests: XCTestCase {
         XCTAssertNil(selector.highlightedMode)
     }
 
+    func testASlowPressOnThePlusLeavesTheMenuUpForATap() {
+        var selector = LoggingSelectorPrototypeState()
+
+        selector.beginDragSelection()
+        XCTAssertNil(selector.finishDragSelection(over: nil))
+        selector.keepOpenForTap()
+        XCTAssertEqual(selector.phase, .tapSelection)
+        XCTAssertEqual(selector.selectFromTap(.weight), .weight)
+    }
+
     func testComposerLoggingDragCancellationAndInterruptionRestoreComposer() {
         var selector = LoggingSelectorPrototypeState()
 

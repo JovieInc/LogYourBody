@@ -1321,9 +1321,12 @@ struct ChatTabView: View {
 
     private var loggingPlusButton: some View {
         Button {
-            // A hold that ends without a drag can leave the menu up. The x always closes it.
-            if isMenuUp { return cancelLoggingSelection() }
-            guard !didRecognizeLoggingHold else { return }
+            guard !isRoutingLoggingMode, loggingSelector.highlightedMode == nil else { return }
+            // A slow press counts as a hold. Let go without choosing, and the menu stays up for a tap.
+            if didRecognizeLoggingHold {
+                didRecognizeLoggingHold = false
+                return loggingSelector.keepOpenForTap()
+            }
             isLoggingPlusAccessibilityFocused = false
             loggingSelector.toggleTapSelection()
         } label: {
@@ -1483,7 +1486,7 @@ struct ChatTabView: View {
         guard ComposerLoggingPrototypePolicy.allowsHoldDrag(
             isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
         ) else { return }
-        guard !didRecognizeLoggingHold else { return }
+        guard !didRecognizeLoggingHold, !loggingSelector.isPresented else { return }
         didRecognizeLoggingHold = true
         loggingSelector.beginDragSelection()
     }
