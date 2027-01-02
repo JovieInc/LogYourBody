@@ -69,6 +69,7 @@ struct HomeV2TodayHeader: View {
 /// This week's photo above the number. Nothing is drawn on it.
 struct HomeV2TodayPhoto: View {
     let photo: HomeV2TodayContent.Photo
+    var aspectRatio = HomeV2TodayLayout.photoAspectRatio
     let dateText: String
     let onOpen: () -> Void
     @State private var loaded: (url: String, image: UIImage?)?
@@ -77,7 +78,7 @@ struct HomeV2TodayPhoto: View {
     var body: some View {
         RoundedRectangle(cornerRadius: HomeV2Tokens.photoSlotRadius, style: .continuous)
             .fill(HomeV2Tokens.Colors.card)
-            .aspectRatio(HomeV2TodayLayout.photoAspectRatio, contentMode: .fit)
+            .aspectRatio(aspectRatio, contentMode: .fit)
             .overlay {
                 if let loaded, loaded.url == photo.url, let image = loaded.image {
                     Image(uiImage: image)
@@ -103,6 +104,20 @@ struct HomeV2TodayPhoto: View {
         let image = await ImageCacheService.shared.loadImage(from: photo.url, maxPixelSize: pixels)
         guard !Task.isCancelled else { return }
         loaded = (photo.url, image)
+    }
+}
+
+/// One quiet sentence in the display face where a number will be.
+struct HomeV2QuietHeadline: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(HomeV2Tokens.Editor.display(size: HomeV2TodayLayout.firstNumberSize, weight: .regular, relativeTo: .title2))
+            .foregroundStyle(HomeV2Tokens.Colors.ink.opacity(0.82))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: HomeV2TodayLayout.firstNumberWidth, alignment: .leading)
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
     }
 }
 
@@ -221,6 +236,8 @@ struct HomeV2TodayChart: View {
 enum HomeV2TodayLayout {
     /// The weekly photo is a little wider than tall, as drawn.
     static let photoAspectRatio: CGFloat = 5.0 / 4.0
+    static let searchEmptyTop: CGFloat = 120
+    static let firstPhotoAspectRatio: CGFloat = 3.0 / 4.0
     static let photoLoadWidth: CGFloat = 400
     static let photoChartHeight: CGFloat = 44
     static let backdropChartHeight: CGFloat = 100

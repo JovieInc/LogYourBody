@@ -67,7 +67,7 @@ final class HomeV2TodayFlowUITests: XCTestCase {
         app.buttons["chat_send_button"].tap()
         let failed = app.staticTexts["home_v2_save_failed_text"]
         XCTAssertTrue(failed.waitForExistence(timeout: 8))
-        XCTAssertEqual(failed.label, "Not saved yet. Your number is still here.")
+        XCTAssertEqual(failed.label, "182.4 lb isn’t saved yet")
         XCTAssertEqual(app.textFields["chat_composer"].value as? String, "182.4", "A failed save keeps Ask open")
         capture(app, named: "today-save-failed")
 

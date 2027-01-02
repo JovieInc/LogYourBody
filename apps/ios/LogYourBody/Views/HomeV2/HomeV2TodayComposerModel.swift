@@ -11,8 +11,11 @@ enum HomeV2TodayPrompt: Equatable {
     case nothingToday
     case offer(HomeV2TodayPolicy.LogOffer)
     case saved(String)
-    case failed
+    case failed(HomeV2TodayPolicy.LogOffer)
+    case undoFailed
     case clash
+    /// A screenshot was just taken; the metric Today leads with.
+    case shareCard(String)
     case healthOff
 }
 
@@ -25,10 +28,13 @@ enum HomeV2TodayComposerPolicy {
         logged: String?,
         hasClash: Bool,
         isHealthOff: Bool,
-        asksForCheckIn: Bool
+        asksForCheckIn: Bool,
+        undoFailed: Bool = false,
+        shareTitle: String? = nil
     ) -> HomeV2TodayPrompt {
-        if saveFailed, offer != nil { return .failed }
-        if let offer { return .offer(offer) }
+        if let offer { return saveFailed ? .failed(offer) : .offer(offer) }
+        if undoFailed { return .undoFailed }
+        if let shareTitle { return .shareCard(shareTitle) }
         if let logged { return .saved(logged) }
         if hasClash { return .clash }
         if isHealthOff { return .healthOff }

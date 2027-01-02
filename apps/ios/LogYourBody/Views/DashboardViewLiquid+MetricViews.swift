@@ -233,8 +233,26 @@ extension DashboardViewLiquid {
             && !isPhotoTimelineSettingsPresented && !isHomeV2ViewerPresented
             && !isHomeV2ContextPresented && !isHomeV2EntriesPresented && !isHomeV2MetricProvenancePresented
             && !isHomeV2SettingsPresented && !isHomeV2AllPhotosPresented
-            && !isShowingPhotoTimelineMenu && homeV2EditingSession == nil && !showsHomeV2UndoError
+            && !isShowingPhotoTimelineMenu && homeV2EditingSession == nil
             && bodyScoreSharePayload == nil && !isHomeChatExpanded
+    }
+
+    /// Today offers the metric it leads with, in the composer, and nothing opens by itself.
+    func offerScreenshotShare() {
+        guard scenePhase == .active, selectedPhotoTimelineRootPage == .timeline,
+              !isMetricDetailActive, !isStatsDestinationActive, isMetricShareContextVisible,
+              let ownership = authManager.captureAccountSession(), dashboardMetricsBelong(to: ownership) else { return }
+        screenshotShare = DashboardScreenshotShare(snapshots: dashboardMetricShareSnapshots, owner: ownership)
+    }
+
+    func openScreenshotShare() {
+        guard let share = screenshotShare, authManager.ownsAccountSession(share.owner) else {
+            invalidateDashboardShareContext()
+            return
+        }
+        bodyScoreSharePresentationID = UUID()
+        bodyScoreSharePayload = BodyScoreSharePayload.contextual(share.snapshots, selected: share.kind)?.owned(by: share.owner)
+        screenshotShare = nil
     }
 
     var dashboardMetricShareSnapshots: [ContextualMetricSnapshot] {

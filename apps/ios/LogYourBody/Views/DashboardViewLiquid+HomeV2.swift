@@ -255,12 +255,12 @@ extension DashboardViewLiquid {
                 )
             } else {
                 guard await RealtimeSyncManager.shared.deleteBodyMetric(id: logged.metricId) else {
-                    showsHomeV2UndoError = true
+                    if homeV2Logged == logged { homeV2Logged?.undoFailed = true }
                     return
                 }
             }
         } catch {
-            showsHomeV2UndoError = true
+            if homeV2Logged == logged { homeV2Logged?.undoFailed = true }
             return
         }
 

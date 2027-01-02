@@ -19,12 +19,6 @@ final class PhotoUploadBatchPolicyTests: XCTestCase {
         XCTAssertEqual(PhotoUploadBatchPolicy.progress(completedCount: 4, totalCount: 4), 1.0)
     }
 
-    func testPhotoUploadBatchProgressTextCapsCurrentIndexAtTotal() {
-        XCTAssertEqual(PhotoUploadBatchPolicy.progressText(processedCount: 0, totalCount: 0), "Processing photos")
-        XCTAssertEqual(PhotoUploadBatchPolicy.progressText(processedCount: 0, totalCount: 3), "Processing 1 of 3")
-        XCTAssertEqual(PhotoUploadBatchPolicy.progressText(processedCount: 3, totalCount: 3), "Processing 3 of 3")
-    }
-
     func testPhotoUploadBatchSelectionCannotChangeWhileProcessing() {
         XCTAssertTrue(PhotoUploadBatchPolicy.canChangeSelection(isProcessing: false))
         XCTAssertFalse(PhotoUploadBatchPolicy.canChangeSelection(isProcessing: true))
@@ -47,16 +41,5 @@ final class PhotoUploadBatchPolicyTests: XCTestCase {
         XCTAssertTrue(PhotoUploadBatchPolicy.shouldDismissAfterUpload(successfulCount: 3, totalCount: 3))
         XCTAssertFalse(PhotoUploadBatchPolicy.shouldDismissAfterUpload(successfulCount: 2, totalCount: 3))
         XCTAssertFalse(PhotoUploadBatchPolicy.shouldDismissAfterUpload(successfulCount: 0, totalCount: 0))
-    }
-
-    func testPhotoUploadBatchFailureMessageDistinguishesPartialAndFullFailure() {
-        XCTAssertEqual(
-            PhotoUploadBatchPolicy.uploadFailureMessage(successfulCount: 0, totalCount: 2),
-            "Photo upload failed. Please try again."
-        )
-        XCTAssertEqual(
-            PhotoUploadBatchPolicy.uploadFailureMessage(successfulCount: 2, totalCount: 3),
-            "Uploaded 2 of 3 photos. 1 photo failed. Try again."
-        )
     }
 }

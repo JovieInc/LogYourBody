@@ -15,31 +15,9 @@ struct ProgressHeadline: View {
 
     private var average: ProgressPoint? { isMoving ? focus.flatMap { period.plot.average(on: $0) } : nil }
 
-    /// One size for the whole period, so a longer reading doesn't shrink the number mid-drag.
-    private var size: CGFloat {
-        let widest = period.plot.best.map { period.value($0).count } ?? 0
-        return widest > 5 ? 78 : 84
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(period.value(average ?? point))
-                    .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size).weight(.semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .kerning(-2.5).lineLimit(1).minimumScaleFactor(0.2)
-                    .accessibilityHint("\(period.metric.title), \(period.summary.range.accessibilityLabel)")
-                    .accessibilityIdentifier("home_v2_progress_value")
-                if !period.unit.isEmpty {
-                    Text(period.unit)
-                        .font(HomeV2Tokens.Editor.display(
-                            size: period.metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
-                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                }
-            }
-            .padding(.top, 12)
+            ProgressNumber(period: period, point: average ?? point)
             Text(period.comparison(nil)).hidden()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .topLeading) {
@@ -51,6 +29,38 @@ struct ProgressHeadline: View {
                 .font(.subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
         }
+    }
+}
+
+/// A reading, as large as it gets. Its digits keep their width, so it never shifts as it changes.
+struct ProgressNumber: View {
+    let period: ProgressPeriod
+    let point: ProgressPoint
+
+    /// One size for the whole period, so a longer reading doesn't shrink the number mid-drag.
+    private var size: CGFloat {
+        let widest = period.plot.best.map { period.value($0).count } ?? 0
+        return widest > 5 ? 78 : 84
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(period.value(point))
+                .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size).weight(.semibold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .kerning(-2.5).lineLimit(1).minimumScaleFactor(0.2)
+                .accessibilityHint("\(period.metric.title), \(period.summary.range.accessibilityLabel)")
+                .accessibilityIdentifier("home_v2_progress_value")
+            if !period.unit.isEmpty {
+                Text(period.unit)
+                    .font(HomeV2Tokens.Editor.display(
+                        size: period.metric == .bodyFat ? 38 : 23, weight: .regular, relativeTo: .title2))
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+            }
+        }
+        .padding(.top, 12)
     }
 }
 

@@ -137,18 +137,40 @@ enum CheckInHistoryReader {
             return rows.compactMap { $0.toBodyMetrics() }.compactMap(CheckInReading.init(metric:))
         }
     }
+
+    /// The newest saved photo. A few rows are read so one without a usable address doesn't hide the next.
+    static func lastPhoto(userId: String) async -> CheckInLastPhoto? {
+        let context = CoreDataManager.shared.persistentContainer.newBackgroundContext()
+        return await context.perform {
+            let request: NSFetchRequest<CachedBodyMetrics> = CachedBodyMetrics.fetchRequest()
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "userId == %@", userId),
+                NSPredicate(format: "isMarkedDeleted == %@", NSNumber(value: false)),
+                NSPredicate(format: "photoUrl != nil AND photoUrl != ''")
+            ])
+            request.sortDescriptors = [NSSortDescriptor(key: "date", ascending: false)]
+            request.fetchLimit = 5
+            guard let rows = try? context.fetch(request) else { return nil }
+            return rows.compactMap { $0.toBodyMetrics() }.compactMap { metric in
+                guard !metric.isExcluded, let url = metric.photoUrl, !url.isEmpty else { return nil }
+                return CheckInLastPhoto(url: url, date: metric.date)
+            }.first
+        }
+    }
 }
 
 /// History for one open check-in. The main actor only assigns the finished value.
 @MainActor @Observable
 final class CheckInHistoryStore {
     private(set) var history = CheckInHistory.empty
+    private(set) var lastPhoto: CheckInLastPhoto?
     private(set) var isLoaded = false
     private var loadedUserID: String?
 
     func load(userId: String?) async {
         guard let userId else {
             history = .empty
+            lastPhoto = nil
             isLoaded = true
             return
         }
@@ -157,8 +179,10 @@ final class CheckInHistoryStore {
             let readings = await CheckInHistoryReader.readings(userId: userId)
             return CheckInHistory.prepare(readings: readings)
         }.value
+        let photo = await CheckInHistoryReader.lastPhoto(userId: userId)
         guard !Task.isCancelled else { return }
         history = built
+        lastPhoto = photo
         loadedUserID = userId
         isLoaded = true
     }

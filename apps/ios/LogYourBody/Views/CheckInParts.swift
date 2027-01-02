@@ -19,6 +19,12 @@ enum CheckInLayout {
     static let headingSize: CGFloat = 28
     static let calendarCell: CGFloat = 48
     static let loggedDot: CGFloat = 4
+    static let photoStageRatio: CGFloat = 353.0 / 462.0
+    static let photoTileRatio: CGFloat = 172.0 / 216.0
+    static let photoRadius: CGFloat = 22
+    static let photoBarHeight: CGFloat = 3
+    static let photoDimmed: Double = 0.62
+    static let photoThumbnailSide: CGFloat = 600
 
     /// Maximum text cannot share seven equal date cells without turning labels
     /// into ellipses, so the month becomes a vertical list of full dates.
@@ -286,18 +292,32 @@ struct CheckInActionModel: Equatable {
     var isEnabled: Bool
     var isBusy: Bool
     var identifier: String
+    /// What the button reads while it works. "Saving" unless there is a count to give.
+    var busyTitle = CheckInCopy.saving
+    var quiet: Quiet?
+
+    /// A second choice in words, bottom left.
+    struct Quiet: Equatable {
+        var title: String
+        var identifier: String
+    }
 }
 
 /// The main button, bottom right: 20 from the side, 44 from the bottom.
 struct CheckInActionBar: View {
     let model: CheckInActionModel
     let action: () -> Void
+    var onQuiet: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
+            if let quiet = model.quiet {
+                SetupQuietButton(action: SetupAction(title: quiet.title, identifier: quiet.identifier, action: onQuiet))
+            }
             Spacer(minLength: HomeV2Tokens.Space.inset)
             HomeV2SmallButton(
-                title: model.title,
+                title: model.isBusy ? model.busyTitle : model.title,
+                isBusy: model.isBusy,
                 isEnabled: model.isEnabled && !model.isBusy,
                 identifier: model.identifier,
                 action: action
@@ -307,6 +327,7 @@ struct CheckInActionBar: View {
             // One line at every size: "Save for Dec 16" still fits at this cap.
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
+        .padding(.leading, HomeV2Tokens.Space.inset)
         .padding(.trailing, HomeV2Tokens.MainAction.trailing)
         .padding(.top, HomeV2Tokens.Space.tight)
         .padding(.bottom, CheckInLayout.actionBottom)

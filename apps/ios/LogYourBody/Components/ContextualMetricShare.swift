@@ -230,6 +230,30 @@ extension BodyScoreSharePayload {
     }
 }
 
+/// What a screenshot on Today can become: a card of the metric the page leads with.
+struct DashboardScreenshotShare {
+    /// Long enough to read and reach; then the line goes away by itself.
+    static let seconds = 20.0
+
+    let takenAt: Date
+    let snapshots: [ContextualMetricSnapshot]
+    let kind: ContextualMetricKind
+    let owner: AuthManager.ProfileSessionOwnership
+
+    var title: String { kind.title }
+
+    init?(snapshots: [ContextualMetricSnapshot], owner: AuthManager.ProfileSessionOwnership, takenAt: Date = Date()) {
+        let order: [ContextualMetricKind] = [.bodyFat, .weight, .ffmi, .steps]
+        guard let kind = order.first(where: { kind in snapshots.contains { $0.kind == kind && $0.isAvailable } }) else {
+            return nil
+        }
+        self.takenAt = takenAt
+        self.snapshots = snapshots
+        self.kind = kind
+        self.owner = owner
+    }
+}
+
 /// A frozen offer/composer retains the account lifetime that produced its health data.
 @MainActor
 struct AccountBoundShareCapture {
@@ -291,18 +315,12 @@ struct ContextualMetricShareModifier: ViewModifier {
                 capture.freeze(payload, owner: contextOwner)
                 showsOffer = true
             }
-            .confirmationDialog("Create a share card?", isPresented: $showsOffer, titleVisibility: .visible) {
-                Button("Share \(pendingPayload?.preferredMetric?.title ?? "metric")") {
-                    guard pendingPayload?.isOwned(by: authManager.ownsAccountSession) == true else {
-                        invalidateShareContext()
-                        return
-                    }
-                    showsComposer = true
+            .overlay(alignment: .bottom) {
+                if showsOffer {
+                    offer
                 }
-                Button("Not now", role: .cancel) { capture.clear() }
-            } message: {
-                Text("Your screenshot stays unchanged. Choose the details to include before sharing.")
             }
+            .animation(.easeOut(duration: 0.25), value: showsOffer)
             .onChange(of: directRequest) { _, requested in
                 guard requested else { return }
                 directRequest = false
@@ -319,6 +337,32 @@ struct ContextualMetricShareModifier: ViewModifier {
                     BodyScoreShareSheet(payload: pendingPayload)
                 }
             })
+    }
+
+    /// The same line Today shows in its composer, in a bar of its own.
+    private var offer: some View {
+        HomeV2ShareCardPrompt(title: pendingPayload?.preferredMetric?.title ?? "") {
+            showsOffer = false
+            guard pendingPayload?.isOwned(by: authManager.ownsAccountSession) == true else {
+                invalidateShareContext()
+                return
+            }
+            showsComposer = true
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            HomeV2Tokens.Colors.composer,
+            in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous)
+        )
+        .padding(.horizontal, HomeV2Tokens.Composer.sideInset)
+        .padding(.bottom, HomeV2Tokens.Space.tight)
+        .transition(.opacity)
+        .task {
+            try? await Task.sleep(for: .seconds(DashboardScreenshotShare.seconds))
+            guard !Task.isCancelled else { return }
+            showsOffer = false
+            capture.clear()
+        }
     }
 
     private func invalidateShareContext(currentOwner: AuthManager.ProfileSessionOwnership? = nil) {

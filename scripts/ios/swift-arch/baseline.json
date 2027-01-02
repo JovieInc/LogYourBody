@@ -103,7 +103,6 @@
     },
     "main-actor-image-decode": {
       "apps/ios/LogYourBody/Services/BackgroundPhotoUploadService.swift": 1,
-      "apps/ios/LogYourBody/Services/ExternalServicePorts.swift": 1,
       "apps/ios/LogYourBody/Services/PhotoUploadManager.swift": 2,
       "apps/ios/LogYourBody/Views/BugReportViews.swift": 1,
       "apps/ios/LogYourBody/Views/CameraView.swift": 1

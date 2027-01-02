@@ -58,6 +58,7 @@ struct CheckInActions {
     var selectDose: (Double) -> Void = { _ in }
     var selectMedicine: (String) -> Void = { _ in }
     var primary: () -> Void = {}
+    var quiet: () -> Void = {}
 }
 
 /// The approved Check-in sheet (LYB-433): header, tabs, the number with its
@@ -87,7 +88,7 @@ struct CheckInScreen<Extra: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            CheckInActionBar(model: model.action, action: actions.primary)
+            CheckInActionBar(model: model.action, action: actions.primary, onQuiet: actions.quiet)
         }
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
     }

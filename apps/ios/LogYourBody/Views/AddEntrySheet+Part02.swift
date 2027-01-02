@@ -28,7 +28,7 @@ func updateWeightUnit(from previous: String, to current: String) {
         case 1:
             return (try? ValidationService.shared.validateBodyFat(bodyFat)) != nil
         case 2:
-            return !selectedPhotos.isEmpty
+            return !photoBatch.isEmpty
         case 3:
             guard glp1SelectedMedication != nil else { return false }
             if glp1IsRestDay {
@@ -38,11 +38,6 @@ func updateWeightUnit(from previous: String, to current: String) {
         default:
             return false
         }
-    }
-
-/// Photos keep their upload wording; the other tabs use `CheckInCopy.saveTitle`.
-var saveButtonText: String {
-        selectedPhotos.count > 1 ? "Upload \(selectedPhotos.count) Photos" : "Upload Photo"
     }
 
 // MARK: - Actions
@@ -57,24 +52,7 @@ var saveButtonText: String {
         case 1:
             saveBodyFat(userId: userId)
         case 2:
-            guard let ownership = authManager.captureAccountSession(),
-                  ownership.subject == userId, authManager.ownsAccountSession(ownership) else { return }
-            let photosToSave = selectedPhotos
-            guard PhotoUploadBatchPolicy.canStartUpload(
-                selectedCount: photosToSave.count,
-                isSaving: isSavingEntry,
-                isProcessing: isProcessingPhotos
-            ) else { return }
-
-            isProcessingPhotos = true
-            photoProgress = 0
-            processedCount = 0
-            processingPhotoCount = photosToSave.count
-            photoIdentifiers.removeAll()
-
-            Task {
-                await savePhotos(userId: userId, selectedPhotos: photosToSave, ownership: ownership)
-            }
+            startSavingPhotos(userId: userId)
         case 3:
             saveGlp1Dose(userId: userId)
         default:
@@ -255,136 +233,6 @@ func saveGlp1Dose(userId: String) {
         }
     }
 
-func savePhotos(
-        userId: String,
-        selectedPhotos photosToUpload: [AppPhotoAsset],
-        ownership: AuthManager.ProfileSessionOwnership
-    ) async {
-        guard !photosToUpload.isEmpty, ownership.subject == userId,
-              authManager.ownsAccountSession(ownership) else { return }
-        let writeAdmission: CoreDataManager.WriteAdmission = {
-            guard authManager.ownsAccountSession(ownership) else {
-                throw PhotoUploadManager.PhotoError.notAuthenticated
-            }
-        }
-
-        isProcessingPhotos = true
-        photoProgress = 0
-        processedCount = 0
-        processingPhotoCount = photosToUpload.count
-        photoIdentifiers.removeAll()
-        var successfulUploadCount = 0
-        var successfulPhotoIdentifiers: [String] = []
-        var failedPhotos: [AppPhotoAsset] = []
-
-        defer {
-            if authManager.ownsAccountSession(ownership) {
-                isProcessingPhotos = false
-                processingPhotoCount = 0
-            }
-        }
-
-        for (index, item) in photosToUpload.enumerated() {
-            guard authManager.ownsAccountSession(ownership) else { return }
-            var placeholderMetricId: String?
-
-            do {
-                defer {
-                    if authManager.ownsAccountSession(ownership) {
-                        processedCount = index + 1
-                        photoProgress = PhotoUploadBatchPolicy.progress(
-                            completedCount: processedCount,
-                            totalCount: photosToUpload.count
-                        )
-                    }
-                }
-
-                let itemIdentifier = item.localIdentifier
-                let data = item.data
-                let image = item.image
-
-                // Extract date from metadata
-                let photoDate = PhotoMetadataService.shared.extractDate(from: data) ?? selectedDate
-
-                // Create or get metrics for this date
-                let metricsResult = try await PhotoMetadataService.shared.createOrUpdateMetricsForPhotoUpload(
-                    for: photoDate,
-                    userId: userId,
-                    writeAdmission: writeAdmission
-                )
-                try writeAdmission()
-                let metrics = metricsResult.metrics
-                placeholderMetricId = metrics.id
-
-                // Upload the photo
-                _ = try await PhotoUploadManager.shared.uploadProgressPhoto(
-                    for: metrics,
-                    image: image
-                )
-                try writeAdmission()
-
-                successfulUploadCount += 1
-                if let itemIdentifier {
-                    successfulPhotoIdentifiers.append(itemIdentifier)
-                }
-            } catch {
-                // A late result may belong to an admitted original-owner PUT. Do not
-                // delete its placeholder or publish its UI result into another lifetime.
-                guard authManager.ownsAccountSession(ownership) else { return }
-                let context = ErrorContext(
-                    feature: "photos",
-                    operation: "savePhotos",
-                    screen: "AddEntrySheet",
-                    userId: userId
-                )
-                ErrorReporter.shared.captureNonFatal(error, context: context)
-                if let placeholderMetricId {
-                    _ = await CoreDataManager.shared.deleteEmptyPhotoPlaceholder(
-                        id: placeholderMetricId,
-                        userId: userId,
-                        writeAdmission: writeAdmission
-                    )
-                }
-                guard authManager.ownsAccountSession(ownership) else { return }
-                failedPhotos.append(item)
-            }
-        }
-
-        guard authManager.ownsAccountSession(ownership) else { return }
-        photoIdentifiers = successfulPhotoIdentifiers
-
-        // Delete successfully imported originals even if a later item failed.
-        if deletePhotosAfterImport && !photoIdentifiers.isEmpty {
-            await deletePhotosFromLibrary(ownership: ownership)
-            guard authManager.ownsAccountSession(ownership) else { return }
-        }
-
-        RealtimeSyncManager.shared.syncIfNeeded()
-
-        if !PhotoUploadBatchPolicy.shouldDismissAfterUpload(
-            successfulCount: successfulUploadCount,
-            totalCount: photosToUpload.count
-        ) {
-            selectedPhotos = failedPhotos
-            errorMessage = PhotoUploadBatchPolicy.uploadFailureMessage(
-                successfulCount: successfulUploadCount,
-                totalCount: photosToUpload.count
-            )
-            showError = true
-            return
-        }
-
-        dismiss()
-
-        trackEntrySaved(
-            type: "photos",
-            properties: [
-                "count": String(successfulUploadCount)
-            ]
-        )
-        HapticManager.shared.successAction()
-    }
-
 func trackEntrySaved(type: String, properties: [String: String] = [:]) {
         var eventProperties = properties
         eventProperties["type"] = type
@@ -393,23 +241,6 @@ func trackEntrySaved(type: String, properties: [String: String] = [:]) {
             event: "entry_saved",
             properties: eventProperties
         )
-    }
-
-func deletePhotosFromLibrary(ownership: AuthManager.ProfileSessionOwnership) async {
-        guard !photoIdentifiers.isEmpty, authManager.ownsAccountSession(ownership) else { return }
-
-        do {
-            try await LivePhotoLibraryAdapter.shared.deleteAssets(localIdentifiers: photoIdentifiers)
-        } catch {
-            guard authManager.ownsAccountSession(ownership) else { return }
-            let context = ErrorContext(
-                feature: "photos",
-                operation: "deleteImportedPhotos",
-                screen: "AddEntrySheet",
-                userId: nil
-            )
-            ErrorReporter.shared.captureNonFatal(error, context: context)
-        }
     }
 
 func handleValidationError(_ error: ValidationError, for field: InputField) {

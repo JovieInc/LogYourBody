@@ -41,21 +41,6 @@ extension AddEntrySheet {
         .worldClassScreen(entryScreen)
         .interactiveDismissDisabled(!canDismissCheckIn)
         .standardErrorAlert(isPresented: $showError, message: errorMessage)
-        .alert("Delete Photos After Import?", isPresented: $showDeletePhotosPrompt) {
-            Button("Keep Photos", role: .cancel) {
-                deletePhotosAfterImport = false
-                hasPromptedDeletePhotos = true
-            }
-            Button("Delete After Import") {
-                deletePhotosAfterImport = true
-                hasPromptedDeletePhotos = true
-            }
-        } message: {
-            Text(
-                "Would you like to automatically delete photos from your camera roll after importing them into the app? " +
-                    "You can change this later in Settings."
-            )
-        }
         .sheet(isPresented: $isPresentingGlp1AddMedication) {
             if let userId = glp1UserId {
                 Glp1AddMedicationView(userId: userId) { medication in
@@ -152,26 +137,25 @@ extension AddEntrySheet {
     }
 
     var checkInActionModel: CheckInActionModel {
+        guard checkInTab != .photos else { return checkInPhotoActionModel }
         let choosesMedicine = checkInTab == .glp1 && glp1ShowsMedicines
-        let title: String
-        if checkInTab == .photos {
-            title = saveButtonText
-        } else if choosesMedicine {
-            title = CheckInCopy.next
-        } else {
-            title = CheckInCopy.saveTitle(for: selectedDate, isRetry: checkInSaveFailed)
-        }
         let isEnabled = choosesMedicine
             ? glp1PendingMedicine != nil || glp1SelectedMedication != nil
             : NativeSheetPresentationPolicy.canSubmitAddEntry(
                 canSave: canSave, isSaving: isSavingEntry, isProcessing: isProcessingPhotos
             )
         return CheckInActionModel(
-            title: title,
+            title: choosesMedicine
+                ? CheckInCopy.next
+                : CheckInCopy.saveTitle(for: selectedDate, isRetry: checkInSaveFailed),
             isEnabled: isEnabled,
             isBusy: isSavingEntry || isProcessingPhotos,
-            identifier: isHomeV2LogEntry ? "home_v2_log_sheet_save" : "add_entry_save_button"
+            identifier: checkInSaveIdentifier
         )
+    }
+
+    var checkInSaveIdentifier: String {
+        isHomeV2LogEntry ? "home_v2_log_sheet_save" : "add_entry_save_button"
     }
 
     func applyMeasurement(to model: inout CheckInScreenModel) {
@@ -267,7 +251,8 @@ extension AddEntrySheet {
             selectDay: selectCheckInDay,
             selectDose: selectGlp1Dose,
             selectMedicine: { glp1PendingMedicine = $0 },
-            primary: checkInPrimary
+            primary: checkInPrimary,
+            quiet: checkInQuiet
         )
     }
 
@@ -279,6 +264,8 @@ extension AddEntrySheet {
     func checkInPrimary() {
         if checkInTab == .glp1, glp1ShowsMedicines {
             confirmGlp1Medicine()
+        } else if checkInTab == .photos, photoBatch.isEmpty {
+            showsPhotoCamera = true
         } else {
             saveEntry()
         }

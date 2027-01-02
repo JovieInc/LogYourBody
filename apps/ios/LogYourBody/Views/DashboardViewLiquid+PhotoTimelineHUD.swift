@@ -68,10 +68,13 @@ extension DashboardViewLiquid {
                 if isHomeV2CheckIn {
                     homeV2TodayHeader(onSwipe: applyPhotoTimelineSwipe)
                 } else if isHomeV2Chrome && (isHomeChatExpanded || isDatedTimelineEnabled) {
-                    homeV2PageHeader(onSwipe: applyPhotoTimelineSwipe)
-                        .overlay(alignment: .topLeading) {
-                            timelineAccessibilityMarker(id: "photo_timeline_root_nav", label: "Timeline navigation")
-                        }
+                    // Searching earlier questions puts the search field where this header sits.
+                    if !(isHomeChatExpanded && isHomeV2AskSearching) {
+                        homeV2PageHeader(onSwipe: applyPhotoTimelineSwipe)
+                            .overlay(alignment: .topLeading) {
+                                timelineAccessibilityMarker(id: "photo_timeline_root_nav", label: "Timeline navigation")
+                            }
+                    }
                 } else if !isHomeV2Chrome {
                     photoTimelineRootNavigation
                         .padding(.horizontal, JovieTokens.screenInset)
@@ -169,11 +172,6 @@ extension DashboardViewLiquid {
         .navigationDestination(isPresented: $isPhotoTimelineSettingsPresented) {
             PreferencesView()
                 .environmentObject(authManager)
-        }
-        .alert("Couldn’t undo this entry", isPresented: $showsHomeV2UndoError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Your entry is still saved. Try Undo again.")
         }
         .task(id: authManager.currentUser?.id) {
             await refreshWeeklyPhotoProvenanceIfNeeded()

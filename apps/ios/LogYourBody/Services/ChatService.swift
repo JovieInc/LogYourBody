@@ -22,6 +22,10 @@ struct ChatConversationMessage: Identifiable, Equatable, Decodable, Sendable {
     let content: String
     let clientMessageId: String?
     let createdAt: String
+    var askedAt: Date? {
+        (try? Date(createdAt, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+            ?? (try? Date(createdAt, strategy: .iso8601))
+    }
     struct Turn: Equatable, Decodable, Sendable {
         let status: String
         let retryable: Bool
@@ -55,14 +59,8 @@ struct ChatHistoryRecovery: Equatable {
     var shouldReload: Bool { status == "pending" && !retryable }
 
     var errorMessage: String {
-        if shouldReload { return "An answer is still in progress. Reload to check it." }
-        let explanation: String
-        switch status {
-        case "cancelled": explanation = "Answer stopped."
-        case "pending": explanation = "The answer was interrupted."
-        default: explanation = "The answer could not be completed."
-        }
-        return explanation + (retryable ? " Retry when you’re ready." : "")
+        if shouldReload { return "Your answer is still coming" }
+        return status == "cancelled" ? "Answer stopped" : "No answer came back"
     }
 }
 
@@ -150,20 +148,20 @@ enum ChatServiceError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .authenticationExpired:
-            return "Your session expired. Sign in again to keep chatting."
+            return "Sign in again to ask"
         case .offline:
-            return "You’re offline. Reconnect, then try again."
+            return "You’re offline right now"
         case .timedOut:
-            return "Chat took too long. Try again."
+            return "This one’s taking a while"
         case .rateLimited(let retryAfterSeconds):
             let minutes = max(1, Int(ceil(Double(retryAfterSeconds) / 60)))
-            return "You’ve reached the chat limit. Try again in about \(minutes) minute\(minutes == 1 ? "" : "s")."
+            return "You can ask again in \(minutes == 1 ? "a minute" : "\(minutes) minutes")"
         case .requestInProgress:
-            return "Coach is still replying. Reload to check."
+            return "Your answer is still coming"
         case .conversationChanged:
-            return "Reload chat before sending again."
+            return "This chat changed somewhere else"
         case .invalidResponse:
-            return "The answer could not be read. Please try again."
+            return "No answer came back"
         case .server(let message, _):
             return message
         }

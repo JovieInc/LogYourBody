@@ -27,9 +27,16 @@ extension DashboardViewLiquid {
             stepPoints: steps,
             systemState: homeV2SystemState,
             loggedConfirmation: homeV2Logged.flatMap { Calendar.current.isDateInToday($0.date) ? $0.confirmationText : nil },
+            undoFailed: homeV2Logged?.undoFailed == true,
+            shareTitle: screenshotShare?.title,
             actions: homeV2TodayActions,
             isBehindAsk: isHomeChatExpanded
         )
+        .task(id: screenshotShare?.takenAt) {
+            guard screenshotShare != nil else { return }
+            try? await Task.sleep(for: .seconds(DashboardScreenshotShare.seconds))
+            if !Task.isCancelled { screenshotShare = nil }
+        }
         .task(id: homeV2StepsRequest(on: today)) {
             guard let ownership = authManager.captureAccountSession() else { return }
             await homeV2StepsReader.load(date: today, ownership: ownership, ownsSession: authManager.ownsAccountSession)
@@ -119,6 +126,7 @@ extension DashboardViewLiquid {
             onOpenAsk: { openHomeV2Ask(focusingComposer: true) },
             onMic: { openHomeV2Ask(focusingComposer: false) },
             onUndo: { Task { await undoHomeV2Logged() } },
+            onShareCard: openScreenshotShare,
             onKeep: { await keepHomeV2Reading($0, discarding: $1) }
         )
     }

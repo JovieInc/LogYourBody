@@ -199,6 +199,7 @@ struct HomeV2SmallButton: View {
 
     let title: String
     var systemImage: String?
+    var isBusy = false
     var style: Style = .primary
     var size: Size = .regular
     var isEnabled = true
@@ -228,7 +229,12 @@ struct HomeV2SmallButton: View {
     }
 
     @ViewBuilder private var words: some View {
-        if let systemImage {
+        if isBusy {
+            HStack(spacing: HomeV2Tokens.Space.tight) {
+                ProgressView().controlSize(.mini).tint(HomeV2Tokens.Colors.tertiary).accessibilityHidden(true)
+                Text(title)
+            }
+        } else if let systemImage {
             HStack(spacing: HomeV2Tokens.Space.tight) {
                 Image(systemName: systemImage).accessibilityHidden(true)
                 Text(title)

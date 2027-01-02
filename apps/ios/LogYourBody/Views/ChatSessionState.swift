@@ -39,6 +39,7 @@ struct ChatMessage: Identifiable, Equatable {
     let clientMessageId: String?
     let replyToClientMessageId: String?
     var delivery: Delivery
+    var askedAt: Date?
 
     init(
         id: String = UUID().uuidString,
@@ -46,7 +47,8 @@ struct ChatMessage: Identifiable, Equatable {
         text: String,
         clientMessageId: String? = nil,
         replyToClientMessageId: String? = nil,
-        delivery: Delivery = .complete
+        delivery: Delivery = .complete,
+        askedAt: Date? = nil
     ) {
         self.id = id
         self.role = role
@@ -54,6 +56,7 @@ struct ChatMessage: Identifiable, Equatable {
         self.clientMessageId = clientMessageId
         self.replyToClientMessageId = replyToClientMessageId
         self.delivery = delivery
+        self.askedAt = askedAt
     }
 }
 
