@@ -114,6 +114,7 @@ struct HomeV2YouGoalsPage: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas)
         .navigationTitle(HomeV2YouRow.goals.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -189,6 +190,7 @@ struct HomeV2YouPlanPage: View {
             }
             .padding(.top, HomeV2Tokens.Space.tight)
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas)
         .navigationTitle(HomeV2YouRow.plan.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -218,6 +220,7 @@ struct HomeV2YouLegalPage: View {
             }
             .padding(.top, HomeV2Tokens.Space.tight)
         }
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas)
         .navigationTitle(HomeV2YouRow.legal.title)
         .navigationBarTitleDisplayMode(.inline)
