@@ -1131,11 +1131,9 @@ struct ChatTabView: View {
             }
             if loggingSelector.isPresented {
                 HomeV2LoggingMenu(
-                    highlighted: loggingSelector.highlightedMode, frames: { ComposerLoggingTargetFrame(mode: $0) }
-                ) { mode in
-                    guard let selected = loggingSelector.selectFromTap(mode) else { return }
-                    routeLoggingMode(selected)
-                }
+                    highlighted: loggingSelector.highlightedMode, frames: { ComposerLoggingTargetFrame(mode: $0) },
+                    onSelect: { if let selected = loggingSelector.selectFromTap($0) { routeLoggingMode(selected) } }
+                )
                 .transition(.opacity)
             }
             if voiceCapture.isRecording || voiceCapture.isFinishing {

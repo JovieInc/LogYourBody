@@ -212,9 +212,10 @@ struct ProgressPeriod {
     static func wider(than range: TimeRange, points: [ProgressPoint], now: Date) -> ProgressWider? {
         let ranges = HomeV2TrendPolicy.visibleRanges
         guard let index = ranges.firstIndex(of: range) else { return nil }
-        return ranges.dropFirst(index + 1).lazy
-            .map { ProgressWider(range: $0, count: MetricObservationSummary.window(points, range: $0, now: now).count) }
-            .first { $0.count > 0 }
+        return ranges.dropFirst(index + 1).lazy.compactMap { wider in
+            let readings = MetricObservationSummary.window(points, range: wider, now: now)
+            return readings.isEmpty ? nil : ProgressWider(range: wider, count: readings.count)
+        }.first
     }
 
     /// Where the number comes from, in the drawer behind its source.
