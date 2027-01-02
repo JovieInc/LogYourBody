@@ -826,14 +826,13 @@ extension PhotoMetadataServiceTests {
             )
             let inputWeight = try HomeV2EntryEditPolicy.weight(
                 text: weight.map { HomeV2WeightStepPolicy.text($0) } ?? "",
-                initialValue: weight, unit: "kg", preserving: true
+                initialValue: weight, unit: "kg"
             )
             let inputBodyFat = try HomeV2EntryEditPolicy.bodyFat(
-                text: "71.2", initialValue: fixture.bodyFatPercentage, preserving: true
+                text: "71.2", initialValue: fixture.bodyFatPercentage
             )
             let retained = session.measurementReplacements(
-                value: inputWeight, bodyFat: inputBodyFat,
-                initialDisplayedWeight: weight ?? HomeV2WeightStepPolicy.defaultValue(unit: "kg")
+                value: inputWeight, bodyFat: inputBodyFat, initialDisplayedWeight: weight
             )
             XCTAssertNil(retained.weight)
             XCTAssertNil(retained.bodyFat)
@@ -843,7 +842,7 @@ extension PhotoMetadataServiceTests {
                 writeAdmission: {}, coreDataManager: store
             )
             XCTAssertEqual(try exactEditStoredRows(store), [before], "Untouched fields retain raw precision and source")
-            let replacement = try HomeV2EntryEditPolicy.bodyFat(text: "21.3", initialValue: 71.234567, preserving: true)
+            let replacement = try HomeV2EntryEditPolicy.bodyFat(text: "21.3", initialValue: 71.234567)
             let changed = try await PhotoMetadataService.shared.updateExistingMeasurementsWithResult(
                 id: session.id, userId: session.owner.subject, weight: nil, bodyFatPercentage: replacement,
                 bodyFatMethod: nil, markManualCorrection: true, writeAdmission: {}, coreDataManager: store

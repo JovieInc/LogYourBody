@@ -30,7 +30,6 @@ enum HomeV2Tokens {
         static let heroMetricFirst: CGFloat = 84
         static let progressValue: CGFloat = 40
         static let lead: CGFloat = 18
-        static let sheetValue: CGFloat = 60
         static let sheetTitle: CGFloat = 22
         static let title: CGFloat = 16
         static let body: CGFloat = 15
@@ -90,7 +89,6 @@ enum HomeV2Tokens {
     static let rowHeightWithSubline: CGFloat = 60
     static let thumbSize = CGSize(width: 32, height: 40)
     static let thumbRadius: CGFloat = 8
-    static let photoSlotHeight: CGFloat = 128
     static let photoSlotRadius: CGFloat = 12
 }
 

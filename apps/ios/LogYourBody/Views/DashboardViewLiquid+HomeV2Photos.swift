@@ -202,6 +202,7 @@ extension DashboardViewLiquid {
         switch next {
         case .viewer: isHomeV2ViewerPresented = true
         case .add: presentProgressPhotoAttach(for: homeV2DisplayedTodayMetric())
+        case .addTo(let metric): presentProgressPhotoAttach(for: metric)
         case .allPhotos: isHomeV2AllPhotosPresented = true
         }
     }
@@ -223,4 +224,5 @@ enum HomeV2AfterPhotos {
     case allPhotos
     case viewer
     case add
+    case addTo(BodyMetrics)
 }

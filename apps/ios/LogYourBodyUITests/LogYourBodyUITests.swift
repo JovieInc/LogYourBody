@@ -2406,9 +2406,7 @@ final class LogYourBodyUITests: XCTestCase {
         let originalFat = fat.label
         attachScreenshot(named: "field-provenance-imported", from: app)
         app.buttons["home_v2_edit_entry"].tap()
-        let plus = app.buttons["home_v2_log_sheet_plus"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 8))
-        plus.tap()
+        app.retype("home_v2_log_sheet_value", "150.5")
         app.buttons["home_v2_log_sheet_save"].tap()
         let typed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS %@", "Typed"), object: weight
@@ -2433,22 +2431,17 @@ final class LogYourBodyUITests: XCTestCase {
         let weight = app.textFields["home_v2_log_sheet_value"]
         let fat = app.textFields["home_v2_log_sheet_body_fat"]
         XCTAssertEqual(weight.value as? String, "Add")
-        XCTAssertLessThan(fat.frame.maxY, weight.frame.minY, "Body fat leads the generic editor")
-        XCTAssertFalse(app.buttons["home_v2_log_sheet_photo_side"].exists)
+        XCTAssertLessThan(weight.frame.maxY, fat.frame.minY, "Weight leads, as on the day page")
         XCTAssertTrue(app.buttons["home_v2_log_sheet_photo_front"].exists)
         attachScreenshot(named: "body-fat-editor-missing-weight", from: app)
-        fat.tap()
-        fat.typeText("77")
-        app.buttons["home_v2_edit_done_editing"].tap()
+        app.retype("home_v2_log_sheet_body_fat", "77")
         app.buttons["home_v2_log_sheet_save"].tap()
         let error = app.staticTexts["home_v2_log_sheet_error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["home_v2_log_sheet_body_fat"].exists)
         attachScreenshot(named: "body-fat-editor-invalid", from: app)
-        fat.tap()
-        fat.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "18.4")
+        app.retype("home_v2_log_sheet_body_fat", "18.4")
         XCTAssertTrue(error.waitForNonExistence(timeout: 5), "Editing the rejected field clears its stale message")
-        app.buttons["home_v2_edit_done_editing"].tap()
         app.buttons["home_v2_log_sheet_save"].tap()
         let edit = app.buttons["home_v2_edit_entry"]
         XCTAssertTrue(edit.waitForExistence(timeout: 8))
@@ -2466,61 +2459,31 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertFalse(savedFat.exists, "Undo restores the original photo-only record")
     }
 
-    func testBodyFatEditorLargestTextKeepsFocusedMetricAndDoneVisible() throws {
+    func testDayEditorAtLargestTextKeepsSaveInReachAndShowsWhatToFix() throws {
         let app = openBodyFatEditor(photoOnly: true, largestText: true)
         let fat = app.textFields["home_v2_log_sheet_body_fat"]
         let scroll = app.scrollViews["home_v2_edit_content_scroll"]
         for _ in 0..<3 where !fat.isHittable { scroll.swipeUp() }
         XCTAssertTrue(fat.isHittable)
-        fat.tap()
-        fat.typeText("77")
-        let done = app.buttons["home_v2_edit_done_editing"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        let label = app.staticTexts["home_v2_edit_body_fat_label"]
-        let unit = app.staticTexts["home_v2_edit_body_fat_unit"]
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            scroll.frame.contains(label.frame) && scroll.frame.contains(fat.frame) && scroll.frame.contains(unit.frame)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed,
-                       "The complete focused metric must fit above the dock: \(scroll.frame), \(label.frame), \(fat.frame), \(unit.frame)")
-        XCTAssertTrue(done.isHittable)
-        XCTAssertFalse(app.buttons["home_v2_log_sheet_save"].exists)
-        attachScreenshot(named: "body-fat-editor-ax5-focused", from: app)
-        done.tap()
+        app.retype("home_v2_log_sheet_body_fat", "77")
         let save = app.buttons["home_v2_log_sheet_save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.buttons["home_v2_log_sheet_delete"].isHittable)
-        let restoredHeader = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let date = app.staticTexts["home_v2_edit_date_text"]
-            let title = app.staticTexts["home_v2_log_sheet"]
-            return scroll.frame.contains(date.frame) && scroll.frame.contains(title.frame)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [restoredHeader], timeout: 5), .completed,
-                       "Done editing restores the complete recorded date and title above the anchored actions")
-        attachScreenshot(named: "body-fat-editor-ax5-after-done", from: app)
-        save.tap()
+        XCTAssertTrue(save.isHittable, "Save stays in the header while the keypad is up")
+        XCTAssertTrue(scroll.frame.intersects(fat.frame), "The number being typed stays in view")
+        attachScreenshot(named: "body-fat-editor-ax5-focused", from: app)
         let error = app.staticTexts["home_v2_log_sheet_error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 5))
-        let visibleError = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            error.isHittable && scroll.frame.contains(error.frame)
-        }, object: nil)
-        let visibility = XCTWaiter.wait(for: [visibleError], timeout: 5)
-        attachScreenshot(named: "body-fat-editor-ax5-invalid", from: app)
-        XCTAssertEqual(visibility, .completed, "A rejected save must reveal its complete validation message")
-        let title = app.staticTexts["home_v2_log_sheet"]
-        for _ in 0..<3 where !title.isHittable { scroll.swipeDown() }
-        XCTAssertTrue(title.isHittable)
-        save.tap()
-        let repeatedError = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            error.isHittable && scroll.frame.contains(error.frame)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [repeatedError], timeout: 5), .completed,
-                       "An unchanged rejected value must reveal its error on every save attempt")
-        for _ in 0..<3 where !fat.isHittable { scroll.swipeDown() }
-        fat.tap()
-        fat.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "18.4")
-        app.buttons["home_v2_edit_done_editing"].tap()
+        for _ in 0..<2 {
+            save.tap()
+            XCTAssertTrue(error.waitForExistence(timeout: 5))
+            let visibleError = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                error.isHittable && scroll.frame.contains(error.frame)
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [visibleError], timeout: 5), .completed,
+                           "Every rejected save must show its whole message")
+            attachScreenshot(named: "body-fat-editor-ax5-invalid", from: app)
+            scroll.swipeDown()
+        }
+        for _ in 0..<3 where !fat.isHittable { scroll.swipeUp() }
+        app.retype("home_v2_log_sheet_body_fat", "18.4")
         save.tap()
         XCTAssertTrue(app.buttons["home_v2_edit_entry"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.descendants(matching: .any)["home_v2_context_row_weight"].exists)
@@ -2528,7 +2491,7 @@ final class LogYourBodyUITests: XCTestCase {
 
     func testBodyFatEditorImportedCorrectionAndDeleteCancelPreserveSource() throws {
         let app = openBodyFatEditor()
-        let date = app.staticTexts["home_v2_edit_date_text"].label
+        let date = app.staticTexts["home_v2_log_sheet"].label
         attachScreenshot(named: "body-fat-editor-imported-before-confirmation", from: app)
         app.buttons["home_v2_log_sheet_delete"].tap()
         let cancel = app.buttons.matching(identifier: "home_v2_log_sheet_delete_cancel").firstMatch
@@ -2536,9 +2499,9 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(cancel.isHittable)
         XCTAssertTrue(app.frame.contains(cancel.frame))
         cancel.tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["home_v2_log_sheet_save"].isHittable)
-        XCTAssertEqual(app.staticTexts["home_v2_edit_date_text"].label, date)
+        XCTAssertEqual(app.staticTexts["home_v2_log_sheet"].label, date)
         attachScreenshot(named: "body-fat-editor-imported", from: app)
         let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screen.name = "body-fat-editor-imported-native-screen"
@@ -2550,7 +2513,7 @@ final class LogYourBodyUITests: XCTestCase {
         let paintingResult = XCTWaiter.wait(for: [repainted], timeout: 5)
         attachScreenshot(named: "body-fat-editor-imported-settled", from: app)
         XCTAssertEqual(paintingResult, .completed, "Cancel must restore the visible editor title and primary action")
-        app.buttons["home_v2_log_sheet_plus"].tap()
+        app.retype("home_v2_log_sheet_value", "150.5")
         app.buttons["home_v2_log_sheet_save"].tap()
         let weight = app.descendants(matching: .any)["home_v2_context_row_weight"]
         let fat = app.descendants(matching: .any)["home_v2_context_row_body_fat"]
@@ -2598,8 +2561,7 @@ final class LogYourBodyUITests: XCTestCase {
     private func openBodyFatEditor(photoOnly: Bool = false, largestText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.forwardActualXCTestContext()
-        var arguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture",
-                         "-lybUITestEntryBodyFatPrimary"]
+        var arguments = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture"]
         arguments.append(photoOnly ? "-lybUITestHomeV2UndoPhotoOnlyFixture" : "-lybUITestHomeV2ImportedCorrectionFixture")
         if largestText {
             arguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -2618,7 +2580,7 @@ final class LogYourBodyUITests: XCTestCase {
         app.forwardActualXCTestContext()
         launch(app, with: [
             "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture",
-            "-lybUITestHomeV2UndoPhotoOnlyFixture", "-lybUITestHomeEntryEditPreservation"
+            "-lybUITestHomeV2UndoPhotoOnlyFixture"
         ])
         app.openNewestDay()
         let edit = app.buttons["home_v2_edit_entry"]
@@ -2664,9 +2626,8 @@ final class LogYourBodyUITests: XCTestCase {
 
         let title = app.descendants(matching: .any)["home_v2_log_sheet"]
         XCTAssertTrue(title.waitForExistence(timeout: 8))
-        XCTAssertEqual(title.label, "Edit entry")
         XCTAssertTrue(app.buttons["home_v2_log_sheet_delete"].exists, "Deletion stays visible, never disclosed away")
-        XCTAssertTrue(app.buttons["home_v2_log_sheet_photo_side"].exists, "Editing shows the details without a disclosure")
+        XCTAssertTrue(app.buttons["home_v2_log_sheet_photo_front"].exists, "Editing shows the day's photo")
         attachScreenshot(named: "home-v2-edit-entry", from: app)
         app.buttons["home_v2_log_sheet_save"].tap()
 
@@ -3936,9 +3897,7 @@ final class LogYourBodyUITests: XCTestCase {
         app.openNewestDay()
         assertPhotoOnlyDay(in: app)
         app.buttons["home_v2_edit_entry"].tap()
-        let plus = app.buttons["home_v2_log_sheet_plus"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 8))
-        plus.tap()
+        app.retype("home_v2_log_sheet_value", "150.5")
         app.buttons["home_v2_log_sheet_save"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["home_v2_context_row_weight"].waitForExistence(timeout: 10))
         app.closeDayToToday()

@@ -8,113 +8,36 @@ import UIKit
 @testable import LogYourBody
 
 final class HomeV2ContextPolicyTests: XCTestCase {
-    @MainActor
-    func testBodyFatEditorGateRequiresExplicitRolloutOrAuthenticatedExclusiveFixture() {
-        let context = ["XCTestSessionIdentifier": UUID().uuidString,
-                       "XCTestBundlePath": "/Fixtures/LogYourBodyUITests.xctest"]
-        let base = ["-lybUITestPhotoTimelineHUDFixture", HomeV2Policy.photoFixtureArgument]
-        let enabled = base + [HomeV2EntryBodyFatPrimaryPolicy.fixtureArgument]
-        let disabled = base + [HomeV2EntryBodyFatPrimaryPolicy.disabledFixtureArgument]
-        XCTAssertFalse(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(arguments: [], environment: [:], isGateEnabled: { _ in false }))
-        XCTAssertTrue(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(arguments: [], environment: [:], isGateEnabled: { key in
-            XCTAssertEqual(key, HomeV2EntryBodyFatPrimaryPolicy.gateKey)
-            return true
-        }))
-        #if DEBUG
-        XCTAssertTrue(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(
-                arguments: enabled, environment: context, isGateEnabled: { _ in false }
-            ))
-        XCTAssertFalse(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(
-                arguments: disabled, environment: context, isGateEnabled: { _ in true }
-            ))
-        for arguments in [enabled + [HomeV2EntryBodyFatPrimaryPolicy.fixtureArgument], enabled + disabled,
-                          enabled + [HomeV2Policy.rollbackFixtureArgument], [HomeV2EntryBodyFatPrimaryPolicy.fixtureArgument]] {
-            XCTAssertFalse(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(
-                arguments: arguments, environment: context, isGateEnabled: { _ in false }
-            ))
-        }
-        for environment in [[:], context.merging(["XCTestSessionIdentifier": "invalid"]) { _, new in new },
-                            context.merging(["XCTestBundlePath": "/Fixtures/Other.xctest"]) { _, new in new }] {
-            XCTAssertFalse(HomeV2EntryBodyFatPrimaryPolicy.isEnabled(
-                arguments: enabled, environment: environment, isGateEnabled: { _ in false }
-            ))
-        }
-        #endif
-    }
-
-    func testEditorDisplayFontIsBundledAndRegistered() throws {
-        let bundle = Bundle(for: AuthManager.self)
-        XCTAssertNotNil(bundle.url(forResource: "InterTight", withExtension: "ttf"))
-        XCTAssertNotNil(bundle.url(forResource: "InterTight-OFL", withExtension: "txt"))
-        XCTAssertTrue((bundle.object(forInfoDictionaryKey: "UIAppFonts") as? [String])?.contains("InterTight.ttf") == true)
+    func testTheEditorialFontIsBundled() {
         XCTAssertNotNil(UIFont(name: "InterTight-Regular", size: 84), "Editorial display must use its actual bundled font")
     }
 
-
-    @MainActor
-    func testEntryEditPreservationRequiresItsOwnGateOrAuthenticatedTestFixture() {
-        let arguments = ["-lybUITestPhotoTimelineHUDFixture", HomeV2Policy.photoFixtureArgument,
-                         HomeV2EntryEditPolicy.fixtureArgument]
-        let context = ["XCTestSessionIdentifier": UUID().uuidString,
-                       "XCTestBundlePath": "/Fixtures/LogYourBodyUITests.xctest"]
-        for environment in [[:], context.merging(["XCTestSessionIdentifier": "invalid"]) { _, new in new }] {
-            XCTAssertFalse(HomeV2EntryEditPolicy.isEnabled(
-                arguments: arguments, environment: environment, isGateEnabled: { key in
-                    XCTAssertEqual(key, HomeV2EntryEditPolicy.gateKey)
-                    return false
-                }
-            ))
-        }
-        XCTAssertTrue(HomeV2EntryEditPolicy.isEnabled(
-            arguments: [], environment: [:], isGateEnabled: { $0 == HomeV2EntryEditPolicy.gateKey }
-        ))
-        #if DEBUG
-        XCTAssertTrue(HomeV2EntryEditPolicy.isEnabled(
-            arguments: arguments, environment: context, isGateEnabled: { _ in
-                XCTFail("The isolated UI fixture must not depend on remote flags")
-                return false
-            }
-        ))
-        for invalid in [arguments + [HomeV2EntryEditPolicy.fixtureArgument],
-                        arguments + [HomeV2Policy.rollbackFixtureArgument],
-                        [HomeV2EntryEditPolicy.fixtureArgument]] {
-            XCTAssertFalse(HomeV2EntryEditPolicy.isEnabled(
-                arguments: invalid, environment: context, isGateEnabled: { _ in false }
-            ))
-        }
-        #endif
-    }
-
     func testEntryEditMissingWeightStaysMissingAndExistingWeightCannotBeCleared() throws {
-        XCTAssertNil(try HomeV2EntryEditPolicy.weight(text: " \n", initialValue: nil, unit: "kg", preserving: true))
-        XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: "", initialValue: 80, unit: "kg", preserving: true))
-        XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: "", initialValue: nil, unit: "kg", preserving: false))
-        XCTAssertEqual(try HomeV2EntryEditPolicy.weight(text: "80,5", initialValue: nil, unit: "kg", preserving: true), 80.5)
+        XCTAssertNil(try HomeV2EntryEditPolicy.weight(text: " \n", initialValue: nil, unit: "kg"))
+        XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: "", initialValue: 80, unit: "kg"))
+        XCTAssertEqual(try HomeV2EntryEditPolicy.weight(text: "80,5", initialValue: nil, unit: "kg"), 80.5)
     }
 
     func testEntryEditHistoricalReadingsSurviveButReplacementValuesAreValidated() throws {
         for (raw, unit) in [(31.2345, "kg"), (700.1234, "lb")] {
             let text = HomeV2WeightStepPolicy.text(raw)
-            XCTAssertNotNil(try HomeV2EntryEditPolicy.weight(text: text, initialValue: raw, unit: unit, preserving: true))
-            XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: text, initialValue: raw, unit: unit, preserving: false))
-            XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: text, initialValue: nil, unit: unit, preserving: true))
+            XCTAssertNotNil(try HomeV2EntryEditPolicy.weight(text: text, initialValue: raw, unit: unit))
+            XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: text, initialValue: nil, unit: unit))
         }
         for raw in [2.4567, 61.2345, 71.2345] {
             let text = String(format: "%.1f", raw)
-            XCTAssertNotNil(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: raw, preserving: true))
-            XCTAssertThrowsError(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: nil, preserving: true))
+            XCTAssertNotNil(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: raw))
+            XCTAssertThrowsError(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: nil))
         }
-        XCTAssertEqual(try HomeV2EntryEditPolicy.bodyFat(text: "21,25", initialValue: nil, preserving: true), 21.3)
-        XCTAssertNil(try HomeV2EntryEditPolicy.bodyFat(text: "", initialValue: 21.3, preserving: true),
+        XCTAssertEqual(try HomeV2EntryEditPolicy.bodyFat(text: "21,25", initialValue: nil), 21.3)
+        XCTAssertNil(try HomeV2EntryEditPolicy.bodyFat(text: "", initialValue: 21.3),
                      "Clearing body fat remains an explicit removal, unlike an untouched historical value")
-        XCTAssertEqual(try HomeV2EntryEditPolicy.bodyFat(text: "65", initialValue: nil, preserving: false), 65,
-                       "The disabled gate retains the existing editor range")
     }
 
     func testEntryEditRejectsInvalidNumbersWithoutSubstitutingDefaults() {
         for text in ["0", "-1", "NaN", "infinity", "1.2.3", "no reading"] {
-            XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: text, initialValue: nil, unit: "kg", preserving: true))
-            XCTAssertThrowsError(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: nil, preserving: true))
+            XCTAssertThrowsError(try HomeV2EntryEditPolicy.weight(text: text, initialValue: nil, unit: "kg"))
+            XCTAssertThrowsError(try HomeV2EntryEditPolicy.bodyFat(text: text, initialValue: nil))
         }
     }
 
@@ -198,12 +121,78 @@ final class HomeV2ContextPolicyTests: XCTestCase {
         XCTAssertFalse(HomeV2WeekStrip.weekdayLetter(for: Date(), calendar: calendar).isEmpty)
     }
 
-    func testDeleteScopeIsSpelledOut() {
+    func testDeletingSaysWhatGoesAndWhatStays() {
         XCTAssertEqual(
-            HomeV2ContextCopy.deleteBody(date: "Sep 25, 2026", includesPhoto: false),
-            "Removes the weight and body fat logged for Sep 25, 2026. Nothing is deleted from Apple Health."
+            HomeV2EditDayCopy.deleteDetail(hasPhoto: true, keepsHealthCopy: true),
+            "Its photo goes too. Apple Health keeps its copy."
         )
-        XCTAssertTrue(HomeV2ContextCopy.deleteBody(date: "Sep 25", includesPhoto: true).contains("including its photo"))
+        XCTAssertEqual(HomeV2EditDayCopy.deleteDetail(hasPhoto: false, keepsHealthCopy: true), "Apple Health keeps its copy.")
+        XCTAssertEqual(
+            HomeV2EditDayCopy.deleteDetail(hasPhoto: true, keepsHealthCopy: false),
+            "Its photo goes too. You can’t get it back."
+        )
+        XCTAssertEqual(HomeV2EditDayCopy.deleteTitle("Dec 16"), "Delete Dec 16?")
+        XCTAssertEqual(HomeV2EditDayCopy.notSaved("Dec 16"), "Dec 16 isn’t changed yet")
+        XCTAssertEqual(HomeV2EditDayCopy.notDeleted("Dec 16"), "Dec 16 is still here")
+    }
+
+    @MainActor
+    func testAFirstWeightIsSavedEvenWhenItIsTheUsualStartingNumber() {
+        let session = HomeV2EditSession(
+            metric: metric(daysAgo: 1, weight: nil),
+            owner: AuthManager.ProfileSessionOwnership(subject: "user", generation: 1)
+        )
+        let typed = session.measurementReplacements(value: 70, bodyFat: nil, initialDisplayedWeight: nil)
+        XCTAssertEqual(typed.weight, 70)
+    }
+
+    func testAppleHealthIsOnlySaidToKeepACopyItHas() {
+        let typed = metric(daysAgo: 1, weight: 80)
+        XCTAssertFalse(HomeV2Provenance.keepsHealthCopy(of: typed, writesToHealth: false))
+        XCTAssertTrue(HomeV2Provenance.keepsHealthCopy(of: typed, writesToHealth: true))
+        let imported = metric(daysAgo: 1, weight: 80, source: "healthkit", sourceName: "Withings")
+        XCTAssertTrue(HomeV2Provenance.keepsHealthCopy(of: imported, writesToHealth: false))
+    }
+
+    func testADayNamesItsYearOnlyWhenItIsNotThisOne() throws {
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2_026, month: 12, day: 23, hour: 9)))
+        let thisYear = try XCTUnwrap(calendar.date(from: DateComponents(year: 2_026, month: 12, day: 16, hour: 9)))
+        let lastYear = try XCTUnwrap(calendar.date(from: DateComponents(year: 2_025, month: 12, day: 16, hour: 9)))
+        XCTAssertFalse(HomeV2ContextCopy.shortDay(thisYear, now: now).contains("2026"))
+        XCTAssertFalse(HomeV2ContextCopy.longDay(thisYear, now: now).contains("2026"))
+        XCTAssertTrue(HomeV2ContextCopy.shortDay(lastYear, now: now).contains("2025"))
+        XCTAssertTrue(HomeV2ContextCopy.longDay(lastYear, now: now).contains("2025"))
+    }
+
+    func testADayAheadIsNamedByWeekdayOnlyWithinAWeek() throws {
+        let calendar = Calendar.current
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2_026, month: 12, day: 23, hour: 9)))
+        let friday = try XCTUnwrap(calendar.date(byAdding: .day, value: 2, to: now))
+        let later = try XCTUnwrap(calendar.date(byAdding: .day, value: 7, to: now))
+        let weekday = friday.formatted(.dateTime.weekday(.wide))
+        XCTAssertEqual(HomeV2ContextCopy.notHereYetDetail(friday, now: now), "You can log \(weekday) on \(weekday).")
+        XCTAssertFalse(
+            HomeV2ContextCopy.notHereYetDetail(later, now: now).contains(later.formatted(.dateTime.weekday(.wide))),
+            "A week ahead has the same weekday as today"
+        )
+    }
+
+    func testABodyFatOnlyDayIsListedWithoutAWeight() throws {
+        let calendar = try fixedCalendar()
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2_026, month: 12, day: 23)))
+        let sections = HomeV2EntriesPolicy.sections(
+            metrics: [metric(daysAgo: 1, weight: nil, bodyFat: 16.24, now: now, calendar: calendar)],
+            unit: "lb", weightValue: { $0.weight }, hasPhoto: { _ in false }, calendar: calendar, now: now
+        )
+        let row = try XCTUnwrap(sections.first?.rows.first)
+        XCTAssertFalse(row.hasWeight)
+        XCTAssertEqual(row.bodyFatText, "16.2 %")
+        XCTAssertTrue(row.spoken.contains("No weight"))
+        XCTAssertNil(row.review)
+    }
+
+    func testMonthChangesReadAsWords() {
         XCTAssertEqual(HomeV2ContextCopy.monthDelta(first: 175.9, last: 173.4, unit: "lb"), "Down 2.5 lb")
         XCTAssertEqual(HomeV2ContextCopy.monthDelta(first: 80.0, last: 80.02, unit: "kg"), "No change")
         XCTAssertNil(HomeV2ContextCopy.monthDelta(first: nil, last: 80, unit: "kg"))

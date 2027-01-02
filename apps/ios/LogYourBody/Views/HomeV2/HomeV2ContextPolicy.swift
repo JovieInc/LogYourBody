@@ -5,67 +5,15 @@
 import Combine
 import Foundation
 
-/// Present the editorial editor only after explicit rollout or an authenticated test override.
-enum HomeV2EntryBodyFatPrimaryPolicy {
-    static let gateKey = "home_v2_entry_body_fat_primary_v1"
-    static let fixtureArgument = "-lybUITestEntryBodyFatPrimary"
-    static let disabledFixtureArgument = "-lybUITestEntryBodyFatPrimaryDisabled"
-
-    @MainActor
-    static func isEnabled(
-        arguments: [String] = ProcessInfo.processInfo.arguments,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        isGateEnabled: ((String) -> Bool)? = nil
-    ) -> Bool {
-        #if DEBUG
-        let enabled = arguments.filter { $0 == fixtureArgument }.count
-        let disabled = arguments.filter { $0 == disabledFixtureArgument }.count
-        if enabled + disabled == 1,
-           arguments.contains("-lybUITestPhotoTimelineHUDFixture"),
-           arguments.contains(HomeV2Policy.photoFixtureArgument),
-           !arguments.contains(HomeV2Policy.rollbackFixtureArgument),
-           UUID(uuidString: environment["XCTestSessionIdentifier"] ?? "") != nil,
-           environment["XCTestBundlePath"]?.hasSuffix("/LogYourBodyUITests.xctest") == true {
-            return enabled == 1
-        }
-        #endif
-        let check = isGateEnabled ?? { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
-        return check(gateKey)
-    }
-}
-
 /// Editing an imported record must not turn a missing or untouched reading into a new measurement.
 enum HomeV2EntryEditPolicy {
-    static let gateKey = "home_v2_entry_edit_preservation_v1"
-    static let fixtureArgument = "-lybUITestHomeEntryEditPreservation"
-
-    @MainActor
-    static func isEnabled(
-        arguments: [String] = ProcessInfo.processInfo.arguments,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        isGateEnabled: ((String) -> Bool)? = nil
-    ) -> Bool {
-        #if DEBUG
-        if arguments.filter({ $0 == fixtureArgument }).count == 1,
-           arguments.contains("-lybUITestPhotoTimelineHUDFixture"),
-           arguments.contains(HomeV2Policy.photoFixtureArgument),
-           !arguments.contains(HomeV2Policy.rollbackFixtureArgument),
-           UUID(uuidString: environment["XCTestSessionIdentifier"] ?? "") != nil,
-           environment["XCTestBundlePath"]?.hasSuffix("/LogYourBodyUITests.xctest") == true {
-            return true
-        }
-        #endif
-        let check = isGateEnabled ?? { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
-        return check(gateKey)
-    }
-
-    static func weight(text: String, initialValue: Double?, unit: String, preserving: Bool) throws -> Double? {
+    static func weight(text: String, initialValue: Double?, unit: String) throws -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if preserving, initialValue == nil, trimmed.isEmpty { return nil }
+        if initialValue == nil, trimmed.isEmpty { return nil }
         guard let value = HomeV2WeightStepPolicy.parse(trimmed), value.isFinite else {
             throw ValidationError.invalidWeight(HomeV2Copy.weightRangeError(unit: unit))
         }
-        if preserving, let initialValue, initialValue.isFinite,
+        if let initialValue, initialValue.isFinite,
            value == HomeV2WeightStepPolicy.parse(HomeV2WeightStepPolicy.text(initialValue)) {
             return value
         }
@@ -75,36 +23,29 @@ enum HomeV2EntryEditPolicy {
         return value
     }
 
-    static func bodyFat(text: String, initialValue: Double?, preserving: Bool) throws -> Double? {
+    static func bodyFat(text: String, initialValue: Double?) throws -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        if preserving {
-            if let initialValue, initialValue.isFinite,
-               let value = HomeV2WeightStepPolicy.parse(trimmed),
-               value == HomeV2WeightStepPolicy.parse(String(format: "%.1f", initialValue)) {
-                return value
-            }
-            return try ValidationService.shared.validateBodyFat(trimmed)
+        if let initialValue, initialValue.isFinite,
+           let value = HomeV2WeightStepPolicy.parse(trimmed),
+           value == HomeV2WeightStepPolicy.parse(String(format: "%.1f", initialValue)) {
+            return value
         }
-        guard let value = HomeV2WeightStepPolicy.parse(trimmed),
-              HomeV2WeightStepPolicy.bodyFatRange.contains(value) else {
-            throw ValidationError.invalidBodyFat(HomeV2Copy.bodyFatRangeError)
-        }
-        return value
+        return try ValidationService.shared.validateBodyFat(trimmed)
     }
 }
 
-/// Copy for Context (Pencil N2), Entries (E0), Edit entry (E1) and the
-/// delete confirmation (E2). Deletion scope is always spelled out.
+/// Copy for a day and the list of days. Editing and deleting a day have their own.
 enum HomeV2ContextCopy {
+    static let noPhoto = "No photo this day"
+    static let addOne = "Add one"
+    static let notHereYet = "Not here yet"
+    static let backToToday = "Back to today"
+    static let firstDay = "Your first day goes here"
+    static let logNumber = "Log a number"
+    static let noWeight = "No weight"
     static let editEntry = "Edit entry"
-    static let saveChanges = "Save changes"
-    static let deleteEntry = "Delete entry"
-    static let deleteTitle = "Delete this entry?"
-    static let deleteFailed = "The entry could not be deleted. Try again."
-    static let cancel = "Cancel"
     static let entries = "Entries"
-    static let addPhoto = "Add"
     static let nothingLogged = "Nothing logged this day"
     static let estimated = "Estimated"
     static let typed = "Typed"
@@ -112,14 +53,29 @@ enum HomeV2ContextCopy {
     static let weight = "Weight"
     static let bodyFat = "Body fat"
     static let ffmi = "FFMI"
-    static let leanMass = "Lean mass"
     static let steps = "Steps"
 
-    static func deleteBody(date: String, includesPhoto: Bool) -> String {
-        let scope = includesPhoto
-            ? "Removes this day's entry for \(date), including its photo."
-            : "Removes the weight and body fat logged for \(date)."
-        return "\(scope) Nothing is deleted from Apple Health."
+    /// "You can log Friday on Friday." within a week, then by date.
+    static func notHereYetDetail(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)
+        ).day ?? 0
+        let day = days < 7 ? date.formatted(.dateTime.weekday(.wide)) : shortDay(date, now: now, calendar: calendar)
+        return "You can log \(day) on \(day)."
+    }
+
+    /// "Dec 16", with the year only when it isn't this one.
+    static func shortDay(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(date, equalTo: now, toGranularity: .year)
+            ? date.formatted(.dateTime.month(.abbreviated).day())
+            : date.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+
+    /// "Wednesday, Dec 16", or "Dec 16, 2025" in another year.
+    static func longDay(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(date, equalTo: now, toGranularity: .year)
+            ? date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            : date.formatted(.dateTime.month(.abbreviated).day().year())
     }
 
     /// Month summary in Entries: "Down 2.5 lb". Nil when the month has one weight or none.
@@ -215,6 +171,12 @@ enum HomeV2Provenance {
         return "\(label) via \(HomeV2ContextCopy.appleHealth)"
     }
 
+    /// Apple Health has this reading when it came from there, or when the app
+    /// may write there, since every check-in is copied over.
+    static func keepsHealthCopy(of metric: BodyMetrics, writesToHealth: Bool) -> Bool {
+        writesToHealth || metric.metricSource == .healthKit || metric.sourceMetadata?.sourceBundleId != nil
+    }
+
     /// The time of day an entry was stored, or nil for midnight (a date-only entry).
     static func timeText(for date: Date, calendar: Calendar = .current) -> String? {
         let components = calendar.dateComponents([.hour, .minute], from: date)
@@ -306,6 +268,8 @@ struct HomeV2DayEntryRow: Identifiable, Equatable {
     let label: String
     let subline: String
     let value: String
+    /// Measured numbers show where they came from; the rest say it to VoiceOver.
+    var showsSource = false
 
     /// A recorded zero is a value; absent and invalid counts do not create a row.
     static func steps(_ value: Int?) -> HomeV2DayEntryRow? {
@@ -353,6 +317,16 @@ struct HomeV2EntriesRow: Identifiable, Equatable {
     let source: String
     let valueText: String
     let photoURL: String?
+    var hasWeight = true
+    var bodyFatText: String?
+    /// Set when the number is outside what the app logs and was kept as it came.
+    var review: String?
+
+    /// The whole row in one sentence, source included.
+    var spoken: String {
+        [dayText, hasWeight ? valueText : HomeV2ContextCopy.noWeight, bodyFatText.map { "\($0) body fat" }, source]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
 }
 
 struct HomeV2EntriesSection: Identifiable, Equatable {
@@ -372,7 +346,7 @@ enum HomeV2EntriesPolicy {
         now: Date = Date()
     ) -> [HomeV2EntriesSection] {
         let shown = metrics
-            .filter { $0.weight != nil || hasPhoto($0) }
+            .filter { $0.weight != nil || $0.bodyFatPercentage != nil || hasPhoto($0) }
             .sorted { $0.date > $1.date }
         let grouped = Dictionary(grouping: shown) { metric -> String in
             let parts = calendar.dateComponents([.year, .month], from: metric.date)
@@ -399,7 +373,11 @@ enum HomeV2EntriesPolicy {
                         ? HomeV2Provenance.subline(for: metric, calendar: calendar)
                         : HomeV2Provenance.weightSubline(for: metric, calendar: calendar),
                     valueText: value,
-                    photoURL: hasPhoto(metric) ? metric.photoUrl : nil
+                    photoURL: hasPhoto(metric) ? metric.photoUrl : nil,
+                    hasWeight: metric.weight != nil,
+                    bodyFatText: metric.bodyFatPercentage.map { String(format: "%.1f %%", $0) },
+                    review: metric.weight == nil || HomeV2WeightQuality.isWithinSupportedLoggingRange(metric.weight)
+                        ? nil : HomeV2WeightQuality.reviewMessage
                 )
             }
             return HomeV2EntriesSection(

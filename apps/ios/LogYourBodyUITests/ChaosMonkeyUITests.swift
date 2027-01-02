@@ -463,7 +463,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         popToRootIfNeeded(in: app)
         app.openNewestDay()
         let addPhoto = app.buttons["home_v2_context_add_photo"]
-        XCTAssertTrue(addPhoto.exists)
+        XCTAssertFalse(addPhoto.exists, "A day with a photo changes it from Edit entry")
         let contextCandidates = try snapshotElements(in: app).interactive
         XCTAssertFalse(contextCandidates.map(\.identifier).contains(addPhoto.identifier),
                        "Monkey must not open the personal photo picker from Context.")
@@ -482,12 +482,12 @@ final class ChaosMonkeyUITests: XCTestCase {
         let sheetAppeared = sheet.waitForExistence(timeout: 8)
         captureHomeEditTransition(app, phase: "after-existing-wait")
         XCTAssertTrue(sheetAppeared)
-        XCTAssertEqual(sheet.label, "Edit entry")
+        XCTAssertTrue(app.buttons["home_v2_log_sheet_save"].isHittable)
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "Photo import control scanner tree"
         tree.lifetime = .keepAlways
         add(tree)
-        let photoControls = ["front", "side", "back"].map { "home_v2_log_sheet_photo_\($0)" }
+        let photoControls = ["home_v2_log_sheet_photo_front"]
         for identifier in photoControls {
             XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 5))
         }
@@ -616,7 +616,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         "integrations_health_switch", "integrations_scan_report_add", "export_share", "bug_report_send",
         "bug_report_choose_screenshot", "legal_document_open_site", "home_v2_target_remove",
         "home_v2_ask_delete",
-        "home_v2_log_sheet_delete",
+        "home_v2_log_sheet_delete", "home_v2_log_sheet_delete_confirm", "home_v2_edit_not_deleted_retry",
         "glp1DoseHistoryDeleteButton",
         "settings_logout_button",
         "paywall_restore_purchases_button",
@@ -632,8 +632,6 @@ final class ChaosMonkeyUITests: XCTestCase {
         "home_v2_connect_health", "home_v2_offer_accept", "home_v2_you_health", "health_empty_open", "health_choices_open",
         "home_v2_context_add_photo",
         "home_v2_log_sheet_photo_front",
-        "home_v2_log_sheet_photo_side",
-        "home_v2_log_sheet_photo_back",
         "chat_send_button",
         "export_data_action",
         "home_v2_compare_share",

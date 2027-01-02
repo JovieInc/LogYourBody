@@ -191,7 +191,6 @@
     "Extensions/View+Styles.swift",
     "Features/Onboarding/Views/BodyScoreAccountCreationView.swift",
     "DesignSystem/Atoms/DSMetricLabel.swift",
-    "Views/HomeV2/HomeV2LogWeightSheet.swift",
     "Services/TrainingDraftStore.swift",
     "DesignSystem/Organisms/LegalSection.swift",
     "Features/Onboarding/Views/BodyScoreProfileDetailsView.swift",

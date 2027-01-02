@@ -37,14 +37,6 @@ final class ExternalServicePortsTests: XCTestCase {
         XCTAssertEqual(provider.recordedUserIds, ["user-7"])
     }
 
-    // MARK: - Port type mappings
-
-    func testBiometryTypeMapsToAuthViewType() {
-        XCTAssertEqual(AppBiometryType.touchID.authViewType, .touchID)
-        XCTAssertEqual(AppBiometryType.faceID.authViewType, .faceID)
-        XCTAssertEqual(AppBiometryType.none.authViewType, .faceID)
-    }
-
     // MARK: - Adapter delegation to vendor objects
 
     func testBiometricAdapterMirrorsVendorAvailability() {

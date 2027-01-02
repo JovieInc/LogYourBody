@@ -345,6 +345,8 @@ struct LogYourBodyApp: App {
             YourPageFixtureView(page: page)
         } else if let page = ImportsFixture.current {
             ImportsFixtureView(page: page)
+        } else if let page = DaysFixture.current {
+            DaysFixtureView(page: page)
         } else {
             ContentView()
         }
