@@ -17,8 +17,8 @@ final class PersonalBodyEstimateTests: XCTestCase {
         XCTAssertEqual(PersonalBodyEstimate.protocolId, "lyb.capture.front-side.v1")
         XCTAssertEqual(PersonalBodyEstimate.modelId, "lyb.wireframe.torso")
         XCTAssertEqual(PersonalBodyEstimate.topologyId, "lyb.wireframe.torso.v1")
-        XCTAssertTrue(PersonalBodyEstimate.benefitCopy.contains("adjust the personal outline for this date"))
-        XCTAssertTrue(PersonalBodyEstimate.benefitCopy.contains("does not measure body fat"))
+        XCTAssertTrue(PersonalBodyEstimate.benefitCopy.contains("drawn on this device"))
+        XCTAssertTrue(PersonalBodyEstimate.benefitCopy.contains("isn’t a body fat reading"))
         let display = PersonalBodyEstimate.display(
             for: "2026-11-01", snapshots: [], activeTopology: PersonalBodyEstimate.topologyId
         )

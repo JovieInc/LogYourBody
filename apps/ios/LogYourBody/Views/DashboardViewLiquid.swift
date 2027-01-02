@@ -115,7 +115,7 @@ struct DashboardViewLiquid: View {
     @State var progressPhotoAttachTarget: BodyMetrics?
     @State var progressPhotoAttachFallbackOverride: Date?
     @State var pendingWeeklyPhotoMoment: Date?
-    @State var pendingWeeklyCompare = false
+    @State var pendingOutline: PersonalBodyOutlineRequest?
     @State var bodyScoreRefreshToken = UUID()
     @State var bodyScoreShareCapture = AccountBoundShareCapture()
     var bodyScoreSharePayload: BodyScoreSharePayload? {

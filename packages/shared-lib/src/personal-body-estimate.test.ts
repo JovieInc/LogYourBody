@@ -79,7 +79,7 @@ it('uses the on-device wireframe protocol and explains the optional benefit', ()
     claimsBodyFat: false,
     claimsWeeklyChange: false,
   });
-  expect(BENEFIT_COPY).toContain('does not measure body fat');
+  expect(BENEFIT_COPY).toContain('isn’t a body fat reading');
   expect(bodyFatClaim()).toBeNull();
   expect(weeklyChangeClaim()).toBeNull();
 });
@@ -294,7 +294,8 @@ it('keeps the estimate inside the photo stage and off the scrubber hot path', ()
   const hero = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2TimelineHero.swift');
   const pager = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2TimelinePager.swift');
   const sheet = read('apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift');
-  const offer = read('apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet+PersonalBody.swift');
+  const offer = read('apps/ios/LogYourBody/Components/PersonalBodyOutlineDrawer.swift');
+  const viewer = read('apps/ios/LogYourBody/Views/HomeV2/HomeV2PhotoViewer.swift');
   const stage = read('apps/ios/LogYourBody/Components/PersonalBodyStage.swift');
   const domain = read('apps/ios/LogYourBody/Components/PersonalBodyEstimate.swift');
   const emptyStage = read('apps/ios/LogYourBodyUITests/LogYourBodyUITests.swift');
@@ -311,9 +312,13 @@ it('keeps the estimate inside the photo stage and off the scrubber hot path', ()
   expect(hero).not.toContain('PersonalBodyJobs');
   expect(pager).not.toContain('stepJob');
   expect(pager).not.toContain('PersonalBodyJobs');
-  expect(domain).toContain('adjust the personal outline for this date');
+  expect(domain).toContain('An estimate of your shape, drawn on this device');
   expect(domain).toContain('does not measure body fat');
-  expect(sheet).toContain('personalBodyOffer');
+  // The offer opens over the saved photo, never inside the sheet that saves it.
+  expect(sheet).not.toContain('PersonalBodyOutlineDrawer');
+  expect(viewer).toContain('PersonalBodyOutlineDrawer');
+  // Nothing sends the photo anywhere.
+  expect(offer).not.toContain('.external');
   expect(offer).toContain('benefitCopy');
   expect(stage).toContain('personal_body_stage');
   expect(stage).toContain('Not a body-fat measurement');

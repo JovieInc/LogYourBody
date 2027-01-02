@@ -343,7 +343,7 @@ class SplitSizeRatchetTest(unittest.TestCase):
         under_limit = [
             "apps/ios/LogYourBody/Components/PersonalBodyEstimate.swift",
             "apps/ios/LogYourBody/Components/PersonalBodyViewKind.swift",
-            "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet+PersonalBody.swift",
+            "apps/ios/LogYourBody/Components/PersonalBodyOutlineDrawer.swift",
             "packages/shared-lib/src/personal-body-estimate.ts",
             "packages/shared-lib/src/personal-body-estimate-model.ts",
             "scripts/resolve-repository-docs.test.mjs",

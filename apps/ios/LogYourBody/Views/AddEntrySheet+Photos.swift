@@ -32,9 +32,17 @@ extension AddEntrySheet {
         )
         .fullScreenCover(isPresented: $showsPhotoCamera) {
             CameraView(
-                hasPreviousPhoto: checkInHistory.lastPhoto != nil,
                 previousPhotoURL: checkInHistory.lastPhoto?.url,
-                onImageCaptured: addCameraPhoto
+                day: selectedDate,
+                onClose: { showsPhotoCamera = false },
+                onPicked: { asset in
+                    showsPhotoCamera = false
+                    Task { await addPhotos([asset]) }
+                },
+                onKeep: { photo in
+                    showsPhotoCamera = false
+                    addCameraPhoto(photo.image)
+                }
             )
         }
         .sheet(isPresented: $asksAboutOriginals, onDismiss: finishCheckInPhotos) {

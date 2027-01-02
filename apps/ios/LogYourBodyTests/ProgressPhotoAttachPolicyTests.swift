@@ -169,57 +169,48 @@ final class ProgressPhotoAttachPolicyTests: XCTestCase {
         )
     }
 
-    func testProgressPhotoAttachStateCopyCoversCoreStates() {
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .empty), "Choose a photo")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .ready), "Ready to attach")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .processing), "Processing photo")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .success), "Photo added")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .permissionDenied), "Permission needed")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusTitle(for: .failed("Upload failed")), "Photo failed")
-        XCTAssertEqual(ProgressPhotoAttachPolicy.statusMessage(for: .failed("Upload failed")), "Upload failed")
-    }
-
-    func testProgressPhotoAttachTargetCopyDistinguishesAttachAndCreate() {
-        let date = Date(timeIntervalSince1970: 1_704_067_200)
-        XCTAssertTrue(
-            ProgressPhotoAttachPolicy.targetCopy(
-                hasTargetMetric: true,
-                targetDate: date
-            ).hasPrefix("Attaches to")
-        )
-        XCTAssertTrue(
-            ProgressPhotoAttachPolicy.targetCopy(
-                hasTargetMetric: false,
-                targetDate: date
-            ).hasPrefix("Adds to")
+    func testVoiceOverHearsSavingSavedAndWhatToDoWhenItIsNot() {
+        XCTAssertNil(ProgressPhotoAttachPolicy.announcement(for: .empty))
+        XCTAssertNil(ProgressPhotoAttachPolicy.announcement(for: .ready))
+        XCTAssertEqual(ProgressPhotoAttachPolicy.announcement(for: .processing), "Saving")
+        XCTAssertEqual(ProgressPhotoAttachPolicy.announcement(for: .success), "Photo saved")
+        XCTAssertEqual(
+            ProgressPhotoAttachPolicy.announcement(for: .failed(AddPhotoCopy.checkConnection)),
+            "This photo isn’t saved yet. Check your connection, then try again."
         )
     }
 
-    func testProgressPhotoAttachCameraPolicyRequiresAvailableAuthorizedCamera() {
-        XCTAssertTrue(
-            ProgressPhotoAttachPolicy.canUseCamera(
-                isAvailable: true,
-                authorizationStatus: .authorized
-            )
+    func testAPickedDayKeepsTheTimeOfThePhoto() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let taken = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 7, minute: 42)))
+        let day = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 16)))
+        let moved = ProgressPhotoAttachPolicy.date(onDayOf: day, keepingTimeOf: taken, calendar: calendar)
+        let parts = calendar.dateComponents([.month, .day, .hour, .minute], from: moved)
+        XCTAssertEqual(parts, DateComponents(month: 12, day: 16, hour: 7, minute: 42))
+    }
+
+    func testTheCameraSaysWhyThereIsNoPicture() {
+        XCTAssertEqual(PhotoCamera.phase(isAvailable: true, status: .authorized), .starting)
+        XCTAssertEqual(PhotoCamera.phase(isAvailable: true, status: .notDetermined), .starting, "iOS asks when it starts")
+        XCTAssertEqual(PhotoCamera.phase(isAvailable: true, status: .denied), .off)
+        XCTAssertEqual(PhotoCamera.phase(isAvailable: false, status: .authorized), .missing)
+    }
+
+    func testTheReviewNamesThePoseAndTheDay() {
+        let day = Date(timeIntervalSince1970: 1_704_067_200)
+        XCTAssertEqual(AddPhotoCopy.review(.side, on: Date()), "Side, today")
+        XCTAssertEqual(AddPhotoCopy.review(.front, on: day), "Front, \(HomeV2PhotoDate.text(day))")
+        XCTAssertEqual([0, 3, 10].map(AddPhotoCopy.timerText), ["Off", "3 s", "10 s"])
+    }
+
+    func testASavedPhotoOffersUndoOnlyWhenItMadeItsOwnEntry() {
+        let photo = HomeV2SavedPhoto(url: nil, canUndo: true)
+        let prompt = HomeV2TodayComposerPolicy.prompt(
+            offer: nil, saveFailed: false, logged: nil, savedPhoto: photo, hasClash: true, isHealthOff: false,
+            asksForCheckIn: true
         )
-        XCTAssertTrue(
-            ProgressPhotoAttachPolicy.canUseCamera(
-                isAvailable: true,
-                authorizationStatus: .notDetermined
-            )
-        )
-        XCTAssertFalse(
-            ProgressPhotoAttachPolicy.canUseCamera(
-                isAvailable: false,
-                authorizationStatus: .authorized
-            )
-        )
-        XCTAssertFalse(
-            ProgressPhotoAttachPolicy.canUseCamera(
-                isAvailable: true,
-                authorizationStatus: .denied
-            )
-        )
+        XCTAssertEqual(prompt, .savedPhoto(photo), "What they just did comes before anything else waiting")
     }
 
     func testProgressPhotoAttachBusyStateOnlyComesFromLocalProcessingStatus() {
@@ -241,12 +232,9 @@ final class ProgressPhotoAttachPolicyTests: XCTestCase {
         XCTAssertFalse(ProgressPhotoAttachPolicy.canDismiss(status: .processing))
         XCTAssertEqual(
             NativeSheetPresentationPolicy.detents(for: .progressPhotoAttach),
-            [.medium, .large]
+            [], "Adding a photo is a full page"
         )
-        XCTAssertEqual(
-            NativeSheetPresentationPolicy.dragIndicator(for: .progressPhotoAttach),
-            .visible
-        )
+        XCTAssertEqual(NativeSheetPresentationPolicy.dragIndicator(for: .progressPhotoAttach), .hidden)
         XCTAssertTrue(NativeSheetPresentationPolicy.presentsCameraAsFullScreenCover(.progressPhotoAttach))
         XCTAssertTrue(NativeSheetPresentationPolicy.presentsCameraAsFullScreenCover(.camera))
         XCTAssertFalse(NativeSheetPresentationPolicy.usesCustomGrabber(.progressPhotoAttach))

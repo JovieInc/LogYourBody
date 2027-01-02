@@ -11,6 +11,7 @@ enum HomeV2TodayPrompt: Equatable {
     case nothingToday
     case offer(HomeV2TodayPolicy.LogOffer)
     case saved(String)
+    case savedPhoto(HomeV2SavedPhoto)
     case failed(HomeV2TodayPolicy.LogOffer)
     case undoFailed
     case clash
@@ -28,6 +29,7 @@ enum HomeV2TodayComposerPolicy {
         offer: HomeV2TodayPolicy.LogOffer?,
         saveFailed: Bool,
         logged: String?,
+        savedPhoto: HomeV2SavedPhoto? = nil,
         hasClash: Bool,
         isHealthOff: Bool,
         asksForCheckIn: Bool,
@@ -40,6 +42,7 @@ enum HomeV2TodayComposerPolicy {
         if undoFailed { return .undoFailed }
         if let shareTitle { return .shareCard(shareTitle) }
         if let offerLine, !hasClash { return .setUp(offerLine) }
+        if let savedPhoto { return .savedPhoto(savedPhoto) }
         if let logged { return .saved(logged) }
         if hasClash { return .clash }
         if let healthQuietSince { return .setUp(.healthQuiet(healthQuietSince)) }

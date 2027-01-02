@@ -38,11 +38,14 @@ struct HomeV2PhotoViewer: View {
     let bodyMetrics: [BodyMetrics]
     @Binding var selectedIndex: Int
     let formatters: HomeV2Formatters
+    /// A photo just added that an outline could come from, offered once here.
+    @Binding var outline: PersonalBodyOutlineRequest?
     let onClose: () -> Void
     let onTool: (HomeV2PhotoTool) -> Void
 
     @Environment(\.displayScale) private var displayScale
     @State private var showsTools = false
+    @State private var offeredOutline: PersonalBodyOutlineRequest?
     @State private var pendingTool: HomeV2PhotoTool?
     @State private var failed: Set<Int> = []
     @State private var attempts: [Int: Int] = [:]
@@ -79,6 +82,8 @@ struct HomeV2PhotoViewer: View {
         .readerWidth(.media)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .task(id: current?.id) { await offerOutline() }
+        .sheet(item: $offeredOutline) { PersonalBodyOutlineDrawer(request: $0) }
         .sheet(isPresented: $showsTools, onDismiss: {
             guard let tool = pendingTool else { return }
             pendingTool = nil
@@ -94,6 +99,15 @@ struct HomeV2PhotoViewer: View {
                 onClose: { showsTools = false }
             )
         })
+    }
+
+    /// Waits for the photo to be seen before asking about it.
+    private func offerOutline() async {
+        guard let waiting = outline, waiting.id == current?.id else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled, !showsTools else { return }
+        outline = nil
+        offeredOutline = waiting
     }
 
     private var header: some View {

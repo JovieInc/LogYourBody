@@ -21,8 +21,7 @@
       "apps/ios/LogYourBody/Extensions/View+Styles.swift": 5,
       "apps/ios/LogYourBody/Views/BulkPhotoImportView.swift": 1,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+Components.swift": 1,
-      "apps/ios/LogYourBody/Views/MainTabView.swift": 2,
-      "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift": 1
+      "apps/ios/LogYourBody/Views/MainTabView.swift": 2
     },
     "raw_hex_color": {
       "apps/ios/LogYourBody/Components/PeriodSelector.swift": 2,
@@ -74,7 +73,6 @@
       "apps/ios/LogYourBody/Views/MainTabView.swift": 22,
       "apps/ios/LogYourBody/Views/PaywallView.swift": 2,
       "apps/ios/LogYourBody/Views/PreferencesView+Header.swift": 2,
-      "apps/ios/LogYourBody/Views/ProgressPhotoAttachSheet.swift": 1,
       "apps/ios/LogYourBody/Views/SecuritySessionsView.swift": 1
     },
     "system_color": {

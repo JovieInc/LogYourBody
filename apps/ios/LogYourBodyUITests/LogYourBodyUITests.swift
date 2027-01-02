@@ -881,31 +881,27 @@ final class LogYourBodyUITests: XCTestCase {
         attachScreenshot(named: "timeline-add-photo-for-day", from: app)
     }
 
-    func testProgressPhotoFixtureShowsReviewState() throws {
+    func testTheCameraTakesKeepsAndSavesAPhoto() throws {
         let app = XCUIApplication()
-        launch(app, with: [
-            "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestProgressPhotoAttachFixture",
-            "-lybUITestProgressPhotoReviewFixture"
-        ])
-
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestAddPhoto", "camera"])
         let addPhoto = app.buttons["launch_timeline_add_photo"]
         XCTAssertTrue(addPhoto.waitForExistence(timeout: 10))
         addPhoto.tap()
-
-        let fixtureButton = app.buttons["progress_photo_attach_fixture_button"]
-        XCTAssertTrue(fixtureButton.waitForExistence(timeout: 8))
-        fixtureButton.tap()
-
-        XCTAssertTrue(app.staticTexts["Review photo"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Front · '")).firstMatch.exists)
-        let metadata = app.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH 'Not saved · Pose matched to '")
-        ).firstMatch
-        XCTAssertTrue(metadata.exists)
-        XCTAssertTrue(app.buttons["progress_photo_review_retake"].exists)
-        XCTAssertTrue(app.buttons["progress_photo_review_save"].exists)
-        attachScreenshot(named: "progress-photo-review", from: app)
+        let shutter = app.buttons["progress_photo_camera_shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 8))
+        app.buttons["progress_photo_camera_side"].tap()
+        shutter.tap()
+        let title = app.staticTexts["progress_photo_review_title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertTrue(title.label.hasPrefix("Side, "))
+        app.buttons["progress_photo_review_retake"].tap()
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5), "Taking it again saves nothing")
+        shutter.tap()
+        app.buttons["progress_photo_review_save"].tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 12),
+            "A kept photo saves and closes by itself"
+        )
     }
 
     // Regression: starter prompts and the composer used fixed point sizes, ignoring Dynamic Type.

@@ -215,6 +215,7 @@
 		E74D0949B9CB95FD769759FB /* SetupScanReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811AB5498EBFD07E1B4EE334 /* SetupScanReader.swift */; };
 		F7617B4DE10A73098B980B19 /* OnboardingFlowViewModel+Setup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87015F001A9D2C103F7467E /* OnboardingFlowViewModel+Setup.swift */; };
 		8C7414EAC6711493183196F3 /* HomeV2Policy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */; };
+		AD981AE89CF3FB8BB24E3DB3 /* HomeV2LoggedEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5214094B83AD68726FBE9D /* HomeV2LoggedEntry.swift */; };
 		5EE4C99D974869A8ECE109FB /* HomeV2TodayPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */; };
 		AEBA55C4E93B728E83F2D6E0 /* HomeV2HealthPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */; };
 		4309D23511887D4061226B46 /* HomeV2HealthConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */; };
@@ -299,6 +300,8 @@
 		AD1036372F00000200ABCDEF /* BodyMetricSpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1036362F00000200ABCDEF /* BodyMetricSpotlightIndexer.swift */; };
 		AD3134012F01313400D134A1 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3134002F01313400D134A1 /* NotificationManager.swift */; };
 		AD3145A22F0A000100ABCDEF /* ProgressPhotoAttachSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3145A12F0A000100ABCDEF /* ProgressPhotoAttachSheet.swift */; };
+		BDDEFA9AB73B600C7D060A91 /* CameraPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2932AF5F3D00518FE409C3B8 /* CameraPages.swift */; };
+		AFD718941CB84CC0F1E818D1 /* AddPhotoPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48B93C16E4BB5A2B4A41B107 /* AddPhotoPage.swift */; };
 		AD3145C12F0A010100ABCDEF /* DashboardViewLiquid+PhotoTimelineHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3145B12F0A010100ABCDEF /* DashboardViewLiquid+PhotoTimelineHUD.swift */; };
 		AD3145C22F0A010200ABCDEF /* DashboardViewLiquid+PhotoTimelineAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3145B22F0A010200ABCDEF /* DashboardViewLiquid+PhotoTimelineAnalytics.swift */; };
 		AD3145C32F0A010300ABCDEF /* DashboardViewLiquid+PhotoTimelineInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3145B32F0A010300ABCDEF /* DashboardViewLiquid+PhotoTimelineInsights.swift */; };
@@ -317,9 +320,9 @@
 		B317A11A0000000000000004 /* PersonalBodyEstimateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A0000000000000003 /* PersonalBodyEstimateStore.swift */; };
 		B317A11A0000000000000006 /* PersonalBodyPoseReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A0000000000000005 /* PersonalBodyPoseReader.swift */; };
 		B317A11A0000000000000008 /* PersonalBodyStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A0000000000000007 /* PersonalBodyStage.swift */; };
+		7B70812B28B991C5A99B6717 /* PersonalBodyOutlineDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822DF5481E58DDC6A5CAB9C5 /* PersonalBodyOutlineDrawer.swift */; };
 		B317A11A000000000000000A /* PersonalBodyEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A0000000000000009 /* PersonalBodyEstimateTests.swift */; };
 		B317A11A000000000000000C /* PersonalBodyViewKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A000000000000000B /* PersonalBodyViewKind.swift */; };
-		B317A11A000000000000000E /* ProgressPhotoAttachSheet+PersonalBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = B317A11A000000000000000D /* ProgressPhotoAttachSheet+PersonalBody.swift */; };
 		B319A11A0000000000000002 /* PhotographicAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319A11A0000000000000001 /* PhotographicAppearance.swift */; };
 		B319A11A000000000000000A /* PhotographicAppearanceCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319A11A0000000000000009 /* PhotographicAppearanceCanvas.swift */; };
 		B319A11A0000000000000008 /* PhotographicAppearanceSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B319A11A0000000000000007 /* PhotographicAppearanceSupport.swift */; };
@@ -461,6 +464,7 @@
 		ADA600502ED401000088042 /* BodyScoreFirstProgressPhotoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA6004F2ED401000088042 /* BodyScoreFirstProgressPhotoView.swift */; };
 		ADAD00022F10000000ABCDEF /* ExternalServicePorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADAD00012F10000000ABCDEF /* ExternalServicePorts.swift */; };
 		8C90ECE34AF5657316B70E2F /* AppPhotosPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CA34F848A8F6F895A7EB171 /* AppPhotosPicker.swift */; };
+		54861AA45F130E0CCDBE846C /* PhotoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10121F941731BAB1FA787F6E /* PhotoCamera.swift */; };
 		ADBAF04F2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF03B2ECAD88A00A95F98 /* OnboardingFlowViewModel.swift */; };
 		ADBAF0502ECAD88A00A95F98 /* BodyScoreCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF04A2ECAD88A00A95F98 /* BodyScoreCalculator.swift */; };
 		ADBAF0512ECAD88A00A95F98 /* BodyScoreLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADBAF0462ECAD88A00A95F98 /* BodyScoreLoadingView.swift */; };
@@ -525,6 +529,7 @@
 		ADDC47F22E2D89F3003C97E7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD723B0E2E15FA5C002376C6 /* ContentView.swift */; };
 		ADDC47F62E2D89F3003C97E7 /* LogYourBodyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */; };
 		844A71F9E58BFDBB176FBE87 /* UITestTodayFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */; };
+		33D0BC2F35D273765CCD50AE /* UITestAddPhotoFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 397F1FD9F11AF205AE8F5D24 /* UITestAddPhotoFixture.swift */; };
 		ADDC47F72E2D89F3003C97E7 /* AnimatedTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE6D38B2E24A948001F82A8 /* AnimatedTabView.swift */; };
 		ADDC47F82E2D89F3003C97E7 /* DashboardComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5C4B002E25B10100123456 /* DashboardComponents.swift */; };
 		ADDC47FA2E2D89F3003C97E7 /* DietPhaseCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE6D38C2E24A948001F82A8 /* DietPhaseCard.swift */; };
@@ -1045,7 +1050,8 @@
 		AD2C3D602E16B10B00234567 /* HealthKitStepView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitStepView.swift; sourceTree = "<group>"; };
 		AD3134002F01313400D134A1 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
 		AD3145A12F0A000100ABCDEF /* ProgressPhotoAttachSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoAttachSheet.swift; sourceTree = "<group>"; };
-		B317A11A000000000000000D /* ProgressPhotoAttachSheet+PersonalBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ProgressPhotoAttachSheet+PersonalBody.swift"; sourceTree = "<group>"; };
+		2932AF5F3D00518FE409C3B8 /* CameraPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPages.swift; sourceTree = "<group>"; };
+		48B93C16E4BB5A2B4A41B107 /* AddPhotoPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPhotoPage.swift; sourceTree = "<group>"; };
 		AD3145B12F0A010100ABCDEF /* DashboardViewLiquid+PhotoTimelineHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardViewLiquid+PhotoTimelineHUD.swift"; sourceTree = "<group>"; };
 		AD3145B22F0A010200ABCDEF /* DashboardViewLiquid+PhotoTimelineAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardViewLiquid+PhotoTimelineAnalytics.swift"; sourceTree = "<group>"; };
 		AD3145B32F0A010300ABCDEF /* DashboardViewLiquid+PhotoTimelineInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardViewLiquid+PhotoTimelineInsights.swift"; sourceTree = "<group>"; };
@@ -1062,6 +1068,7 @@
 		B317A11A0000000000000003 /* PersonalBodyEstimateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonalBodyEstimateStore.swift; path = Components/PersonalBodyEstimateStore.swift; sourceTree = "<group>"; };
 		B317A11A0000000000000005 /* PersonalBodyPoseReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonalBodyPoseReader.swift; path = Components/PersonalBodyPoseReader.swift; sourceTree = "<group>"; };
 		B317A11A0000000000000007 /* PersonalBodyStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonalBodyStage.swift; path = Components/PersonalBodyStage.swift; sourceTree = "<group>"; };
+		822DF5481E58DDC6A5CAB9C5 /* PersonalBodyOutlineDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonalBodyOutlineDrawer.swift; path = Components/PersonalBodyOutlineDrawer.swift; sourceTree = "<group>"; };
 		B317A11A000000000000000B /* PersonalBodyViewKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersonalBodyViewKind.swift; path = Components/PersonalBodyViewKind.swift; sourceTree = "<group>"; };
 		B317A11A0000000000000009 /* PersonalBodyEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalBodyEstimateTests.swift; sourceTree = "<group>"; };
 		B319A11A0000000000000001 /* PhotographicAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhotographicAppearance.swift; path = Components/PhotographicAppearance.swift; sourceTree = "<group>"; };
@@ -1132,6 +1139,7 @@
 		AD723B112E15FA5C002376C6 /* LogYourBody.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = LogYourBody.entitlements; sourceTree = "<group>"; };
 		AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogYourBodyApp.swift; sourceTree = "<group>"; };
 		197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UITestTodayFixtures.swift; sourceTree = "<group>"; };
+		397F1FD9F11AF205AE8F5D24 /* UITestAddPhotoFixture.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UITestAddPhotoFixture.swift; sourceTree = "<group>"; };
 		AD723B142E15FA5C002376C6 /* LogYourBody.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = LogYourBody.xcdatamodel; sourceTree = "<group>"; };
 		AD7D30922E14907F0072AA5B /* LogYourBody.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LogYourBody.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD7D30952E14907F0072AA5B /* LogYourBodyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogYourBodyApp.swift; sourceTree = "<group>"; };
@@ -1272,6 +1280,7 @@
 		ADA922F02E22E7D500B82C49 /* SecuritySessionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecuritySessionsView.swift; sourceTree = "<group>"; };
 		ADAD00012F10000000ABCDEF /* ExternalServicePorts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalServicePorts.swift; sourceTree = "<group>"; };
 		1CA34F848A8F6F895A7EB171 /* AppPhotosPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPhotosPicker.swift; sourceTree = "<group>"; };
+		10121F941731BAB1FA787F6E /* PhotoCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCamera.swift; sourceTree = "<group>"; };
 		ADBAF0382ECAD88A00A95F98 /* OnboardingAtoms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingAtoms.swift; sourceTree = "<group>"; };
 		ADBAF0392ECAD88A00A95F98 /* OnboardingMolecules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingMolecules.swift; sourceTree = "<group>"; };
 		A748A116A0613B61F9352D1B /* SetupDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SetupDrawer.swift"; sourceTree = "<group>"; };
@@ -1449,6 +1458,7 @@
 		B314A11A0000000000000005 /* WireframeAvatarFamily.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WireframeAvatarFamily.json; sourceTree = "<group>"; };
 		B316A11A0000000000000005 /* PersonalBodyEngine.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PersonalBodyEngine.json; sourceTree = "<group>"; };
 		E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2Policy.swift; sourceTree = "<group>"; };
+		8B5214094B83AD68726FBE9D /* HomeV2LoggedEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2LoggedEntry.swift; sourceTree = "<group>"; };
 		3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2TodayPolicy.swift; sourceTree = "<group>"; };
 		25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2HealthPages.swift; sourceTree = "<group>"; };
 		951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeV2HealthConnection.swift; sourceTree = "<group>"; };
@@ -1662,6 +1672,7 @@
 				B317A11A0000000000000003 /* PersonalBodyEstimateStore.swift */,
 				B317A11A0000000000000005 /* PersonalBodyPoseReader.swift */,
 				B317A11A0000000000000007 /* PersonalBodyStage.swift */,
+				822DF5481E58DDC6A5CAB9C5 /* PersonalBodyOutlineDrawer.swift */,
 				B317A11A000000000000000B /* PersonalBodyViewKind.swift */,
 				B319A11A0000000000000001 /* PhotographicAppearance.swift */,
 				B319A11A0000000000000009 /* PhotographicAppearanceCanvas.swift */,
@@ -1730,6 +1741,7 @@
 			isa = PBXGroup;
 			children = (
 				E442F03731E41EA713BCAE3E /* HomeV2Policy.swift */,
+				8B5214094B83AD68726FBE9D /* HomeV2LoggedEntry.swift */,
 				3A77F718D51AAA0353D7AE9A /* HomeV2TodayPolicy.swift */,
 				25FD71D68E09459538D1F560 /* HomeV2HealthPages.swift */,
 				951FF1789CF4FBFF4BDFE4BE /* HomeV2HealthConnection.swift */,
@@ -2160,6 +2172,7 @@
 				AD3134002F01313400D134A1 /* NotificationManager.swift */,
 				ADAD00012F10000000ABCDEF /* ExternalServicePorts.swift */,
 				1CA34F848A8F6F895A7EB171 /* AppPhotosPicker.swift */,
+				10121F941731BAB1FA787F6E /* PhotoCamera.swift */,
 				B04020261025000000000002 /* BodyScoreShareExport.swift */,
 				832C6BD896D896CCBEBAF565 /* AppReviewNativeAdapter.swift */,
 				ADA4B7382ECD44C800F4262A /* BodyScoreCache.swift */,
@@ -2290,9 +2303,10 @@
 				ADDC48742E2D8A6B003C97E7 /* LegalConsentView.swift */,
 				ADDC48752E2D8A6B003C97E7 /* OptimizedProgressPhotoView.swift */,
 				AD3145A12F0A000100ABCDEF /* ProgressPhotoAttachSheet.swift */,
+				2932AF5F3D00518FE409C3B8 /* CameraPages.swift */,
+				48B93C16E4BB5A2B4A41B107 /* AddPhotoPage.swift */,
 				A31203130100000000000001 /* ProgressPhotoAttachSheet+CheckIn.swift */,
 				4C7B5D2A98D2FD60B4B552BB /* ProgressPhotoAttachPolicy.swift */,
-				B317A11A000000000000000D /* ProgressPhotoAttachSheet+PersonalBody.swift */,
 				ADDC48772E2D8A6B003C97E7 /* ProgressPhotoCarouselView.swift */,
 				ADA922F02E22E7D500B82C49 /* SecuritySessionsView.swift */,
 				AD8552532E19A2A1003552EE /* ProfileSettingsPolicy.swift */,
@@ -2382,6 +2396,7 @@
 				AD723B112E15FA5C002376C6 /* LogYourBody.entitlements */,
 				AD723B122E15FA5C002376C6 /* LogYourBodyApp.swift */,
 				197E55FE2B22B8B0B773ABA8 /* UITestTodayFixtures.swift */,
+				397F1FD9F11AF205AE8F5D24 /* UITestAddPhotoFixture.swift */,
 				60C9D5106098C441A5EF3D53 /* Components */,
 				ADF287A72E14AFA900198D6F /* LogYourBody.entitlements */,
 				AD99F2982E1491FA00F5ECE4 /* AuthManager.swift */,
@@ -3242,6 +3257,7 @@
 				B317A11A0000000000000004 /* PersonalBodyEstimateStore.swift in Sources */,
 				B317A11A0000000000000006 /* PersonalBodyPoseReader.swift in Sources */,
 				B317A11A0000000000000008 /* PersonalBodyStage.swift in Sources */,
+				7B70812B28B991C5A99B6717 /* PersonalBodyOutlineDrawer.swift in Sources */,
 				B317A11A000000000000000C /* PersonalBodyViewKind.swift in Sources */,
 				B319A11A0000000000000002 /* PhotographicAppearance.swift in Sources */,
 				B319A11A000000000000000A /* PhotographicAppearanceCanvas.swift in Sources */,
@@ -3252,6 +3268,7 @@
 				ADDC47AD2E2D89F3003C97E7 /* User.swift in Sources */,
 				ADAD00022F10000000ABCDEF /* ExternalServicePorts.swift in Sources */,
 				8C90ECE34AF5657316B70E2F /* AppPhotosPicker.swift in Sources */,
+				54861AA45F130E0CCDBE846C /* PhotoCamera.swift in Sources */,
 				B04020261025000000000001 /* BodyScoreShareExport.swift in Sources */,
 				84230C7F619A7210787206E8 /* AppReviewNativeAdapter.swift in Sources */,
 				C7A700022F20000000C0A702 /* ChatService.swift in Sources */,
@@ -3279,8 +3296,9 @@
 				E4C0A5110000000000000002 /* MesocycleCanvas.swift in Sources */,
 				E41302026025000000000002 /* DelegatedTrainingView.swift in Sources */,
 				AD3145A22F0A000100ABCDEF /* ProgressPhotoAttachSheet.swift in Sources */,
+				BDDEFA9AB73B600C7D060A91 /* CameraPages.swift in Sources */,
+				AFD718941CB84CC0F1E818D1 /* AddPhotoPage.swift in Sources */,
 				294043012B1F57D5DB855A4E /* ProgressPhotoAttachPolicy.swift in Sources */,
-				B317A11A000000000000000E /* ProgressPhotoAttachSheet+PersonalBody.swift in Sources */,
 				AD3145C12F0A010100ABCDEF /* DashboardViewLiquid+PhotoTimelineHUD.swift in Sources */,
 				AD3145C22F0A010200ABCDEF /* DashboardViewLiquid+PhotoTimelineAnalytics.swift in Sources */,
 				AD3145C32F0A010300ABCDEF /* DashboardViewLiquid+PhotoTimelineInsights.swift in Sources */,
@@ -3412,6 +3430,7 @@
 				ADDC47F22E2D89F3003C97E7 /* ContentView.swift in Sources */,
 				ADDC47F62E2D89F3003C97E7 /* LogYourBodyApp.swift in Sources */,
 				844A71F9E58BFDBB176FBE87 /* UITestTodayFixtures.swift in Sources */,
+				33D0BC2F35D273765CCD50AE /* UITestAddPhotoFixture.swift in Sources */,
 				ADDC47F72E2D89F3003C97E7 /* AnimatedTabView.swift in Sources */,
 				ADA600262ED259A700088042 /* BodyScoreShareCard.swift in Sources */,
 				326FF43C6C72386A4B7076A3 /* ShareCardParts.swift in Sources */,
@@ -3564,6 +3583,7 @@
 				7C37907A5334D86B6A905A8A /* EditEntrySavePolicy.swift in Sources */,
 				9DA53BBE5C68C157C1C517F4 /* ExportCSVBuilder.swift in Sources */,
 				8C7414EAC6711493183196F3 /* HomeV2Policy.swift in Sources */,
+				AD981AE89CF3FB8BB24E3DB3 /* HomeV2LoggedEntry.swift in Sources */,
 				5EE4C99D974869A8ECE109FB /* HomeV2TodayPolicy.swift in Sources */,
 				AEBA55C4E93B728E83F2D6E0 /* HomeV2HealthPages.swift in Sources */,
 				4309D23511887D4061226B46 /* HomeV2HealthConnection.swift in Sources */,

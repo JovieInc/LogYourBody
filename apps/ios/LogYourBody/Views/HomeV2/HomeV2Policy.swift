@@ -503,23 +503,6 @@ enum HomeV2RecordedWeightChartPolicy {
     }
 }
 
-/// What Home needs to show C2 and to undo it.
-struct HomeV2LoggedEntry: Equatable {
-    let metricId: String
-    let userId: String
-    let date: Date
-    let previousMetric: BodyMetrics?
-    let valueText: String
-    let unit: String
-    var savedMetric: BodyMetrics?
-    /// The last Undo didn't go through, so the number is still saved.
-    var undoFailed = false
-
-    var confirmationText: String {
-        valueText.isEmpty ? "Entry saved." : HomeV2Copy.loggedSentence(value: valueText, unit: unit)
-    }
-}
-
 /// Geometry that must hold on every iPhone: the photo stays full width at 4:5
 /// when it fits, and gives up height (never width) on short screens so the
 /// number and the check-in action stay on screen.
