@@ -402,7 +402,12 @@ extension HomeV2PhotoViewerLayoutUITests {
         let add = app.buttons["home_v2_photos_needed_add"]
         XCTAssertTrue(add.waitForExistence(timeout: 8))
         add.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForExistence(timeout: 10))
+        let sheet = app.descendants(matching: .any)["progress_photo_attach_sheet"]
+        if !sheet.waitForExistence(timeout: 10) {
+            print("LYBTREE\n" + app.debugDescription)
+            capture(app, named: "add-did-not-open")
+            XCTFail("The add photo page did not open")
+        }
         return app
     }
 }
