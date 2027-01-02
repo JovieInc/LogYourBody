@@ -49,6 +49,7 @@ struct SetupDrawer<Extra: View>: View {
         // Matte, like the plans drawer: glass let the keypad and the white button show through the words.
         .presentationBackground(HomeV2Tokens.Colors.elevated)
         .preferredColorScheme(.dark)
+        .drawerHitTargets()
         .accessibilityIdentifier("setup_drawer")
     }
 
@@ -123,6 +124,7 @@ struct HomeV2WideButton: View {
 
 struct HomeV2WideLabel: View {
     let title: String
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         Text(title)
@@ -131,7 +133,27 @@ struct HomeV2WideLabel: View {
             .padding(.horizontal, HomeV2Tokens.Space.compact)
             .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
             .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
-            .frame(minHeight: JovieTokens.minimumHitTarget)
+            .frame(minHeight: hitTarget)
             .contentShape(Rectangle())
+    }
+}
+
+private struct HitTargetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = JovieTokens.minimumHitTarget
+}
+
+extension EnvironmentValues {
+    /// How large a button lays out its touch area.
+    var hitTarget: CGFloat {
+        get { self[HitTargetKey.self] }
+        set { self[HitTargetKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// iOS draws a part-height drawer at about 96 percent, which turns 44 points
+    /// into 42.4. Buttons in one are laid out at 46 to still be 44 under a finger.
+    func drawerHitTargets() -> some View {
+        environment(\.hitTarget, JovieTokens.minimumHitTarget + 2)
     }
 }

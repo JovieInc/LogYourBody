@@ -212,6 +212,7 @@ struct SetupActionBar: View {
 
 struct SetupQuietButton: View {
     let action: SetupAction
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         Button(action: action.action) {
@@ -220,7 +221,8 @@ struct SetupQuietButton: View {
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .jovieTouchTarget()
+                .frame(minWidth: hitTarget, minHeight: hitTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!action.isEnabled)
