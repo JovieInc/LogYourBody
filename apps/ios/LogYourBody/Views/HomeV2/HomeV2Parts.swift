@@ -59,13 +59,14 @@ struct HomeV2HeaderIconButton: View {
     let label: String
     let identifier: String
     let action: () -> Void
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: HomeV2Tokens.Header.glyph, weight: .regular))
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
+                .frame(width: hitTarget, height: hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -209,6 +210,7 @@ struct HomeV2SmallButton: View {
     var isEnabled = true
     let identifier: String
     let action: () -> Void
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         Button(action: action) {
@@ -224,7 +226,7 @@ struct HomeV2SmallButton: View {
                 .padding(.horizontal, size == .regular ? HomeV2Tokens.Space.compact + 4 : HomeV2Tokens.Space.compact)
                 .frame(minHeight: size.height)
                 .background(fill, in: Capsule())
-                .frame(minHeight: JovieTokens.minimumHitTarget)
+                .frame(minHeight: hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -280,6 +282,7 @@ struct HomeV2Tabs<ID: Hashable>: View {
     @Binding var selection: ID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pill
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -332,7 +335,7 @@ struct HomeV2Tabs<ID: Hashable>: View {
                             .matchedGeometryEffect(id: "pill", in: pill)
                     }
                 }
-                .frame(minHeight: JovieTokens.minimumHitTarget)
+                .frame(minHeight: hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
