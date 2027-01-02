@@ -12,31 +12,22 @@ SETTLE_LIMIT_SECONDS=60
 
 # name|simulator device type|expected pixels
 DEVICES=(
-  "iphone-6.9|iPhone 17 Pro Max|1320x2868"
   "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
 )
 
 # name|launch arguments
 SCREENS=(
-  "cold-launch|"
-  "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
-  "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
-  "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
-  "daily-reminder|-lybUITestDailyReminderPromptFixture"
-  "paywall-plans|-lybUITestPaywallPlansFixture"
-  "paywall-unavailable|-lybUITestPaywallFixture"
-  "onboarding-start|-lybUITestBodyScoreOnboardingFixture"
-  "sign-in|-lybUITestSignedOutFixture"
+  "today-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
 )
 
 # UI test|screenshots it attaches
 WALKS=(
-  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
-  "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
-  "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
-  "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
-  "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
+  "IPadColumnUITests/testTodayKeepsItsColumn|today-upright today-sideways"
+  "IPadColumnUITests/testProgressKeepsItsColumn|progress-upright progress-sideways"
+  "IPadColumnUITests/testYourPageKeepsItsColumn|your-page-upright your-page-sideways"
+  "IPadColumnUITests/testAskKeepsItsColumn|ask-upright ask-sideways"
+  "IPadColumnUITests/testCheckInKeepsItsColumn|check-in-upright check-in-sideways"
+  "IPadColumnUITests/testSignInKeepsItsColumn|sign-in-upright sign-in-sideways"
 )
 
 mkdir -p "$OUT_DIR"
@@ -62,7 +53,7 @@ fail() { echo "::error::$1" >&2; FAILURES=$((FAILURES + 1)); }
 record() { # screen, device type, file, expected pixels, fixture
   local pixels hash
   pixels="$(sips -g pixelWidth -g pixelHeight "$3" | awk '/pixel/ {print $2}' | paste -sd x -)"
-  [[ "$pixels" == "$4" ]] || fail "$3 is $pixels, expected $4"
+  [[ "$pixels" == "$4" || "$pixels" == "${4#*x}x${4%x*}" ]] || fail "$3 is $pixels, expected $4"
   hash="$(shasum -a 256 "$3" | cut -d' ' -f1)"
   # A fixture that did not open its screen repeats another one. A healthy cold launch repeats sign-in.
   [[ "$1" == sign-in ]] || ! grep -q "$hash" "$OUT_DIR/index.tsv" || fail "$1 on $2 repeats another screen"

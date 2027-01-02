@@ -6,7 +6,7 @@ import XCTest
 
 /// On a wide iPad every main screen keeps to a centered column, upright and sideways.
 final class IPadColumnUITests: XCTestCase {
-    private let home = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"]
+    private let home = ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybCaptureReadings"]
     private let page: CGFloat = 600
     private let form: CGFloat = 480
 
