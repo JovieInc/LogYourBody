@@ -142,11 +142,23 @@ final class HomeV2TodayBuilderTests: XCTestCase {
         XCTAssertEqual(Set(clash.options.map(\.source)), ["Smart scale", "Typed by you"])
     }
 
-    func testNothingInThirtyDaysIsBrandNew() {
+    func testNothingInThirtyDaysIsStaleNotBrandNew() {
         let content = build([sample("ancient", day: -400, kilograms: 82.1)])
-        XCTAssertTrue(content.isBrandNew)
-        XCTAssertTrue(content.rows.isEmpty)
+        XCTAssertEqual(content.occupancy, .stale)
+        XCTAssertFalse(content.isBrandNew)
+        XCTAssertEqual(content.headline?.lead, .weight)
+        XCTAssertTrue(content.chart.isEmpty, "One stale point never claims a 30-day trend")
         XCTAssertTrue(HomeV2TodayContent.empty.isBrandNew)
+        XCTAssertEqual(HomeV2TodayContent.empty.occupancy, .dayZero)
+    }
+
+    func testImportedOutOfRangeWeightStaysOnTodayForReview() {
+        let content = build([sample("tiny", day: 0, kilograms: 17.99)])
+        XCTAssertEqual(content.headline?.lead, .weight)
+        XCTAssertEqual(content.headline?.sentence, HomeV2WeightQuality.reviewMessage)
+        XCTAssertTrue(content.chart.isEmpty)
+        XCTAssertFalse(content.isBrandNew)
+        XCTAssertEqual(content.occupancy, .single)
     }
 
     func testProjectionNeedsAWeekOfReadings() {
@@ -164,10 +176,12 @@ final class HomeV2TodayBuilderTests: XCTestCase {
             metric("scale", owner: "me", kilograms: 83.0, bodyFat: nil, source: "healthkit")
         ]
         let samples = HomeV2TodaySample.samples(from: metrics, owner: "me", heightCm: 180, now: now, calendar: calendar)
-        XCTAssertEqual(samples.map(\.id), ["mine", "scale"])
+        XCTAssertEqual(samples.map(\.id), ["mine", "tiny", "scale"])
         XCTAssertEqual(samples.first?.source, "Typed by you")
         XCTAssertEqual(samples.first?.isManual, true)
         XCTAssertNotNil(samples.first?.ffmi)
+        XCTAssertTrue(samples[1].needsReview)
+        XCTAssertEqual(samples[1].kilograms, 17.99)
         XCTAssertEqual(samples.last?.source, "Apple Health")
     }
 

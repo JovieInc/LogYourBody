@@ -641,7 +641,7 @@ struct FixtureChatService: ChatServicing {
                     continuation.yield(
                         .failure(
                             code: "provider_error",
-                            message: "Ask is down right now. Your message is saved, so try again in a few minutes.",
+                            message: "Ask is unavailable. Your message is saved. Retry when you’re ready.",
                             retryable: true
                         )
                     )

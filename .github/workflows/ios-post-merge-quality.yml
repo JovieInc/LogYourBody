@@ -57,6 +57,10 @@ jobs:
     name: Launch Quality
     needs: scope
     if: needs.scope.outputs.ios == 'true'
+    # First-attempt red must not keep the parent run red when retry is green.
+    # GitHub concludes the workflow from any failed job; without this, Report
+    # can pass (LYB-390) while Summer still files unknown-job (LYB-434).
+    continue-on-error: true
     permissions:
       actions: write
       contents: read
@@ -128,3 +132,11 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .github/scripts/post-merge-quality-report.sh
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Report
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-post-merge-quality.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: bash .github/scripts/annotate-failed-job.sh

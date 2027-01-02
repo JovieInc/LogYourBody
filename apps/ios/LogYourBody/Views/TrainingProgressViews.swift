@@ -378,3 +378,110 @@ struct TrainingVariantSetupView: View {
         .accessibilityIdentifier("training_variant_setup_\(variantId)")
     }
 }
+
+struct TrainingBenchmarkEntry: View {
+    let draft: TrainingSessionDraft
+    let store: TrainingBenchmarkStore
+    let busy: Bool
+    let history: [TrainingProgress.SessionHistory]
+    let authorize: () -> Bool
+    @State private var presented = false
+
+    var body: some View {
+        Button {
+            if !busy && draft.ownsSession && authorize() { presented = true }
+        } label: {
+            Label("Compare with RP", systemImage: "rectangle.split.2x1")
+                .frame(minHeight: JovieTokens.minimumHitTarget)
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("training_compare_rp")
+        .sheet(isPresented: $presented) {
+            if draft.ownsSession {
+                TrainingBenchmarkView(
+                    draft: draft, store: store, history: history,
+                    canSave: { !busy && draft.ownsSession }
+                )
+            }
+        }
+    }
+}
+
+struct TrainingBenchmarkEditor: View {
+    @Binding var input: TrainingBenchmarkInput
+    let exercises: [TrainingExercisePrescription]
+    let pounds: Bool
+
+    var body: some View {
+        DisclosureGroup {
+            TextField("RP movement", text: $input.name)
+            Picker("LYB movement", selection: $input.exerciseId) {
+                Text("Unmatched").tag("")
+                ForEach(exercises) { exercise in Text(exercise.name).tag(exercise.id) }
+            }
+            Stepper("\(input.sets) working sets", value: $input.sets, in: 1...20)
+            TextField("First-set reps", text: $input.reps).keyboardType(.numberPad)
+            TextField("Target RIR", text: $input.rir).keyboardType(.numberPad)
+            Toggle("Bodyweight only", isOn: $input.bodyweight)
+            if !input.bodyweight {
+                TextField(pounds ? "Load in lb" : "Load in kg", text: $input.load).keyboardType(.decimalPad)
+                Text("Use the same basis in both apps, including per-hand loads.").font(.footnote)
+            }
+            if !input.exerciseId.isEmpty {
+                Toggle("Same history, setup, warm-up, prior work and range of motion", isOn: $input.conditionsConfirmed)
+                    .font(.footnote)
+            }
+        } label: {
+            VStack(alignment: .leading) {
+                Text(input.name.isEmpty ? "New movement" : input.name)
+                Text("\(input.sets) sets · \(input.exerciseId.isEmpty ? "Unmatched" : "Paired")")
+                if !input.range.isEmpty { Text("Opening range · \(input.range) reps") }
+            }
+            .font(.subheadline)
+        }
+        .onChange(of: input.exerciseId) { _, _ in input.conditionsConfirmed = false }
+    }
+}
+
+struct TrainingBenchmarkResults: View {
+    let review: TrainingBenchmarkReview
+
+    var body: some View {
+        Section {
+            Text("\(review.report.paired) of \(review.report.planned) RP set slots have an LYB record")
+            Text("\(review.report.logged) saved in LYB · \(review.report.other) outside paired slots")
+                .font(.footnote)
+            ForEach(review.report.rows) { row in
+                VStack(alignment: .leading, spacing: JovieTokens.tightGap) {
+                    Text(row.target.name).font(.headline)
+                    Text(TrainingBenchmarkReview.describe(row.target))
+                    if let original = row.original {
+                        Text("LYB · \(original.name) · \(TrainingBenchmarkReview.describe(original))")
+                        if let latest = row.latest {
+                            if latest != original { Text("Revised · \(TrainingBenchmarkReview.describe(latest))") }
+                        } else { Text("No longer in the current workout") }
+                        if let first = row.first {
+                            Text("First · \(first.reps) reps · \(TrainingBenchmarkReview.loadLabel(first.loadKg)) · " +
+                                "\(first.rir) RIR")
+                        }
+                        Text("\(row.logged) saved sets · \(row.totalReps) total reps")
+                        if row.comparable, let result = row.first, let target = row.target.reps {
+                            Text("First set minus target · RP \(result.reps - target) · LYB \(result.reps - original.reps)")
+                        } else {
+                            Text("First set unverified or conditions differ").foregroundStyle(.secondary)
+                        }
+                    } else { Text("No LYB match") }
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+            ForEach(review.report.unmatched) { lift in
+                Text("LYB only · \(lift.name) · \(TrainingBenchmarkReview.describe(lift))").font(.footnote)
+            }
+            Text("These are targets. Check RP for actual completed sets. Never repeat a set to fill a gap.")
+                .font(.footnote).foregroundStyle(.secondary)
+        } header: {
+            Text("\(review.title) · \(review.createdAt.formatted(date: .abbreviated, time: .shortened))")
+        }
+    }
+}

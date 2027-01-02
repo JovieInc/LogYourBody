@@ -9175,5 +9175,77 @@
     },
     "level": "codebase",
     "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "today-occupancy-history-is-not-day-zero",
+    "source": "https://github.com/JovieInc/LogYourBody/actions/runs/50671285107",
+    "correction": "LYB-420: Today treated history outside the 30-day chart as a first check-in and stacked competing photo CTAs. Returning users must keep a dated last reading; day zero is empty history only.",
+    "mechanization": "HomeV2TodayPolicy.occupancy classifies dayZero/stale/nothingToday/single/populated from history, recent, and today counts. isBrandNew is occupancy == dayZero. One weekly photo invitation excludes the empty-library add. Required HomeV2TodayPolicyTests and HomeV2TodayBuilderTests fail if stale history is brand-new or both photo invitations show.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "Today occupancy is a pure policy. History outside the chart window is stale, never day zero, so the first-check-in page cannot appear for a returning account."
+      }
+    },
+    "guard": {
+      "path": "apps/ios/LogYourBodyTests/HomeV2TodayPolicyTests.swift",
+      "anchor": "testOccupancyNeverTreatsHistoryOutsideTheChartAsDayZero"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "checkin-weight-first-imported-range-stacked-calendar",
+    "source": "https://github.com/JovieInc/LogYourBody/actions/runs/50671285107",
+    "correction": "LYB-421: Today's Log check-in opened on Body Fat, accessibility calendars ellipsized weekday cells, and imported 17.99 kg weights were dropped instead of kept for review.",
+    "mechanization": "CheckInTab.todayLogCheckIn is weight. Out-of-range imported kilograms stay in HomeV2TodaySample.samples with needsReview. Accessibility Dynamic Type stacks the month as full dates. Required CheckInPolicyTests and HomeV2TodayBuilderTests cover weight-first, stacked calendar, and 17.99 kg review.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "Tab default, sample filtering, and calendar layout are deterministic product rules. Tests pin weight-first, stacked accessibility calendar, and unchanged imported kilograms."
+      }
+    },
+    "guard": {
+      "path": "apps/ios/LogYourBodyTests/CheckInPolicyTests.swift",
+      "anchor": "testTodayLogCheckInStartsOnWeight"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "onboarding-required-progress-excludes-skippable-photo",
+    "source": "https://github.com/JovieInc/LogYourBody/actions/runs/49755420125",
+    "correction": "LYB-418: Finish setup showed 80% on Profile because skippable first photo counted as remaining required work. Transient Keychain reads must not discard a stored session.",
+    "mechanization": "progressMilestonePlan always omits photo. Profile is 100% of required progress; optional photo stays complete. AuthManager.initialize logs KeychainError and does not delete. Required OnboardingStepEntryPolicyTests and AuthConfigurationValidationTests pin both.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "Required onboarding progress is a pure milestone plan. Excluding the skippable photo from the denominator makes Profile complete by construction. initialize's catch path does not call logout or keychain delete."
+      }
+    },
+    "guard": {
+      "path": "apps/ios/LogYourBodyTests/OnboardingStepEntryPolicyTests.swift",
+      "anchor": "testRequiredProgressCompletesAtProfileWhenPhotoIsSkippable"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
+  },
+  {
+    "fingerprint": "onboarding-workstream-no-parallel-flow",
+    "source": "https://github.com/JovieInc/LogYourBody/pull/1209",
+    "correction": "LYB-106: Keep the existing onboarding workstream. Do not add a parallel first-run implementation. Remaining SIWA, HealthKit, and Files certification needs a real device.",
+    "mechanization": "Required progress still uses OnboardingFlowViewModel milestones. The skippable photo is not a second flow. testRequiredProgressCompletesAtProfileWhenPhotoIsSkippable fails if photo re-enters the required denominator. Real-device Sign in with Apple, Health, and Files remain uncertified here.",
+    "classification": {
+      "codebase": {
+        "feasible": true,
+        "rationale": "The existing view model owns first-run progress. Keeping photo out of required milestones prevents a second completion path without adding a parallel onboarding implementation."
+      }
+    },
+    "guard": {
+      "path": "apps/ios/LogYourBodyTests/OnboardingStepEntryPolicyTests.swift",
+      "anchor": "Optional photo does not reopen remaining required work"
+    },
+    "level": "codebase",
+    "ruleId": "code-prevention"
   }
 ]

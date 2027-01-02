@@ -52,7 +52,9 @@ test('runs on main pushes, latest SHA only, retrying once before reporting', () 
     assert.match(job, /mac-first: true/, name);
   }
   assert.match(jobBlock('quality'), /if: needs\.scope\.outputs\.ios == 'true'/);
+  assert.match(jobBlock('quality'), /continue-on-error: true/);
   assert.match(jobBlock('retry'), /if: \$\{\{ !cancelled\(\) && needs\.quality\.result == 'failure' \}\}/);
+  assert.doesNotMatch(jobBlock('retry'), /continue-on-error:/);
 
   const supersede = jobBlock('supersede');
   assert.match(supersede, /needs: \[scope, quality, retry\]/);
@@ -77,6 +79,8 @@ test('runs on main pushes, latest SHA only, retrying once before reporting', () 
   assert.match(report, /QUALITY_RESULT: \$\{\{ needs\.quality\.result \}\}/);
   assert.match(report, /RETRY_RESULT: \$\{\{ needs\.retry\.result \}\}/);
   assert.match(report, /run: bash \.github\/scripts\/post-merge-quality-report\.sh/);
+  assert.match(report, /if: failure\(\)/);
+  assert.match(report, /bash \.github\/scripts\/annotate-failed-job\.sh/);
   assert.doesNotMatch(report, /CHECK_SUPERSEDED/);
 });
 

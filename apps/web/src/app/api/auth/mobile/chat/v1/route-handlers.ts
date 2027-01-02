@@ -1,4 +1,4 @@
-import { providerDiagnostics } from './provider-diagnostics';
+import { providerDiagnostics, providerFailurePresentation } from './provider-diagnostics';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { JovieUserInfo } from '@/lib/auth/jovie-oauth';
@@ -393,12 +393,14 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                 : cancelled
                   ? 'client_cancelled'
                   : 'provider_error';
-            reportStreamOutcome(
-              failureCode,
+            const diagnostics =
               failureCode === 'provider_error'
                 ? providerDiagnostics(error, dependencies.modelName, started)
-                : undefined,
-            );
+                : undefined;
+            reportStreamOutcome(failureCode, diagnostics);
+            const presentation = diagnostics
+              ? providerFailurePresentation(diagnostics)
+              : { retryable: true, message: 'The answer could not be completed.' };
             const writeFailure = failTurnOnce(
               failureCode === 'client_cancelled' ? 'cancelled' : 'failed',
               failureCode,
@@ -411,9 +413,9 @@ export function createChatRouteHandlers(dependencies: ChatRouteDependencies) {
                   // beginTurn has committed the user message before streaming starts.
                   message:
                     failureCode === 'provider_error'
-                      ? 'Ask is down right now. Your message is saved, so try again in a few minutes.'
+                      ? presentation.message
                       : 'The answer could not be completed.',
-                  retryable: true,
+                  retryable: failureCode === 'provider_error' ? presentation.retryable : true,
                 }),
               );
             }

@@ -93,20 +93,39 @@ async function assertMetadata(metadata: Metadata, route: string) {
 }
 
 describe('public route metadata contract (LYB-223)', () => {
-  it.each(['/', '/security', '/blog/progress?source=search'])(
-    'permanently redirects the apex while preserving %s',
+  it.each([
+    '/',
+    '/security',
+    '/blog/progress?source=search',
+    '/consumer-health-data?utm_source=redirect-check',
+  ])('permanently redirects the apex while preserving %s', async (route) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://${logYourBody.identity.domain}${route}`,
+      nextConfig,
+    });
+    expect(response.status).toBe(308);
+    expect(getRedirectUrl(response)).toBe(`${logYourBody.links.home}${route}`);
+    expect(new URL(getRedirectUrl(response) ?? '').hostname).toBe('www.logyourbody.com');
+    const servingResponse = await unstable_getResponseFromNextConfig({
+      url: `${logYourBody.links.home}${route}`,
+      nextConfig,
+    });
+    expect(getRedirectUrl(servingResponse)).toBeNull();
+  });
+
+  it.each(['/.well-known/apple-app-site-association', '/apple-app-site-association'])(
+    'serves %s on the apex without a host redirect',
     async (route) => {
-      const response = await unstable_getResponseFromNextConfig({
+      const apexResponse = await unstable_getResponseFromNextConfig({
         url: `https://${logYourBody.identity.domain}${route}`,
         nextConfig,
       });
-      expect(response.status).toBe(308);
-      expect(getRedirectUrl(response)).toBe(`${logYourBody.links.home}${route}`);
-      const servingResponse = await unstable_getResponseFromNextConfig({
+      expect(getRedirectUrl(apexResponse)).toBeNull();
+      const wwwResponse = await unstable_getResponseFromNextConfig({
         url: `${logYourBody.links.home}${route}`,
         nextConfig,
       });
-      expect(getRedirectUrl(servingResponse)).toBeNull();
+      expect(getRedirectUrl(wwwResponse)).toBeNull();
     },
   );
 

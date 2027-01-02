@@ -2,8 +2,12 @@ import type { NextConfig } from 'next';
 import bundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs/config';
 import { version } from './package.json';
-import { logYourBody } from '@jovieinc/product-registry';
 import { cspReportOnlyDirectives } from './src/lib/generated/csp.generated';
+import {
+  apexHostPattern,
+  apexPublicRedirectSource,
+  canonicalOrigin,
+} from './src/lib/canonical-host';
 
 // Bundle analyzer configuration
 const withBundleAnalyzer = bundleAnalyzer({
@@ -71,12 +75,12 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        // The Vercel domain redirect answers the apex with 307 before this app
-        // runs. When a request does reach Next, send that host to www with 308.
-        // Dots are escaped because `has` host values are regexes.
-        source: '/:path*',
-        has: [{ type: 'host', value: logYourBody.identity.domain.replace(/\./g, '\\.') }],
-        destination: `${logYourBody.links.home}/:path*`,
+        // Path-aware 308 so ordinary apex traffic canonicalizes to www, while
+        // Universal Links association files stay on the requested host (LYB-385).
+        // The Vercel project domain redirect can still answer first with 307.
+        source: apexPublicRedirectSource,
+        has: [{ type: 'host', value: apexHostPattern }],
+        destination: `${canonicalOrigin}/:path*`,
         permanent: true,
       },
     ];

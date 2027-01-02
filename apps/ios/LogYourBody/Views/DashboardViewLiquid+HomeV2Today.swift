@@ -119,7 +119,7 @@ extension DashboardViewLiquid {
             },
             onViewMetric: { openHomeV2Progress(metric: $0) },
             onOpenDay: { openHomeV2Context(on: $0) },
-            onLogCheckIn: { presentHomeV2LogSheet(initialTab: 1) },
+            onLogCheckIn: { presentHomeV2LogSheet(initialTab: CheckInTab.todayLogCheckIn.rawValue) },
             onLogWeight: { presentHomeV2LogSheet(initialTab: 0) },
             onAddBodyFat: { presentHomeV2LogSheet(initialTab: 1) },
             onConnectHealth: { Task { _ = await HealthKitManager.shared.requestAuthorization() } },

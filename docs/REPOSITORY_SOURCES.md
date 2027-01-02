@@ -16,19 +16,19 @@ Repository: `JovieInc/LogYourBody`
 A changed fingerprint requires review of its related documentation; it does not prove prose is accurate.
 
 - `.github/workflows/advisory-ai-review.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e92850748e44b4e1b7b8f966dad0ee036ecf455c453a2c4837329bbf104e0f97`)
-- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `16914382420b398bfe6a5ebfb40884b8aae64b66ded4bb38b2b46c006c050f11`)
+- `.github/workflows/ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `bd4b39a07164238b4f1c6f32efe5649aa557e7984f68e85efcadb6764856dbc5`)
 - `.github/workflows/codeql-analysis.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e37420a26b4176ca77a7f67e4b67223b1bfa104727a9fb1af5c0ffc0dde76b73`)
 - `.github/workflows/codex-auto-fix-ci.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `3e943ed690246c6dd743d840f05a79e219103e6c4fac9e9495db2985b412c48d`)
 - `.github/workflows/dependabot-auto-merge.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `86c9b97d1058a55f4e972f97dbeb88fe579a904b1f763df28b2a8af948e67022`)
 - `.github/workflows/deploy.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `e0bb808dbf7af075758496e127915b978f7927d73d168c6df71bb9b4d284e56a`)
-- `.github/workflows/ios-app-store-approved-release.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `23eb9e1bc0b2b2cc62bc426403226c5471b12de6c0a645177cc27d4706aeedbd`)
+- `.github/workflows/ios-app-store-approved-release.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `d09d894df0f7fc8dd8f259537e0a3495aca6d4a0a833b09c4344e04c50449883`)
 - `.github/workflows/ios-release-loop.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `763aaeb7df1fcee734539387162bb7a1eb6d97d60045fdd4788fbf287cb0fecf`)
-- `.github/workflows/ios-testflight-deploy.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `bf3cd24d39d6ff980d4bbc77b5ac72c1aa00aaeb7e92065e7bd467397ac1ac51`)
+- `.github/workflows/ios-testflight-deploy.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `b8e645cba09d9ce9d5da4c51bd88c4844e0aa47f11b40f526ad5e425118323d3`)
 - `.github/workflows/native-merge-queue.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `caa264a6f9413fe7f7b36645727a7807fd2443bdb59f93b0589dbf7b4664b416`)
 - `.github/workflows/regenerate-certificates.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `f57d135a6836754df72baa54086987533fe1cf6abf70ac2127be28f2befbf033`)
-- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `eb1be35a2dfb973519080c0ae75e616d122c0d00f004eaf833f16613f3582cce`)
+- `.github/workflows/security-scan.yml` — Local manifest or workflow; review related instructions when changed (SHA-256 `2bff3baddcc2ae52173a4acf3305962b4b7bff36e32d3d879feeb8e415a1e412`)
 - `.nvmrc` — Local manifest or workflow; review related instructions when changed (SHA-256 `08062faf0d7a2d22f5d7933c50e975dd1527034275597be7c1b3b9fd2b9d079a`)
-- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `8fdc442d06d182ccdf7b4235891ccc0acce76a0ea7df0898e07a4c621edbdb44`)
+- `apps/web/package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `ef1d8c0651ab37a81fc9e0e378292ad08cb063251bf720dfcf6aa9d82fa02262`)
 
 ### `apps/web/package.json`: engines
 
@@ -72,42 +72,42 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "@ai-sdk/elevenlabs": "^3.0.101",
-  "@ai-sdk/gateway": "^4.0.176",
+  "@ai-sdk/elevenlabs": "^3.0.104",
+  "@ai-sdk/gateway": "^4.0.181",
   "@headlessui/react": "^2.2.10",
-  "@hookform/resolvers": "^7.0.24",
+  "@hookform/resolvers": "^7.0.29",
   "@jovie/campaign": "workspace:*",
   "@jovie/ui": "workspace:*",
   "@jovieinc/product-registry": "workspace:*",
-  "@neondatabase/serverless": "1.0.2",
-  "@radix-ui/react-accordion": "^1.3.6",
-  "@radix-ui/react-alert-dialog": "^1.2.6",
-  "@radix-ui/react-aspect-ratio": "^1.2.4",
-  "@radix-ui/react-avatar": "^1.3.5",
+  "@neondatabase/serverless": "1.2.2",
+  "@radix-ui/react-accordion": "^1.3.8",
+  "@radix-ui/react-alert-dialog": "^1.2.8",
+  "@radix-ui/react-aspect-ratio": "^1.2.6",
+  "@radix-ui/react-avatar": "^1.3.7",
   "@radix-ui/react-checkbox": "^1.3.11",
-  "@radix-ui/react-collapsible": "^1.2.6",
+  "@radix-ui/react-collapsible": "^1.2.8",
   "@radix-ui/react-context-menu": "^2.3.8",
   "@radix-ui/react-dialog": "^1.1.23",
   "@radix-ui/react-dropdown-menu": "^2.1.24",
   "@radix-ui/react-hover-card": "^1.1.24",
-  "@radix-ui/react-label": "^2.1.21",
-  "@radix-ui/react-menubar": "^1.2.4",
-  "@radix-ui/react-navigation-menu": "^1.4.6",
+  "@radix-ui/react-label": "^2.1.23",
+  "@radix-ui/react-menubar": "^1.3.3",
+  "@radix-ui/react-navigation-menu": "^1.4.8",
   "@radix-ui/react-popover": "^1.1.23",
-  "@radix-ui/react-progress": "^1.2.5",
-  "@radix-ui/react-radio-group": "^1.5.6",
-  "@radix-ui/react-scroll-area": "^1.4.5",
+  "@radix-ui/react-progress": "^1.2.7",
+  "@radix-ui/react-radio-group": "^1.5.8",
+  "@radix-ui/react-scroll-area": "^1.4.7",
   "@radix-ui/react-select": "^2.3.8",
-  "@radix-ui/react-separator": "^1.2.4",
-  "@radix-ui/react-slider": "^1.6.4",
-  "@radix-ui/react-slot": "^1.5.4",
-  "@radix-ui/react-switch": "^1.4.6",
-  "@radix-ui/react-tabs": "^1.2.6",
-  "@radix-ui/react-toast": "^1.3.6",
-  "@radix-ui/react-toggle": "^1.2.5",
-  "@radix-ui/react-toggle-group": "^1.2.6",
+  "@radix-ui/react-separator": "^1.2.6",
+  "@radix-ui/react-slider": "^1.7.3",
+  "@radix-ui/react-slot": "^1.5.6",
+  "@radix-ui/react-switch": "^1.4.8",
+  "@radix-ui/react-tabs": "^1.2.8",
+  "@radix-ui/react-toast": "^1.3.8",
+  "@radix-ui/react-toggle": "^1.2.7",
+  "@radix-ui/react-toggle-group": "^1.2.8",
   "@radix-ui/react-tooltip": "^1.4.1",
-  "@radix-ui/react-visually-hidden": "^1.2.17",
+  "@radix-ui/react-visually-hidden": "^1.2.19",
   "@sentry/nextjs": "^11.9.0",
   "@statsig/js-client": "^3.33.9",
   "@statsig/statsig-node-core": "0.24.2",
@@ -117,7 +117,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "@types/react-syntax-highlighter": "^15.5.13",
   "@vercel/analytics": "^2.0.1",
   "@vercel/speed-insights": "^2.0.0",
-  "ai": "^7.1.14",
+  "ai": "^7.1.21",
   "class-variance-authority": "^0.7.1",
   "clsx": "^2.1.1",
   "cmdk": "^1.1.1",
@@ -191,7 +191,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 }
 ```
 
-- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `c266549a1398eddd976ce975ef6cab72914ff592d5dca88e7956024fa2fe586b`)
+- `package.json` — Local manifest or workflow; review related instructions when changed (SHA-256 `a67c482b8e28c1264d0cd83b6a64bd04475a748ef0d20021e06dccc8b4ac9f1b`)
 
 ### `package.json`: packageManager
 
@@ -260,7 +260,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 
 ```json
 {
-  "ai": "^7.1.14",
+  "ai": "^7.1.21",
   "eve": "0.27.13",
   "zod": "^4.6.7"
 }
@@ -281,7 +281,7 @@ A changed fingerprint requires review of its related documentation; it does not 
   "eslint-plugin-react": "^7.37.5",
   "eslint-plugin-react-hooks": "^5.2.0",
   "husky": "^9.1.7",
-  "lint-staged": "^17.6.2",
+  "lint-staged": "^17.7.1",
   "prettier": "^3.10.3",
   "prettier-plugin-tailwindcss": "^0.8.1",
   "rollup": "^4.71.1",
@@ -389,7 +389,7 @@ A changed fingerprint requires review of its related documentation; it does not 
 ```
 
 - `pnpm-workspace.yaml` — Local manifest or workflow; review related instructions when changed (SHA-256 `608ef15b78f4a82a9a13eb7af100e1d4f4b358cd81973f6d0e0bf3ba816c1ae3`)
-- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `abe2f8a72740ed3597399fca461e80a699c8013c418f71cf5c283cfd61ff4c10`)
+- `pnpm-lock.yaml` — Resolved workspace dependencies; regenerate after dependency updates (SHA-256 `0bd0a6b7947ea37d1701429cf3276c5cf05296e212613c77eb25f563478743b9`)
 - `.github/workflows/repository-docs-shadow.yml` — Nonblocking parity qualification (SHA-256 `2b9ccbfcdef4df6d31e17ec1dbad5fffe82c01263af0c08b8b0481b31e7af48e`)
 - `apps/ios/LogYourBody.xcodeproj/project.pbxproj` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `401c2b57714b32aee8c55e6cc9d48e5ab79d7f9ed67ab5463017fdecc9da3c1d`)
 - `apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — Native iOS build or dependency manifest; review related instructions when changed (SHA-256 `7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138`)
