@@ -24,6 +24,12 @@ SCREENS=(
   "action-button-try|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button -lybUITestActionButtonBack"
   "offer-reminder|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-reminder"
   "reminder-on|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer reminder-on"
+  "offer-health|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-health"
+  "health-reading|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer reading-health"
+  "health-on|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-on"
+  "health-quiet|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-quiet"
+  "health-empty|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-empty"
+  "offer-action-button-largest|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-action-button -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL"
 )
 
 # UI test|screenshots it attaches
