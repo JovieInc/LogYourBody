@@ -38,6 +38,9 @@ enum CheckInTab: Int, CaseIterable, Identifiable {
     static func visible(includesGlp1: Bool) -> [CheckInTab] {
         includesGlp1 ? allCases : [.weight, .bodyFat, .photos]
     }
+
+    /// Today's Log check-in starts on Weight. Body fat is one tab away.
+    static let todayLogCheckIn: CheckInTab = .weight
 }
 
 /// What sits under the chart: the keypad, or a list that replaces it.

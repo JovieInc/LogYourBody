@@ -273,9 +273,9 @@ func progress(for step: Step) -> ProgressContext? {
     }
 
 var progressMilestonePlan: [ProgressMilestone] {
-        includesFirstPhotoStep
-            ? ProgressMilestone.allCases
-            : ProgressMilestone.allCases.filter { $0 != .photo }
+        // Photo is skippable. Required progress ends at Profile, so Finish setup
+        // is 100% there even when the optional photo step still follows.
+        ProgressMilestone.allCases.filter { $0 != .photo }
     }
 
 func progressMilestone(for step: Step) -> ProgressMilestone? {
@@ -291,7 +291,7 @@ func progressMilestone(for step: Step) -> ProgressMilestone? {
         case .emailCapture, .account, .profileDetails:
             return .profile
         case .firstPhoto:
-            return includesFirstPhotoStep ? .photo : nil
+            return includesFirstPhotoStep ? .profile : nil
         case .loading, .paywall:
             return nil
         }

@@ -231,4 +231,19 @@ final class OnboardingStepEntryPolicyTests: XCTestCase {
         }
         XCTAssertNil(HeightEntryPolicy.centimetersError(for: "250.4"), "Keep the existing legacy domain")
     }
+
+    func testRequiredProgressCompletesAtProfileWhenPhotoIsSkippable() throws {
+        let withPhoto = OnboardingFlowViewModel(includesFirstPhotoStep: true)
+        let profile = try XCTUnwrap(withPhoto.progress(for: .profileDetails))
+        XCTAssertEqual(profile.currentIndex, profile.totalCount)
+        XCTAssertEqual(profile.fractionComplete, 1)
+        XCTAssertEqual(profile.label, "Profile")
+        let photo = try XCTUnwrap(withPhoto.progress(for: .firstPhoto))
+        XCTAssertEqual(photo.fractionComplete, 1, "Optional photo does not reopen remaining required work")
+        XCTAssertEqual(photo.totalCount, profile.totalCount)
+
+        let withoutPhoto = OnboardingFlowViewModel(includesFirstPhotoStep: false)
+        XCTAssertEqual(withoutPhoto.progress(for: .profileDetails)?.fractionComplete, 1)
+        XCTAssertNil(withoutPhoto.progress(for: .firstPhoto))
+    }
 }

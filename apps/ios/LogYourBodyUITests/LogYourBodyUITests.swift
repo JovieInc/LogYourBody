@@ -3794,7 +3794,7 @@ final class LogYourBodyUITests: XCTestCase {
             app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8),
             "Log check-in opens the sheet"
         )
-        XCTAssertTrue(app.checkInTab("body_fat").isSelected, "Today's + opens the check-in on body fat")
+        XCTAssertTrue(app.checkInTab("weight").isSelected, "Today's + opens the check-in on weight")
         app.selectCheckInTab("weight")
         app.stepCheckInWeightUp()
         XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists, "The day sits in the header, out of the way")
