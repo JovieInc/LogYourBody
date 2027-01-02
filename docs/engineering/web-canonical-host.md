@@ -94,7 +94,7 @@ redirect directly to `www`, or a `www` that is not HTTP 200:
 node .github/scripts/lyb-uptime-probe.mjs --check
 ```
 
-`--check` never writes to Linear or Slack. If it passes, spot-check path and
+`--check` never writes to Linear or Summer. If it passes, spot-check path and
 query preservation with `curl -sI 'https://logyourbody.com/security?x=1'`.
 
 ## Sitemap and robots policy (LYB-224)
