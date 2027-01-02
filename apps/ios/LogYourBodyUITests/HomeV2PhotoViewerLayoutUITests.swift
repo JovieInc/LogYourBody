@@ -307,3 +307,102 @@ extension LogYourBodyUITests {
         attachScreenshot(named: "launch-quality-home-illustrative-torso", from: app)
     }
 }
+
+extension HomeV2PhotoViewerLayoutUITests {
+    func testPictureAddPhoto() {
+        let app = openAdd("camera")
+        sleep(3)
+        capture(app, named: "add-camera")
+        app.buttons["progress_photo_camera_settings"].tap()
+        sleep(1)
+        capture(app, named: "add-camera-settings")
+        app.buttons["progress_photo_camera_timer_Off"].tap()
+        app.descendants(matching: .any)["progress_photo_camera_last"].tap()
+        sleep(1)
+        app.buttons["progress_photo_camera_shutter"].tap()
+        XCTAssertTrue(app.buttons["progress_photo_review_save"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "add-review")
+        app.buttons["progress_photo_review_retake"].tap()
+        app.buttons["progress_photo_camera_library"].tap()
+        XCTAssertTrue(app.buttons["progress_photo_attach_submit_button"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "add-ready")
+        app.buttons["weekly_photo_date"].tap()
+        sleep(2)
+        capture(app, named: "add-day")
+        app.buttons["checkin_day_1"].tap()
+        sleep(1)
+        app.buttons["progress_photo_attach_submit_button"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 15))
+        sleep(2)
+        capture(app, named: "add-saved")
+    }
+
+    func testPictureSavedThenOutline() {
+        let app = openAdd("camera")
+        app.buttons["progress_photo_camera_shutter"].tap()
+        XCTAssertTrue(app.buttons["progress_photo_review_save"].waitForExistence(timeout: 8))
+        app.buttons["progress_photo_review_save"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 15))
+        sleep(2)
+        capture(app, named: "add-saved-today")
+        let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 15))
+        photo.tap()
+        XCTAssertTrue(app.buttons["personal_body_draw"].waitForExistence(timeout: 15))
+        sleep(1)
+        capture(app, named: "outline-offer")
+        app.buttons["personal_body_label_back"].tap()
+        app.buttons["personal_body_draw"].tap()
+        XCTAssertTrue(app.buttons["personal_body_got_it"].waitForExistence(timeout: 15))
+        sleep(1)
+        capture(app, named: "outline-stays-photo")
+    }
+
+    func testPictureSaving() {
+        let app = openAdd("saving")
+        app.buttons["progress_photo_camera_library"].tap()
+        app.buttons["progress_photo_attach_submit_button"].tap()
+        sleep(3)
+        capture(app, named: "add-saving")
+    }
+
+    func testPictureNotSaved() {
+        let app = openAdd("fails")
+        app.buttons["progress_photo_camera_library"].tap()
+        app.buttons["progress_photo_attach_submit_button"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_status"].waitForExistence(timeout: 10))
+        sleep(1)
+        capture(app, named: "add-not-saved")
+    }
+
+    func testPictureCameraOff() {
+        let app = openAdd("off")
+        XCTAssertTrue(app.buttons["progress_photo_camera_open_settings"].waitForExistence(timeout: 8))
+        sleep(1)
+        capture(app, named: "add-camera-off")
+    }
+
+    private func openAdd(_ part: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2PhotoFixture", "-lybUITestSuppressWhatsNew",
+            "-lybUITestDisableBiometricLock", "-lybUITestHomeV2SinglePhotoFixture", "-lybUITestAddPhoto", part
+        ]
+        app.launch()
+        let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 30))
+        photo.tap()
+        XCTAssertTrue(app.buttons["home_v2_viewer_tools"].waitForExistence(timeout: 8))
+        app.buttons["home_v2_viewer_tools"].tap()
+        let compare = app.buttons["home_v2_photo_tool_compare"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 8))
+        compare.tap()
+        let add = app.buttons["home_v2_photos_needed_add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        add.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForExistence(timeout: 10))
+        return app
+    }
+}
