@@ -18,26 +18,20 @@ DEVICES=(
 
 # name|launch arguments
 SCREENS=(
-  "cold-launch|"
-  "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
-  "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
-  "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
-  "daily-reminder|-lybUITestDailyReminderPromptFixture"
-  "paywall-plans|-lybUITestPaywallPlansFixture"
-  "paywall-unavailable|-lybUITestPaywallFixture"
-  "onboarding-start|-lybUITestBodyScoreOnboardingFixture"
-  "sign-in|-lybUITestSignedOutFixture"
+  "offer-action-button|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-action-button"
+  "offer-action-button-later|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button-later"
+  "action-button-steps|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button"
+  "action-button-try|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button -lybUITestActionButtonBack"
+  "offer-reminder|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-reminder"
+  "reminder-on|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer reminder-on"
 )
 
 # UI test|screenshots it attaches
 WALKS=(
-  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
-  "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
-  "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
-  "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
-  "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
+  "LogYourBodyUITests/testPictureReminder|reminder-page reminder-ios reminder-off your-page-rows notifications-off"
 )
+UNIT_TESTS=(HomeV2TodayOffersTests WeighInReliabilityTests NotificationManagerSchedulingTests BodyMetricAppIntentsTests
+  BodyMetricLoggingServiceTests DailyReminderPolicyTests HomeV2YouPolicyTests HomeV2TodayComposerTests)
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
@@ -108,6 +102,7 @@ for device in "${DEVICES[@]}"; do
   for walk in "${WALKS[@]}"; do
     selectors+=("-only-testing:LogYourBodyUITests/${walk%%|*}")
   done
+  for suite in "${UNIT_TESTS[@]}"; do selectors+=("-only-testing:LogYourBodyTests/$suite"); done
   results="$DERIVED_DATA/$device_name.xcresult"
   attachments="$DERIVED_DATA/$device_name-attachments"
   xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \

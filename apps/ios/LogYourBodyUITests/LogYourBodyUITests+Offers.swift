@@ -43,4 +43,36 @@ extension LogYourBodyUITests {
             "The saved line and its Undo come back"
         )
     }
+
+    func testPictureReminder() throws {
+        let app = XCUIApplication()
+        launch(app, with: [
+            "-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture", "-lybCaptureReadings",
+            "-lybUITestOffer", "ask-reminder"
+        ])
+        let accept = app.buttons["home_v2_offer_accept"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 45))
+        accept.tap()
+        let proceed = app.buttons["daily_reminder_enable_button"]
+        XCTAssertTrue(proceed.waitForExistence(timeout: 10))
+        attachScreenshot(named: "reminder-page", from: app)
+        proceed.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let refuse = springboard.alerts.buttons.element(boundBy: 0)
+        XCTAssertTrue(refuse.waitForExistence(timeout: 10))
+        let alert = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        alert.name = "reminder-ios"
+        alert.lifetime = .keepAlways
+        add(alert)
+        refuse.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home_v2_offer_words"].waitForExistence(timeout: 10))
+        attachScreenshot(named: "reminder-off", from: app)
+        app.openYouPage()
+        let toggle = app.switches["settings_daily_weigh_in_reminder_toggle"]
+        for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
+        attachScreenshot(named: "your-page-rows", from: app)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["notifications_off_settings"].waitForExistence(timeout: 10))
+        attachScreenshot(named: "notifications-off", from: app)
+    }
 }
