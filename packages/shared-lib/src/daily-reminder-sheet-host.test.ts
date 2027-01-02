@@ -50,7 +50,7 @@ function contextEditSheetHostProblem(source: string): string | null {
     .split('.navigationDestination(isPresented: $isHomeV2ContextPresented) {')[1]
     ?.split('.navigationDestination(isPresented: $isHomeV2EntriesPresented) {')[0];
   const visibleHost =
-    /^\s*homeV2ContextView\s*\.sheet\(item: \$homeV2EditingSession\) \{ session in\s*homeV2EditEntrySheet\(for: session\)/;
+    /^\s*homeV2ContextView\s*\.sheet\(item: \$homeV2EditingSession(?:, onDismiss: \w+)?\) \{ session in\s*homeV2EditEntrySheet\(for: session\)/;
   if (!context || !visibleHost.test(context)) {
     return 'Context must host its edit-entry sheet on the visible navigation destination';
   }
@@ -93,6 +93,11 @@ it('rejects the edit-entry presenter on the covered timeline root', () => {
 
 it('accepts one edit-entry presenter owned by Context and rejects duplicates', () => {
   expect(contextEditSheetHostProblem(contextHost)).toBeNull();
+  expect(
+    contextEditSheetHostProblem(
+      contextHost.replace('$homeV2EditingSession)', '$homeV2EditingSession, onDismiss: openNext)'),
+    ),
+  ).toBeNull();
   expect(contextEditSheetHostProblem(contextHost + contextHost)).toBe(
     'Context must have exactly one edit-entry sheet presenter',
   );
