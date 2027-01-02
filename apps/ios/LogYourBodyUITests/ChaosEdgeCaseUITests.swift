@@ -666,7 +666,8 @@ final class ChaosEdgeCaseUITests: XCTestCase {
         let question = app.staticTexts["Delete your account now?"]
         XCTAssertTrue(question.waitForExistence(timeout: 5), "One last check comes up, with a way out of it.")
         let cancel = app.buttons.matching(identifier: "delete_account_final_cancel").firstMatch
-        let fullSize = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in cancel.exists && cancel.frame.height >= 44 }, object: nil)
+        let isFullSize = NSPredicate { _, _ in cancel.exists && cancel.frame.height >= 44 }
+        let fullSize = XCTNSPredicateExpectation(predicate: isFullSize, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [fullSize], timeout: 5), .completed, "iOS grows the drawer as it opens")
         let frame = cancel.frame
         XCTAssertGreaterThanOrEqual(frame.width, 44, "Cancel width \(frame.width)")
