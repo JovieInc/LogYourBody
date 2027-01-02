@@ -334,7 +334,7 @@ extension HomeV2PhotoViewerLayoutUITests {
         app.buttons["checkin_day_1"].tap()
         sleep(1)
         app.buttons["progress_photo_attach_submit_button"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForNonExistence(timeout: 15))
         sleep(2)
         capture(app, named: "add-saved")
     }
@@ -344,7 +344,7 @@ extension HomeV2PhotoViewerLayoutUITests {
         app.buttons["progress_photo_camera_shutter"].tap()
         XCTAssertTrue(app.buttons["progress_photo_review_save"].waitForExistence(timeout: 8))
         app.buttons["progress_photo_review_save"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["progress_photo_attach_sheet"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["world_class_screen_addProgressPhoto"].waitForNonExistence(timeout: 15))
         sleep(2)
         capture(app, named: "add-saved-today")
         let photo = app.descendants(matching: .any)["home_v2_photo_stage"]
@@ -402,7 +402,7 @@ extension HomeV2PhotoViewerLayoutUITests {
         let add = app.buttons["home_v2_photos_needed_add"]
         XCTAssertTrue(add.waitForExistence(timeout: 8))
         add.tap()
-        let sheet = app.descendants(matching: .any)["progress_photo_attach_sheet"]
+        let sheet = app.descendants(matching: .any)["world_class_screen_addProgressPhoto"]
         if !sheet.waitForExistence(timeout: 10) {
             print("LYBTREE\n" + app.debugDescription)
             capture(app, named: "add-did-not-open")
