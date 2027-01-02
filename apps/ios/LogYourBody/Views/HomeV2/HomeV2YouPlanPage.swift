@@ -126,11 +126,12 @@ struct HomeV2YouPlanPage: View {
     private var plan: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let period = facts?.period { line(period) }
-            Text(facts?.name ?? HomeV2YouPolicy.planTitle(isSubscribed: true))
+            // The space at the end gives the last letter room: tight lettering cuts it off.
+            Text("\(facts?.name ?? HomeV2YouPolicy.planTitle(isSubscribed: true))\u{00A0}")
                 .font(HomeV2Tokens.Editor.display(
                     size: HomeV2Tokens.TypeSize.bigNumberBodyFat, weight: .semibold, relativeTo: .largeTitle
                 ))
-                .kerning(-HomeV2Tokens.TypeSize.bigNumberBodyFat * 0.05)
+                .kerning(-HomeV2Tokens.TypeSize.bigNumberBodyFat * 0.03)
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

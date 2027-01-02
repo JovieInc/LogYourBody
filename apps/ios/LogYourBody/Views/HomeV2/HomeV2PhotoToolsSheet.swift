@@ -53,6 +53,7 @@ struct HomeV2PhotoToolsSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(height)])
+        .drawerHitTargets()
         .presentationDragIndicator(.hidden)
         .presentationBackground(HomeV2Tokens.Colors.elevated)
         .preferredColorScheme(.dark)

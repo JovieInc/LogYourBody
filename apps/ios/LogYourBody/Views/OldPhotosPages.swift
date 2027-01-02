@@ -200,6 +200,7 @@ struct OldPhotosPickPage: View {
             LinearGradient(
                 colors: [HomeV2Tokens.Colors.canvas.opacity(0), HomeV2Tokens.Colors.canvas], startPoint: .top, endPoint: .bottom
             )
+            .padding(.top, -HomeV2Tokens.Space.dayZeroTop)
             .ignoresSafeArea()
             .allowsHitTesting(false)
         }

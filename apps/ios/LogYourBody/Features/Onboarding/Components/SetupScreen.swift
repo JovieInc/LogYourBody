@@ -99,6 +99,8 @@ struct SetupBackdrop: View {
 
     let picture: Picture
     var isMirrored = false
+    /// The shape sinks into the dark before the words at the bottom start.
+    var fadesUnderWords = false
 
     var body: some View {
         Color.clear
@@ -109,6 +111,17 @@ struct SetupBackdrop: View {
             }
             .clipped()
             .scaleEffect(x: isMirrored ? -1 : 1)
+            .overlay {
+                if fadesUnderWords {
+                    LinearGradient(
+                        stops: [
+                            .init(color: HomeV2Tokens.Colors.canvas.opacity(0), location: 0.5),
+                            .init(color: HomeV2Tokens.Colors.canvas, location: 0.76)
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                }
+            }
     }
 }
 
@@ -212,6 +225,7 @@ struct SetupActionBar: View {
 
 struct SetupQuietButton: View {
     let action: SetupAction
+    @Environment(\.hitTarget) private var hitTarget
 
     var body: some View {
         Button(action: action.action) {
@@ -220,7 +234,8 @@ struct SetupQuietButton: View {
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .jovieTouchTarget()
+                .frame(minWidth: hitTarget, minHeight: hitTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!action.isEnabled)

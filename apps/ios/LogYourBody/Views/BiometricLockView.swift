@@ -110,7 +110,7 @@ struct BiometricLockView: View {
 
     var body: some View {
         SetupScreen(screen: .biometricLock, contentAlignment: .bottomLeading) {
-            SetupBackdrop(picture: .formSide)
+            SetupBackdrop(picture: .formSide, fadesUnderWords: true)
         } content: {
             SetupHeadline(title: didFail ? BiometricLockCopy.failed : BiometricLockCopy.locked)
                 .padding(.horizontal, SetupLayout.headlineInset)

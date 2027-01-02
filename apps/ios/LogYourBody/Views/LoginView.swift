@@ -252,6 +252,7 @@ struct LoginView: View {
         }
         .padding(.horizontal, JovieTokens.screenInset)
         .padding(.bottom, JovieTokens.compactInset)
+        .readerWidth(.form)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .top)
         .background(alignment: .top) {
             UnevenRoundedRectangle(

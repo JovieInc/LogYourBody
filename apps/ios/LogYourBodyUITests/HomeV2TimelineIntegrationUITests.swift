@@ -438,7 +438,7 @@ final class HomeV2TimelineIntegrationUITests: XCTestCase {
         let add = metrics.buttons["home_v2_context_add_photo"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.tap()
-        let sheet = metrics.descendants(matching: .any)["progress_photo_attach_sheet"]
+        let sheet = metrics.descendants(matching: .any)["world_class_screen_addProgressPhoto"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 8))
         metrics.buttons["progress_photo_attach_cancel_button"].tap()
 

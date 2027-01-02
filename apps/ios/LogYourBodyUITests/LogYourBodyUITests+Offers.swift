@@ -43,4 +43,18 @@ extension LogYourBodyUITests {
             "The saved line and its Undo come back"
         )
     }
+    func testYourPageSwitchFlipsWhenItIsTapped() throws {
+        let app = XCUIApplication()
+        launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
+        app.openYouPage()
+        let toggle = app.switches["home_v2_you_remove_from_photos"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8))
+        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
+        let before = try XCTUnwrap(toggle.value as? String)
+        for expected in [before == "1" ? "0" : "1", before] {
+            toggle.tap()
+            let flipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: toggle)
+            XCTAssertEqual(XCTWaiter.wait(for: [flipped], timeout: 5), .completed, "A tap flips the switch")
+        }
+    }
 }

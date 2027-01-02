@@ -93,7 +93,7 @@ struct ImportsFixtureView: View {
             asset: PickedPhotoAsset(identifier: "made-up-\(index)"),
             date: Calendar.current.date(byAdding: .day, value: -index * 40, to: Date()) ?? Date(), confidence: 1,
             metadata: .init(location: nil, cameraType: .unknown, isScreenshot: false, hasBeenEdited: false),
-            isManuallyPicked: true,
+            isManuallyPicked: false,
             original: PickedOriginal(file: URL(fileURLWithPath: "/dev/null"), thumbnail: UIImage(named: "SetupFirstPhoto"))
         )
     }

@@ -50,7 +50,7 @@ struct HomeV2ActionButtonPage: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .readerWidth(.form)
+        .readerWidth()
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)

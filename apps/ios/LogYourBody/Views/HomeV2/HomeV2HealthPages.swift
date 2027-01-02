@@ -57,7 +57,7 @@ struct HomeV2HealthEmptyPage: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
-        .readerWidth(.form)
+        .readerWidth()
         .background { HomeV2WeaveBackdrop() }
         .preferredColorScheme(.dark)
         .onChange(of: scenePhase) { _, phase in

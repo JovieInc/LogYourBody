@@ -115,7 +115,7 @@ struct BulkPhotoImportView: View {
             )
         case .pick:
             OldPhotosPickPage(
-                title: OldPhotosCopy.title(found: scanner.scannedPhotos.count, all: candidates.count),
+                title: OldPhotosCopy.title(found: candidates.filter { !$0.isManuallyPicked }.count, all: candidates.count),
                 photos: candidates, chosen: $chosen, isBusy: isOpeningPicks,
                 onPickMore: { isPicking = true }, onAdd: { drawer = .confirm }
             )

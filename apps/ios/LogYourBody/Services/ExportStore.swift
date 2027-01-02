@@ -69,11 +69,12 @@ final class ExportStore {
     private let work: Work
 
     init(
-        counts: LoggedCounts? = nil, file: ExportFile? = nil,
+        counts: LoggedCounts? = nil, file: ExportFile? = nil, isMaking: Bool = false,
         work: @escaping Work = { try await ExportArchive.make(user: $0, includesPhotos: $1) }
     ) {
         self.counts = counts
         self.file = file
+        self.isMaking = isMaking
         self.work = work
     }
 
