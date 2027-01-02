@@ -64,4 +64,14 @@ final class HomeV2AskStatesTests: XCTestCase {
         ])
         XCTAssertEqual(questions.map(\.date), [asked])
     }
+
+    func testASlowPressOnThePlusLeavesTheMenuUpForATap() {
+        var selector = LoggingSelectorPrototypeState()
+
+        selector.beginDragSelection()
+        XCTAssertNil(selector.finishDragSelection(over: nil))
+        selector.keepOpenForTap()
+        XCTAssertEqual(selector.phase, .tapSelection)
+        XCTAssertEqual(selector.selectFromTap(.weight), .weight)
+    }
 }
