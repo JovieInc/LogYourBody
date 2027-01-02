@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { logYourBody } from '../../packages/product-registry/src/products/logyourbody.mjs';
 import { linearGraphql, LYB_TEAM_KEY } from './lib/linear-issue-intake.mjs';
+import {
+  buildUptimeFounderAlert,
+  deliverUptimeFounderAlert,
+} from './lib/lyb-fail-loud-alert.mjs';
 
 const www = new URL(logYourBody.links.home);
 const apex = new URL(`https://${logYourBody.identity.domain}/`);
@@ -167,39 +171,34 @@ function createLinearIntake(apiKey, fetchImpl) {
   };
 }
 
-async function notifyFailure(linear, issue, signal, webhook, fetchImpl) {
-  if (!webhook) throw new Error('uptime_slack_webhook_missing');
+async function notifyFailure(linear, issue, signal, failLoud, fetchImpl) {
   const setDelivery = (state) =>
     linear.update(issue.id, {
       description: issue.description.replace(receipt, `<!-- lyb-386-uptime: ${state} -->`),
     });
-  // Slack incoming webhooks have no idempotency key. Persist the claim before
-  // posting so an ambiguous timeout or a runner crash cannot double-page.
+  // Summer delivery has idempotent claims server-side; still persist before POST so
+  // an ambiguous timeout or a runner crash cannot double-page through Linear.
   await setDelivery('sending');
-  const response = await fetchImpl(webhook, {
-    method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(5_000),
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text: `LYB uptime: ${signal.hostname} (${signal.kind}). ${signal.detail}. ${issue.identifier} ${issue.url}`,
-      mrkdwn: false,
-      unfurl_links: false,
-      unfurl_media: false,
-    }),
-  }).catch(() => null);
-  if (response?.status === 200 && (await response.text().catch(() => '')) === 'ok') {
+  const alert = buildUptimeFounderAlert({
+    incidentId: issue.id,
+    signal,
+    issue,
+    occurredAt: new Date().toISOString(),
+    drill: failLoud.drill,
+  });
+  const result = await deliverUptimeFounderAlert(alert, { ...failLoud, fetchImpl });
+  if (result.ok) {
     await setDelivery('sent');
-    return;
+    return result;
   }
-  if (response && response.status >= 400 && response.status < 500 && response.status !== 408) {
+  if (result.reason?.startsWith('fail_loud_rejected_')) {
     await setDelivery('pending');
-    throw new Error(`uptime_slack_rejected_${response.status}`);
+    throw new Error(result.reason);
   }
-  throw new Error('uptime_slack_delivery_uncertain');
+  throw new Error(result.reason ?? 'fail_loud_delivery_uncertain');
 }
 
-async function reconcileIncident({ key, signal, state, linear, checkedAt, webhook, fetchImpl }) {
+async function reconcileIncident({ key, signal, state, linear, checkedAt, failLoud, fetchImpl }) {
   const { id, kind } = key;
   let issue = state.issues.get(id);
   let delivery = issue?.description?.match(receipt)?.[1];
@@ -211,10 +210,10 @@ async function reconcileIncident({ key, signal, state, linear, checkedAt, webhoo
       stateId: state.doneStateId,
       description: `${issue.description.replace(receipt, '<!-- lyb-386-uptime: recovered -->')}
 
-Recovered at ${checkedAt}. The hostname met its uptime contract. Slack delivery: ${delivery}.`,
+Recovered at ${checkedAt}. The hostname met its uptime contract. Fail-loud delivery: ${delivery}.`,
     });
     if (delivery !== 'sent')
-      throw new Error(`uptime_recovered_without_confirmed_slack_${delivery}`);
+      throw new Error(`uptime_recovered_without_confirmed_fail_loud_${delivery}`);
     return { action: 'recovered', id, issue: issue.identifier };
   }
   if (signal.kind !== kind) return null;
@@ -238,13 +237,13 @@ Recovered at ${checkedAt}. The hostname met its uptime contract. Slack delivery:
         });
     delivery = 'pending';
   }
-  if (delivery === 'sending') throw new Error('uptime_slack_delivery_uncertain');
+  if (delivery === 'sending') throw new Error('fail_loud_delivery_uncertain');
   if (delivery === 'sent') return { action: 'already-alerted', id, issue: issue.identifier };
-  await notifyFailure(linear, issue, signal, webhook, fetchImpl);
+  await notifyFailure(linear, issue, signal, failLoud, fetchImpl);
   return { action: 'alerted', id, issue: issue.identifier };
 }
 
-export async function runUptimeProbe({ apiKey, webhook, fetchImpl, now = new Date() }) {
+export async function runUptimeProbe({ apiKey, failLoud, fetchImpl, now = new Date() }) {
   if (!apiKey) throw new Error('uptime_linear_api_key_missing');
   const signals = await probeHomepages(fetchImpl);
   const checks = signals.flatMap((signal) =>
@@ -263,7 +262,7 @@ export async function runUptimeProbe({ apiKey, webhook, fetchImpl, now = new Dat
         state,
         linear,
         checkedAt,
-        webhook,
+        failLoud,
         fetchImpl,
       });
       if (result) results.push({ hostname: signal.hostname, kind: key.kind, ...result });
@@ -290,6 +289,35 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const report = acceptanceReport(await probeHomepages(fetch));
     console.log(report.lines.join('\n'));
     if (!report.ok) process.exitCode = 1;
+  } else if (process.argv.includes('--test-fail-loud')) {
+    if (!liveProbeEnabled(process.env)) {
+      console.error(
+        'LYB fail-loud drill requires the enabled Symphony workflow on main and matching secrets.',
+      );
+      process.exitCode = 1;
+    } else {
+      const failLoud = {
+        origin: process.env.SUMMER_BASE_URL ?? 'https://summer.jov.ie',
+        secret: process.env.SUMMER_CUSTOMER_VOICE_SIGNATURE_SECRET,
+        oidcToken: process.env.VERCEL_OIDC_TOKEN,
+        bypassSecret: process.env.OVIE_SUMMER_EVE_PROTECTION_BYPASS_SECRET,
+        drill: true,
+      };
+      const alert = buildUptimeFounderAlert({
+        incidentId: '00000000-0000-4000-8000-000000000001',
+        signal: {
+          hostname: 'www.logyourbody.com',
+          kind: 'http-status',
+          detail: 'Controlled fail-loud drill; no customer impact.',
+        },
+        issue: { identifier: 'LYB-386', url: 'https://linear.app/jovie/issue/LYB-386' },
+        occurredAt: new Date().toISOString(),
+        drill: true,
+      });
+      const result = await deliverUptimeFounderAlert(alert, { ...failLoud, fetchImpl: fetch });
+      console.log(JSON.stringify({ drill: true, alert: { id: alert.id, kind: alert.kind }, result }, null, 2));
+      if (!result.ok) process.exitCode = 1;
+    }
   } else if (!liveProbeEnabled(process.env)) {
     console.error(
       'LYB uptime live execution requires the enabled Symphony workflow on main. Use the fixture tests for drills.',
@@ -299,7 +327,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try {
       const result = await runUptimeProbe({
         apiKey: process.env.LINEAR_API_KEY,
-        webhook: process.env.SLACK_WEBHOOK_URL,
+        failLoud: {
+          origin: process.env.SUMMER_BASE_URL ?? 'https://summer.jov.ie',
+          secret: process.env.SUMMER_CUSTOMER_VOICE_SIGNATURE_SECRET,
+          oidcToken: process.env.VERCEL_OIDC_TOKEN,
+          bypassSecret: process.env.OVIE_SUMMER_EVE_PROTECTION_BYPASS_SECRET,
+          drill: false,
+        },
         fetchImpl: fetch,
       });
       console.log(JSON.stringify(result, null, 2));
