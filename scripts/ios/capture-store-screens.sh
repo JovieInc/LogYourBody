@@ -17,34 +17,14 @@ DEVICES=(
 
 # name|launch arguments
 SCREENS=(
-  "photos-start|-lybUITestImports photosStart"
   "photos-ask|-lybUITestImports photosAsk"
-  "photos-looking|-lybUITestImports photosLooking"
-  "photos-none|-lybUITestImports photosNone"
-  "photos-off|-lybUITestImports photosOff"
   "photos-pick|-lybUITestImports photosPick"
-  "photos-confirm|-lybUITestImports photosConfirm"
-  "photos-adding|-lybUITestImports photosAdding"
-  "photos-done|-lybUITestImports photosDone"
-  "photos-partly|-lybUITestImports photosPartly"
   "report|-lybUITestImports report"
-  "report-adding|-lybUITestImports reportAdding"
-  "report-done|-lybUITestImports reportDone"
   "report-unread|-lybUITestImports reportUnread"
-  "report-reading|-lybUITestImports reportReading"
-  "scans|-lybUITestImports scans"
-  "scans-loading|-lybUITestImports scansLoading"
-  "scans-empty|-lybUITestImports scansEmpty"
-  "scans-failed|-lybUITestImports scansFailed"
-  "body-spec-off|-lybUITestImports bodySpecOff"
-  "body-spec-on|-lybUITestImports bodySpecOn"
-  "body-spec-looking|-lybUITestImports bodySpecLooking"
-  "body-spec-new|-lybUITestImports bodySpecNew"
-  "body-spec-missing|-lybUITestImports bodySpecMissing"
-  "body-spec-failed|-lybUITestImports bodySpecFailed"
+  "your-plan|-lybUITestYourPage plan"
+  "your-export-making|-lybUITestYourPage exportMaking"
   "locked|-lybUITestImports locked"
   "unlock-failed|-lybUITestImports unlockFailed"
-  "siri|-lybUITestImports siri"
 )
 
 # UI test|screenshots it attaches
@@ -52,9 +32,15 @@ WALKS=(
   "LogYourBodyUITests/testBulkPhotoImportActivationOpensScannerEntry|"
   "ChaosEdgeCaseUITests/testDexaImportSheetOpensAndCancelsCleanly|"
   "LogYourBodyUITestsLaunchTests/testDexaPDFCloseMeetsMinimumHitTarget|"
+  "ChaosEdgeCaseUITests/testSettingsHierarchyRoundTripsThroughEverySectionAndBack|"
+  "ChaosEdgeCaseUITests/testPrivacyExportAndDeleteConfirmationStayReachable|"
+  "ChaosEdgeCaseUITests/testIntegrationDirectorySeparatesHealthAccessAndScanHistory|"
+  "LogYourBodyUITests/testSubscribedMVPSettingsWeightGoalUsesNativeValidatedEditor|"
+  "LogYourBodyUITests/testProfileLogoutSignsOutFromPushedDetail|"
+  "LogYourBodyUITests/testProfileEditorProvidesAnEscapeRoute|"
+  "OnboardingGoldenPathUITests/testBugReportFormOpensAndCancelDismissesIt|"
 )
-UNIT_TESTS=(OldPhotosAndScansTests PhotoLibraryScannerTests BulkImportManagerBoundsTests BulkProgressPhotoImportPolicyTests
-  SyncIntegrationImportAndMappingTests BodySpecConnectionLifecycleTests BiometricLockPolicyTests)
+UNIT_TESTS=("")
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
@@ -125,13 +111,14 @@ for device in "${DEVICES[@]}"; do
   for walk in "${WALKS[@]}"; do
     selectors+=("-only-testing:LogYourBodyUITests/${walk%%|*}")
   done
+  for suite in "${UNIT_TESTS[@]}"; do selectors+=("-only-testing:LogYourBodyTests${suite:+/$suite}"); done
   results="$DERIVED_DATA/$device_name.xcresult"
   attachments="$DERIVED_DATA/$device_name-attachments"
   xcodebuild -project "$IOS_DIR/LogYourBody.xcodeproj" -scheme LogYourBody \
     -destination "id=$udid" -derivedDataPath "$DERIVED_DATA" -resultBundlePath "$results" \
     -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO "${selectors[@]}" test-without-building \
-    || echo "::warning::$device_name UI walk had a failing test; every listed screen must still be attached" >&2
+    || fail "$device_name has a failing test"
   xcrun xcresulttool export attachments --path "$results" --output-path "$attachments"
   for walk in "${WALKS[@]}"; do
     IFS='|' read -r test_name names <<< "$walk"
