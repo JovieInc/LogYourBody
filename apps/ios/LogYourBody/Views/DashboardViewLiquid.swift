@@ -103,6 +103,7 @@ struct DashboardViewLiquid: View {
     @State var homeV2ContextMetricID: String?
     @State var homeV2EditingSession: HomeV2EditSession?
     @State var homeV2PhotoRoute: HomeV2PhotoRoute?
+    @State var homeV2AfterPhotos: HomeV2AfterPhotos?
     @State var isHomeV2SettingsPresented = false
     @State var isHomeV2AllPhotosPresented = false
     @State var homeV2Logged: HomeV2LoggedEntry?
