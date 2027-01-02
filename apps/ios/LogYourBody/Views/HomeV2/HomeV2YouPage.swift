@@ -87,7 +87,7 @@ struct HomeV2YouPage<Trailing: View, Content: View, Footer: View>: View {
             }
             footer()
         }
-        .readerWidth(.form)
+        .readerWidth()
         .background { behind }
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
