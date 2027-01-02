@@ -626,40 +626,28 @@ final class SyncIntegrationImportAndMappingTests: XCTestCase {
         XCTAssertEqual(result.bodyMetricsId, metric.id)
     }
 
-    func testDexaImportExplainsEmptyAndUnusableReports() {
-        XCTAssertEqual(
-            DexaPDFImportMessagePolicy.readErrorMessage(for: []),
-            DexaPDFImportMessagePolicy.noScansFound
-        )
+    @MainActor
+    func testScanReportSaysWhatWentIn() throws {
+        func scan(_ date: String) -> DexaPDFScan {
+            DexaPDFScan(
+                date: date, weight: 82.4, weightUnit: "kg", bodyFatPercentage: 21.2, muscleMass: nil, boneMass: nil,
+                source: "DEXA"
+            )
+        }
+        let undated = scan("not a date")
+        XCTAssertTrue(ScanReport(fixed: .found, scans: [undated]).numbers.isEmpty, "Without a day it can't go on the timeline")
+        let empty = DexaPDFScanMapper.makePlan(scans: [undated], userId: "pdf-import-user", existingResults: [])
+        XCTAssertNil(ScanReportEnd.after(empty, scans: []))
 
-        let undatedScan = DexaPDFScan(
-            date: "not a date",
-            weight: 82.4,
-            weightUnit: "kg",
-            bodyFatPercentage: 21.2,
-            muscleMass: nil,
-            boneMass: nil,
-            source: "DEXA"
-        )
-        XCTAssertNil(DexaPDFImportMessagePolicy.readErrorMessage(for: [undatedScan]))
+        let scans = [scan("2026-12-15"), scan("2026-09-20")]
+        let numbers = ScanReport(fixed: .found, scans: scans).numbers
+        let first = DexaPDFScanMapper.makePlan(scans: scans, userId: "pdf-import-user", existingResults: [])
+        let added = try XCTUnwrap(ScanReportEnd.after(first, scans: numbers))
+        XCTAssertEqual(added, .added(2, numbers[0]))
+        XCTAssertEqual(added.title, "2 scans are on the timeline")
 
-        let plan = DexaPDFScanMapper.makePlan(scans: [undatedScan], userId: "pdf-import-user", existingResults: [])
-        XCTAssertEqual(
-            DexaPDFImportMessagePolicy.savedSummary(
-                resultCount: plan.results.count,
-                metricCount: plan.metrics.count,
-                skippedDuplicateCount: plan.skippedDuplicateCount
-            ),
-            DexaPDFImportMessagePolicy.unusableScans
-        )
-        XCTAssertEqual(
-            DexaPDFImportMessagePolicy.savedSummary(resultCount: 0, metricCount: 0, skippedDuplicateCount: 2),
-            "These scans were already imported."
-        )
-        XCTAssertEqual(
-            DexaPDFImportMessagePolicy.savedSummary(resultCount: 1, metricCount: 1, skippedDuplicateCount: 0),
-            "Added 1 scan and 1 new dated timeline entry."
-        )
+        let again = DexaPDFScanMapper.makePlan(scans: scans, userId: "pdf-import-user", existingResults: first.results)
+        XCTAssertEqual(ScanReportEnd.after(again, scans: numbers), .alreadyHere(numbers[0]))
     }
 
     func testSameDayEntryIsPreservedAndRepeatImportIsDeduplicated() throws {

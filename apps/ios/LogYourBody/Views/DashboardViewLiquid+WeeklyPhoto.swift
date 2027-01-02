@@ -22,6 +22,9 @@ extension DashboardViewLiquid {
                     .environmentObject(authManager)
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .showAllPhotos)) { _ in
+                showAllPhotosAfterYourPage()
+            }
             .onChange(of: isProgressPhotoAttachPresented) { _, presented in
                 guard !presented else { return }
                 let moment = pendingWeeklyPhotoMoment

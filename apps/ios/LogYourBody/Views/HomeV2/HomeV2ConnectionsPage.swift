@@ -3,7 +3,6 @@
 // LogYourBody
 //
 import SwiftUI
-import UniformTypeIdentifiers
 
 enum HomeV2ConnectionsCopy {
     static let title = "Connections"
@@ -24,7 +23,6 @@ enum HomeV2ConnectionsCopy {
     static let photosDetail = "From your library"
     static let export = "Export"
     static let exportDetail = "A copy of everything"
-    static let unreadable = "That file didn’t open. Pick a PDF from DEXA or InBody."
 
     static func scans(_ count: Int, last: Date?, calendar: Calendar = .current, locale: Locale = .current) -> String {
         guard count > 0 else { return noScans }
@@ -131,8 +129,6 @@ struct HomeV2ConnectionsPage: View {
     @State private var showsEmpty = false
     @State private var showsAccess = false
     @State private var isPickingPDF = false
-    @State private var pdf: DexaPDFFileSelection?
-    @State private var pdfProblem: String?
     @Environment(\.openURL) private var openURL
 
     init(store: HomeV2ConnectionsStore? = nil) {
@@ -158,16 +154,7 @@ struct HomeV2ConnectionsPage: View {
             HomeV2HealthEmptyPage(onAdded: { _ in showsEmpty = false })
         }
         .sheet(isPresented: $showsAccess) { access }
-        .sheet(item: $pdf, onDismiss: { Task { await store.load() } }, content: { selection in
-            DexaPDFImportSheet(fileURL: selection.url)
-                .environmentObject(AuthManager.shared)
-        })
-        .fileImporter(isPresented: $isPickingPDF, allowedContentTypes: [.pdf]) { result in
-            switch result {
-            case .success(let url): pdf = DexaPDFFileSelection(url: url)
-            case .failure: pdfProblem = HomeV2ConnectionsCopy.unreadable
-            }
-        }
+        .scanPDFPicker(isPresented: $isPickingPDF) { Task { await store.load() } }
     }
 
     private var healthRow: some View {
@@ -232,10 +219,9 @@ struct HomeV2ConnectionsPage: View {
 
     private var reportRow: some View {
         HomeV2YouDetailRow(
-            title: HomeV2ConnectionsCopy.report, detail: pdfProblem ?? HomeV2ConnectionsCopy.reportDetail, systemImage: "doc.text"
+            title: HomeV2ConnectionsCopy.report, detail: HomeV2ConnectionsCopy.reportDetail, systemImage: "doc.text"
         ) {
             HomeV2SmallButton(title: HomeV2ConnectionsCopy.add, style: .quiet, identifier: "integrations_scan_report_add") {
-                pdfProblem = nil
                 isPickingPDF = true
             }
             .accessibilityLabel("Add a scan report")

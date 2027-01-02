@@ -233,15 +233,14 @@ final class LogYourBodyUITestsLaunchTests: XCTestCase {
         XCTAssertTrue(importButton.waitForExistence(timeout: 8))
         importButton.tap()
 
-        XCTAssertTrue(app.navigationBars["Import scan PDF"].waitForExistence(timeout: 8))
-        let close = app.descendants(matching: .any)["dexa_pdf_import_close_button"]
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let close = app.buttons["dexa_pdf_import_close_button"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
         let frame = close.frame
         XCTAssertGreaterThanOrEqual(frame.width, 44, "DEXA PDF close \(frame)")
         XCTAssertGreaterThanOrEqual(frame.height, 44, "DEXA PDF close \(frame)")
         close.tap()
         XCTAssertTrue(importButton.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Import scan PDF"].exists)
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
     }
 
     func testSyncDetailsCloseMeetsMinimumHitTarget() throws {

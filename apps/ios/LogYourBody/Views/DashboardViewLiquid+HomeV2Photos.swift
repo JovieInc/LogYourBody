@@ -202,12 +202,25 @@ extension DashboardViewLiquid {
         switch next {
         case .viewer: isHomeV2ViewerPresented = true
         case .add: presentProgressPhotoAttach(for: homeV2DisplayedTodayMetric())
+        case .allPhotos: isHomeV2AllPhotosPresented = true
+        }
+    }
+
+    /// Old photos just came in from Your page, and the person wants to see them.
+    func showAllPhotosAfterYourPage() {
+        guard isHomeV2SettingsPresented else { return }
+        homeV2AfterPhotos = .allPhotos
+        Task {
+            await viewModel.refreshData(authManager: authManager, realtimeSyncManager: realtimeSyncManager)
+            refreshGlobalTimelineStore()
+            isHomeV2SettingsPresented = false
         }
     }
 }
 
-/// What opens once the photos have closed.
+/// What opens once the page on top has closed.
 enum HomeV2AfterPhotos {
+    case allPhotos
     case viewer
     case add
 }

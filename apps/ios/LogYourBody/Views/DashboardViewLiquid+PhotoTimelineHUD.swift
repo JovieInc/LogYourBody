@@ -166,7 +166,7 @@ extension DashboardViewLiquid {
         .fullScreenCover(isPresented: $isShowingPhotoTimelineMenu) {
             photoTimelineNavigationMenuCover
         }
-        .fullScreenCover(isPresented: $isHomeV2SettingsPresented) {
+        .fullScreenCover(isPresented: $isHomeV2SettingsPresented, onDismiss: openAfterPhotos) {
             homeV2SettingsView
         }
         .navigationDestination(isPresented: $isPhotoTimelineSettingsPresented) {

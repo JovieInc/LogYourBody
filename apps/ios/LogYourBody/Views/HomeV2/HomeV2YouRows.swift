@@ -11,6 +11,7 @@ enum HomeV2YouLayout {
     static let nameSize: CGFloat = 28
     static let sectionTop: CGFloat = 28
     static let detailRowHeight: CGFloat = 62
+    static let scanRowHeight: CGFloat = 56
     static let headlineWidth: CGFloat = 320
     static let savingRing: CGFloat = 2
 }

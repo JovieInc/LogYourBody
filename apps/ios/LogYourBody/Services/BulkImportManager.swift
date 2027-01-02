@@ -149,7 +149,7 @@ class BulkImportManager: ObservableObject {
               accountOwner.ownsAccountSession(ownership) else { return }
 
         let localIdentifiers = importTasks.compactMap { task -> String? in
-            guard task.status == .completed else { return nil }
+            guard task.status == .completed, task.photo.original == nil else { return nil }
             let identifier = task.photo.asset.localIdentifier
             return identifier.isEmpty ? nil : identifier
         }
@@ -166,6 +166,11 @@ class BulkImportManager: ObservableObject {
             )
             ErrorReporter.shared.captureNonFatal(error, context: context)
         }
+    }
+
+    /// Returns when the import that is running now has ended.
+    func waitForImport() async {
+        await currentTask?.value
     }
 
     func cancelImport() {
@@ -190,6 +195,12 @@ class BulkImportManager: ObservableObject {
         mutate(&importTasks[index])
     }
 
+    /// A photo picked without library access is already here; the rest come from Photos.
+    private func fullImage(of photo: ScannedPhoto) async -> UIImage? {
+        if let original = photo.original { return await original.fullImage() }
+        return await loadFullImage(photo.asset)
+    }
+
     private func importPhoto(at index: Int, ownership: AuthManager.ProfileSessionOwnership) async {
         guard index < importTasks.count else { return }
 
@@ -208,7 +219,7 @@ class BulkImportManager: ObservableObject {
             }
 
             // Step 1: Extract full resolution image for the session that admitted the batch.
-            guard let fullImage = await loadFullImage(photo.asset) else {
+            guard let fullImage = await fullImage(of: photo) else {
                 throw ImportError.failedToLoadImage
             }
             guard await MainActor.run(body: { accountOwner.ownsAccountSession(ownership) }) else {

@@ -55,7 +55,6 @@
         "apps/ios/LogYourBody/Services/PreAuthOnboardingStore.swift",
         "apps/ios/LogYourBody/Utils/PerfSignpost.swift",
         "apps/ios/LogYourBody/DesignSystem/Organisms/LoadingScreen.swift",
-        "apps/ios/LogYourBody/DesignSystem/Organisms/BiometricAuthView.swift",
         "apps/ios/LogYourBody/DesignSystem/Organisms/VerificationForm.swift",
         "apps/ios/LogYourBody/DesignSystem/Molecules/AuthConsentCheckbox.swift",
         "apps/ios/LogYourBody/DesignSystem/Molecules/OTPField.swift",

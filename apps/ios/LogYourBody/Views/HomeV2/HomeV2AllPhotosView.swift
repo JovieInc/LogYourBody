@@ -196,9 +196,11 @@ struct HomeV2NoPhotosYet: View {
 }
 
 struct HomeV2RoomBackdrop: View {
+    var image = "QuietRoom"
+
     var body: some View {
         HomeV2Tokens.Colors.canvas
-            .overlay { Image("QuietRoom").resizable().scaledToFill() }
+            .overlay { Image(image).resizable().scaledToFill() }
             .overlay {
                 LinearGradient(
                     stops: [

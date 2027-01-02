@@ -84,15 +84,6 @@ enum AppBiometryType: Equatable {
     case none
     case faceID
     case touchID
-
-    var authViewType: BiometricAuthView.BiometricType {
-        switch self {
-        case .touchID:
-            return .touchID
-        case .none, .faceID:
-            return .faceID
-        }
-    }
 }
 
 enum BiometricAuthenticationResult: Equatable {
@@ -110,6 +101,7 @@ protocol BiometricAuthenticating: AnyObject {
         timeout: TimeInterval?,
         allowsDevicePasscode: Bool
     ) async -> BiometricAuthenticationResult
+    func authenticateWithPasscode(reason: String) async -> BiometricAuthenticationResult
     func cancelCurrentAuthentication()
 }
 
@@ -183,6 +175,23 @@ final class LocalBiometricAuthenticationAdapter: BiometricAuthenticating {
             currentContext = nil
         }
 
+        return success ? .success : .failure
+    }
+
+    /// Goes straight to the device passcode, with no time limit while it is typed.
+    func authenticateWithPasscode(reason: String) async -> BiometricAuthenticationResult {
+        guard let passcode = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .devicePasscode, nil
+        ) else { return .failure }
+        let context = LAContext()
+        currentContext?.invalidate()
+        currentContext = context
+        let success = await withCheckedContinuation { continuation in
+            context.evaluateAccessControl(passcode, operation: .useItem, localizedReason: reason) { success, _ in
+                continuation.resume(returning: success)
+            }
+        }
+        if currentContext === context { currentContext = nil }
         return success ? .success : .failure
     }
 

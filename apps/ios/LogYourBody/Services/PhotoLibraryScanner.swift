@@ -6,46 +6,6 @@ import Photos
 import SwiftUI
 import Vision
 
-// MARK: - Photo Scan Result
-
-struct ScannedPhoto: Identifiable {
-    let id = UUID()
-    let asset: PHAsset
-    let date: Date
-    let confidence: Float
-    let metadata: PhotoMetadata
-    /// The user picked this photo directly from the library instead of the
-    /// on-device scan surfacing it as a suggestion.
-    let isManuallyPicked: Bool
-
-    struct PhotoMetadata {
-        let location: CLLocation?
-        let cameraType: CameraType?
-        let isScreenshot: Bool
-        let hasBeenEdited: Bool
-    }
-
-    enum CameraType {
-        case front
-        case back
-        case unknown
-    }
-
-    init(
-        asset: PHAsset,
-        date: Date,
-        confidence: Float,
-        metadata: PhotoMetadata,
-        isManuallyPicked: Bool = false
-    ) {
-        self.asset = asset
-        self.date = date
-        self.confidence = confidence
-        self.metadata = metadata
-        self.isManuallyPicked = isManuallyPicked
-    }
-}
-
 // MARK: - Photo Group
 
 struct PhotoGroup {
@@ -96,6 +56,9 @@ class PhotoLibraryScanner: ObservableObject {
     @Published var scanProgress: Double = 0
     @Published var scannedPhotos: [ScannedPhoto] = []
     @Published var photoGroups: [PhotoGroup] = []
+    /// What a scan has found before it ends, so the page can count along and
+    /// stopping keeps it. Set just before the progress, which redraws the page.
+    private(set) var foundSoFar: [ScannedPhoto] = []
 
     private let imageManager: PHImageManager
     private let metadataProvider: ((PHAsset) -> ScannedPhoto.PhotoMetadata)?
@@ -163,6 +126,7 @@ class PhotoLibraryScanner: ObservableObject {
             scanProgress = 0
             scannedPhotos = []
             photoGroups = []
+            foundSoFar = []
             return scanGeneration
         }
 
@@ -206,6 +170,14 @@ class PhotoLibraryScanner: ObservableObject {
         scanTask = nil
         isScanning = false
         scanProgress = 0
+    }
+
+    /// Stops early and keeps what was found so far.
+    @MainActor
+    func stopAndKeepFound() {
+        let found = foundSoFar
+        cancelScan()
+        scannedPhotos = found
     }
 
     private func clearScanIfCurrent(_ generation: Int) async {
@@ -272,8 +244,10 @@ class PhotoLibraryScanner: ObservableObject {
             let now = monotonicTime()
             if !usesMetadata || now - lastProgressUpdate >= 0.1 {
                 lastProgressUpdate = now
+                let found = analyzed
                 await MainActor.run {
                     guard generation == nil || self.scanGeneration == generation else { return }
+                    if self.foundSoFar.count != found.count { self.foundSoFar = found }
                     self.scanProgress = Double(index) / Double(assets.count)
                 }
             }

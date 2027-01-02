@@ -39,6 +39,12 @@ enum HomeV2YouPagePlacement {
 enum HomeV2YouPageBackdrop: Equatable {
     case weave
     case picture(SetupBackdrop.Picture)
+    /// The same shape coming in from the other side.
+    case mirrored(SetupBackdrop.Picture)
+    /// The lit training room, darker toward the words.
+    case room
+    case window
+    case plain
     /// Plain, for a sheet someone types in.
     case drawer
 }
@@ -92,13 +98,25 @@ struct HomeV2YouPage<Trailing: View, Content: View, Footer: View>: View {
         case .weave:
             HomeV2WeaveBackdrop()
         case .picture(let picture):
-            SetupBackdrop(picture: picture)
-                .background(HomeV2Tokens.Colors.canvas)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
+            shape(picture)
+        case .mirrored(let picture):
+            shape(picture, isMirrored: true)
+        case .room:
+            HomeV2RoomBackdrop()
+        case .window:
+            HomeV2RoomBackdrop(image: "QuietWindow")
+        case .plain:
+            HomeV2Tokens.Colors.canvas.ignoresSafeArea()
         case .drawer:
             HomeV2Tokens.Colors.elevated.ignoresSafeArea()
         }
+    }
+
+    private func shape(_ picture: SetupBackdrop.Picture, isMirrored: Bool = false) -> some View {
+        SetupBackdrop(picture: picture, isMirrored: isMirrored)
+            .background(HomeV2Tokens.Colors.canvas)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 }
 

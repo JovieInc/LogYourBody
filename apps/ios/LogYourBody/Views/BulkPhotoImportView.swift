@@ -23,721 +23,268 @@ enum BulkPhotoImportPresentationPolicy {
     }
 }
 
+/// Brings old progress photos onto the days they were taken.
 struct BulkPhotoImportView: View {
-    @EnvironmentObject var authManager: AuthManager
-    @Environment(\.theme) private var theme
-    @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    enum Step: Equatable {
+        case start
+        case looking
+        case nothing
+        case off
+        case pick
+        case adding
+        case done(OldPhotosResult)
+    }
+
+    enum Drawer: String, Identifiable {
+        case ask
+        case confirm
+
+        var id: String { rawValue }
+    }
+
     @StateObject private var scanner = PhotoLibraryScanner.shared
     @StateObject private var importManager = BulkImportManager.shared
-    @Environment(\.dismiss)
-    var dismiss
-    @State private var selectedPhotos: Set<UUID> = []
-    @State private var manualPhotos: [ScannedPhoto] = []
-    @State private var showPermissionAlert = false
-    @State private var showImportConfirmation = false
-    @State private var isImporting = false
-    @State private var showWelcomeScreen = true
-    @State private var hasStartedScan = false
-    @State private var importCompletion: ImportCompletion?
+    @State private var step: Step
+    @State private var drawer: Drawer?
+    @State private var picks: [ScannedPhoto]
+    @State private var chosen: Set<UUID>
+    @State private var isPicking = false
+    @State private var isOpeningPicks = false
+    @State private var addedPhotos: [UIImage]
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
-    private struct ImportCompletion: Equatable {
-        let importedCount: Int
-        let failedCount: Int
-
-        var title: String {
-            failedCount == 0 ? "Photos imported" : "Import complete"
-        }
-
-        var message: String {
-            if failedCount == 0 {
-                return "\(importedCount) photo\(importedCount == 1 ? "" : "s") added to your timeline."
-            }
-            return "\(importedCount) added. \(failedCount) could not be imported; you can try those again later."
-        }
-    }
-
-    private var selectedCount: Int {
-        selectedPhotos.count
-    }
-
-    private var allPhotosSelected: Bool {
-        selectedPhotos.count == candidates.count && !candidates.isEmpty
+    init(
+        step: Step = .start, drawer: Drawer? = nil, picks: [ScannedPhoto] = [], chosen: Set<UUID> = [],
+        addedPhotos: [UIImage] = []
+    ) {
+        _step = State(initialValue: step)
+        _drawer = State(initialValue: drawer)
+        _picks = State(initialValue: picks)
+        _chosen = State(initialValue: chosen)
+        _addedPhotos = State(initialValue: addedPhotos)
     }
 
     private var candidates: [ScannedPhoto] {
-        BulkPhotoImportPresentationPolicy.mergeCandidates(
-            scanned: scanner.scannedPhotos,
-            manual: manualPhotos
-        )
+        BulkPhotoImportPresentationPolicy.mergeCandidates(scanned: scanner.scannedPhotos, manual: picks)
     }
 
     var body: some View {
-        content
-        .navigationTitle("Import Photos")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if !candidates.isEmpty && !isImporting {
-                    Menu {
-                        Button("Select All", systemImage: "checkmark.circle") {
-                            selectedPhotos = Set(candidates.map { $0.id })
-                        }
-                        .disabled(allPhotosSelected)
-
-                        Button("Clear", systemImage: "xmark.circle") {
-                            selectedPhotos.removeAll()
-                        }
-                        .disabled(selectedPhotos.isEmpty)
-                    } label: {
-                        Label(allPhotosSelected ? "Clear" : "Select All", systemImage: "ellipsis.circle")
-                    }
-                    .jovieTouchTarget()
-                    .accessibilityLabel(allPhotosSelected ? "Clear selection" : "Select photos")
-                }
-            }
-        }
-        .alert("Photo Library Access", isPresented: $showPermissionAlert) {
-            Button("Open Settings") {
-                openSettings()
-            }
-            Button("Cancel", role: .cancel) {
-                dismiss()
-            }
-        } message: {
-            Text("LogYourBody needs access to your photo library to scan for progress photos. Please enable access in Settings.")
-        }
-        .confirmationDialog("Import Photos", isPresented: $showImportConfirmation) {
-            Button("Import \(selectedCount) Photos") {
-                startImport()
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("This will import \(selectedCount) photos to your progress gallery. The import will continue in the background.")
-        }
-        .onAppear {
-            // Check if already scanning or importing
-            if scanner.isScanning || importManager.isImporting {
-                showWelcomeScreen = false
-                hasStartedScan = true
-            }
-        }
+        page
+            .sheet(item: $drawer) { drawerView($0) }
+            .appPhotosPicker(
+                isPresented: $isPicking, maxSelectionCount: 50,
+                onStart: { isOpeningPicks = true }, onSelection: keepPicks
+            )
+            .onAppear(perform: resume)
     }
 
-    @ViewBuilder
-
-    private var content: some View {
-        if let importCompletion {
-            importCompletionView(importCompletion)
-        } else if showWelcomeScreen && !hasStartedScan {
-            welcomeView
-        } else if scanner.authorizationStatus == .notDetermined {
-            permissionRequestView
-        } else if scanner.authorizationStatus == .denied || scanner.authorizationStatus == .restricted {
-            accessDeniedView
-        } else if scanner.isScanning {
-            scanningView
-        } else if candidates.isEmpty && hasStartedScan {
-            noPhotosFoundView
-        } else if isImporting || importManager.isImporting {
-            importingView
-        } else {
-            photoSelectionView
-        }
-    }
-
-    // MARK: - Welcome View
-
-    private var welcomeView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            ZStack {
-                Circle()
-                    .fill(theme.colors.info.opacity(0.12))
-                    .frame(width: 88, height: 88)
-
-                Image(systemName: "photo.on.rectangle.angled")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                    .foregroundColor(theme.colors.info)
-            }
-
-            VStack(spacing: 12) {
-                Text("Import progress photos")
-                    .font(theme.typography.displaySmall)
-
-                Text("Scan on this iPhone, then choose exactly what to add. Nothing uploads until you confirm.")
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("Scans on this iPhone before anything is imported", systemImage: "lock.shield")
-                    Label("Preserves original photo dates", systemImage: "calendar")
-                    Label("Uploads only the photos you select", systemImage: "checkmark.circle")
-                }
-                .font(theme.typography.bodySmall)
-                .foregroundColor(theme.colors.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(theme.spacing.md)
-                .background(theme.colors.surface)
-                .clipShape(RoundedRectangle(cornerRadius: theme.radius.input, style: .continuous))
-                .padding(.horizontal, JovieTokens.screenInset)
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Start Scanning",
-                configuration: ButtonConfiguration(
-                    style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                    fullWidth: true
+    @ViewBuilder private var page: some View {
+        switch step {
+        case .start:
+            OldPhotosFanPage(
+                title: OldPhotosCopy.start, detail: OldPhotosCopy.startDetail, quiet: pickMyself,
+                main: SetupAction(
+                    title: isOpeningPicks ? OldPhotosCopy.opening : OldPhotosCopy.look,
+                    identifier: "bulk_photo_import_start_scanning", action: lookTapped
                 ),
-                action: {
-                    showWelcomeScreen = false
-                    hasStartedScan = true
-                    checkPermissionAndScan()
+                isBusy: isOpeningPicks
+            )
+        case .looking:
+            OldPhotosNumberPage(
+                number: OldPhotosCopy.percent(scanner.scanProgress), unit: "%",
+                detail: OldPhotosCopy.foundSoFar(scanner.foundSoFar.count),
+                spoken: "Looking, \(OldPhotosCopy.percent(scanner.scanProgress)) percent. "
+                    + OldPhotosCopy.foundSoFar(scanner.foundSoFar.count),
+                button: SetupAction(title: OldPhotosCopy.stop, identifier: "old_photos_stop") {
+                    scanner.stopAndKeepFound()
                 }
             )
-            .accessibilityIdentifier("bulk_photo_import_start_scanning")
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.bottom, JovieTokens.sectionGap)
+        case .nothing:
+            OldPhotosWordsPage(
+                title: OldPhotosCopy.none, backdrop: .window, main: pickMyself, isBusy: isOpeningPicks
+            )
+        case .off:
+            OldPhotosWordsPage(
+                title: OldPhotosCopy.off, detail: OldPhotosCopy.offDetail, backdrop: .picture(.bench),
+                quiet: pickMyself,
+                main: SetupAction(
+                    title: OldPhotosCopy.openSettings, identifier: "old_photos_open_settings", action: openSettings
+                ),
+                isBusy: isOpeningPicks
+            )
+        case .pick:
+            OldPhotosPickPage(
+                title: OldPhotosCopy.title(found: scanner.scannedPhotos.count, all: candidates.count),
+                photos: candidates, chosen: $chosen, isBusy: isOpeningPicks,
+                onPickMore: { isPicking = true }, onAdd: { drawer = .confirm }
+            )
+        case .adding:
+            OldPhotosNumberPage(
+                number: importManager.completedCount, unit: "of \(importManager.totalCount)",
+                detail: OldPhotosCopy.adding,
+                spoken: "Adding photos, \(importManager.completedCount) of \(importManager.totalCount). \(OldPhotosCopy.adding)",
+                button: SetupAction(title: OldPhotosCopy.done, identifier: "old_photos_leave") { dismiss() }
+            )
+        case .done(let result):
+            OldPhotosFanPage(
+                photos: addedPhotos, title: result.title, detail: result.detail(),
+                identifier: "bulk_photo_import_completion",
+                quiet: result.failed == 0
+                    ? SetupAction(title: OldPhotosCopy.done, identifier: "old_photos_done") { dismiss() }
+                    : SetupAction(title: OldPhotosCopy.skip, identifier: "old_photos_skip") { dismiss() },
+                main: result.failed == 0
+                    ? SetupAction(title: OldPhotosCopy.seeThem, identifier: "old_photos_see", action: seeThem)
+                    : SetupAction(title: result.retry, identifier: "old_photos_retry") { retry(result) }
+            )
         }
     }
 
-    // MARK: - Permission Request View
+    private var pickMyself: SetupAction {
+        SetupAction(title: OldPhotosCopy.pickMyself, identifier: "bulk_photo_import_manual_pick") { isPicking = true }
+    }
 
-    private var permissionRequestView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            ZStack {
-                Circle()
-                    .fill(theme.colors.info.opacity(0.12))
-                    .frame(width: 88, height: 88)
-
-                Image(systemName: "photo.stack")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                    .foregroundColor(theme.colors.info)
-            }
-
-            VStack(spacing: 12) {
-                Text("Scan on this iPhone")
-                    .font(theme.typography.displaySmall)
-
-                Text(
-                    "We scan locally for likely progress photos. " +
-                        "Original dates stay attached and no photo is added until you choose it."
-                )
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Allow Access",
-                configuration: ButtonConfiguration(
-                    style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                    fullWidth: true
-                ),
-                action: {
-                    Task {
-                        let authorized = await scanner.requestAuthorization()
-                        if authorized {
-                            await scanner.scanPhotoLibrary()
-                        } else {
-                            showPermissionAlert = true
-                        }
-                    }
+    @ViewBuilder private func drawerView(_ drawer: Drawer) -> some View {
+        switch drawer {
+        case .ask:
+            SetupDrawer(
+                title: OldPhotosCopy.askTitle, detail: OldPhotosCopy.askDetail,
+                main: SetupAction(title: OldPhotosCopy.proceed, identifier: "old_photos_ask_continue") {
+                    self.drawer = nil
+                    Task { await askThenLook() }
+                },
+                quiet: SetupAction(title: OldPhotosCopy.pickMyself, identifier: "old_photos_ask_pick") {
+                    self.drawer = nil
+                    isPicking = true
                 }
             )
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.bottom, JovieTokens.sectionGap)
-        }
-    }
-
-    // MARK: - Access Denied View
-
-    private var accessDeniedView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            Image(systemName: "photo.slash")
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                .foregroundColor(theme.colors.error)
-
-            VStack(spacing: 12) {
-                Text("Photo Access Required")
-                    .font(theme.typography.displaySmall)
-
-                Text("Please enable photo library access in Settings to import progress photos")
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Open Settings",
-                configuration: ButtonConfiguration(
-                    style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                    fullWidth: true
-                ),
-                action: {
-                    openSettings()
+        case .confirm:
+            SetupDrawer(
+                title: OldPhotosCopy.addTitle(chosen.count), detail: OldPhotosCopy.addDetail,
+                main: SetupAction(title: OldPhotosCopy.add(chosen.count), identifier: "old_photos_confirm") {
+                    self.drawer = nil
+                    add(candidates.filter { chosen.contains($0.id) })
+                },
+                quiet: SetupAction(title: OldPhotosCopy.keepPicking, identifier: "old_photos_keep_picking") {
+                    self.drawer = nil
                 }
             )
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.bottom, JovieTokens.sectionGap)
         }
     }
 
-    // MARK: - Scanning View
+    // MARK: - Looking
 
-    private var scanningView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            ZStack {
-                Circle()
-                    .stroke(theme.colors.border, lineWidth: 3)
-                    .frame(width: 88, height: 88)
-
-                Circle()
-                    .trim(from: 0, to: scanner.scanProgress)
-                    .stroke(theme.colors.info, lineWidth: 3)
-                    .frame(width: 88, height: 88)
-                    .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : theme.animation.subtle, value: scanner.scanProgress)
-
-                Image(systemName: "photo.stack")
-                    .font(.system(.title, design: .rounded).weight(.semibold))
-                    .foregroundColor(theme.colors.info)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Scanning photos, \(Int(scanner.scanProgress * 100)) percent complete")
-
-            VStack(spacing: 12) {
-                Text("Scanning photos")
-                    .font(theme.typography.displaySmall)
-
-                Text("Looking for likely progress photos on this iPhone.")
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-
-                if scanner.scanProgress > 0 {
-                    Text("\(Int(scanner.scanProgress * 100))%")
-                        .font(theme.typography.labelMedium)
-                        .foregroundColor(theme.colors.textSecondary)
-                }
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Cancel",
-                configuration: ButtonConfiguration(
-                    style: .tertiary
-                ),
-                action: {
-                    scanner.cancelScan()
-                    dismiss()
-                }
-            )
-            .padding(.bottom, JovieTokens.sectionGap)
+    /// An import goes on after this page closes, so coming back shows it.
+    private func resume() {
+        guard step == .start, importManager.isImporting else {
+            if step == .start, picks.isEmpty { PickedOriginal.clear() }
+            return
         }
-    }
-
-    // MARK: - No Photos Found View
-
-    private var noPhotosFoundView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            Image(systemName: "photo.badge.exclamationmark")
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                .foregroundColor(theme.colors.textSecondary)
-
-            VStack(spacing: 12) {
-                Text("No Progress Photos Found")
-                    .font(theme.typography.displaySmall)
-
-                Text(
-                    "We couldn't find any photos that look like progress photos in your library. " +
-                        "You can still search and choose them yourself."
-                )
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-            }
-
-            Spacer()
-
-            manualPickButton(title: "Choose Photos Yourself")
-                .padding(.horizontal, JovieTokens.screenInset)
-
-            BaseButton(
-                "Done",
-                configuration: ButtonConfiguration(
-                    style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                    fullWidth: true
-                ),
-                action: {
-                    dismiss()
-                }
-            )
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.bottom, JovieTokens.sectionGap)
-        }
-    }
-
-    // MARK: - Photo Selection View
-
-    private var photoSelectionView: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 4) {
-                Text("Found \(candidates.count) potential photos")
-                    .font(theme.typography.headlineSmall)
-
-                Text("Select the photos you want to import")
-                    .font(theme.typography.bodySmall)
-                    .foregroundColor(theme.colors.textSecondary)
-
-                manualPickButton(title: "Add More From Library")
-                    .padding(.top, theme.spacing.xs)
-            }
-            .padding(theme.spacing.md)
-            .background(theme.colors.surface)
-
-            // Photo Grid
-            ScrollView {
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: JovieTokens.itemGap),
-                    GridItem(.flexible(), spacing: JovieTokens.itemGap),
-                    GridItem(.flexible(), spacing: JovieTokens.itemGap)
-                ], spacing: JovieTokens.itemGap) {
-                    ForEach(candidates) { photo in
-                        PhotoGridItem(
-                            photo: photo,
-                            isSelected: selectedPhotos.contains(photo.id)
-                        ) {
-                            toggleSelection(for: photo)
-                        }
-                    }
-                }
-                .padding(JovieTokens.compactInset)
-            }
-
-            // Import Button
-            if selectedCount > 0 {
-                VStack(spacing: 0) {
-                    Divider()
-
-                    BaseButton(
-                        "Import \(selectedCount) Photo\(selectedCount == 1 ? "" : "s")",
-                        configuration: ButtonConfiguration(
-                            style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                            fullWidth: true,
-                            icon: "square.and.arrow.down"
-                        ),
-                        action: {
-                            guard BulkPhotoImportPresentationPolicy.canConfirmImport(
-                                selectedCount: selectedCount,
-                                isImporting: isImporting
-                            ) else { return }
-                            showImportConfirmation = true
-                        }
-                    )
-                    .padding(JovieTokens.compactInset)
-                    .background(theme.colors.surface)
-                }
-            }
-        }
-    }
-
-    // MARK: - Importing View
-
-    private var importingView: some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            ZStack {
-                Circle()
-                    .stroke(theme.colors.border, lineWidth: 3)
-                    .frame(width: 88, height: 88)
-
-                Circle()
-                    .trim(from: 0, to: importManager.overallProgress)
-                    .stroke(theme.colors.info, lineWidth: 3)
-                    .frame(width: 88, height: 88)
-                    .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : theme.animation.subtle, value: importManager.overallProgress)
-
-                VStack(spacing: 4) {
-                    Text("\(importManager.completedCount)")
-                        .font(theme.typography.displaySmall)
-                    Text("of \(importManager.totalCount)")
-                        .font(theme.typography.captionLarge)
-                        .foregroundColor(theme.colors.textSecondary)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Importing photos, \(importManager.completedCount) of \(importManager.totalCount) complete")
-
-            VStack(spacing: 12) {
-                Text("Importing photos")
-                    .font(theme.typography.displaySmall)
-
-                if let currentPhoto = importManager.currentPhotoName {
-                    Text(currentPhoto)
-                        .font(theme.typography.captionLarge)
-                        .foregroundColor(theme.colors.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Continue in Background",
-                configuration: ButtonConfiguration(
-                    style: .tertiary
-                ),
-                action: {
-                    dismiss()
-                }
-            )
-            .padding(.bottom, JovieTokens.sectionGap)
-        }
-    }
-
-    // MARK: - Helper Methods
-
-    private func checkPermissionAndScan() {
-        // Prevent multiple scans
-        guard !scanner.isScanning else { return }
-
-        scanner.checkAuthorizationStatus()
-
-        if scanner.authorizationStatus == .authorized {
-            Task {
-                await scanner.scanPhotoLibrary()
-            }
-        }
-    }
-
-    /// System picker search/browse for photos the on-device scan missed.
-    /// Picks resolve back to library assets so capture dates stay intact.
-    private func manualPickButton(title: String) -> some View {
-        AppPhotosPicker { picks in
-            addManualPicks(picks)
-        } label: {
-            Label(title, systemImage: "magnifyingglass")
-                .font(theme.typography.labelMedium)
-                .foregroundColor(theme.colors.info)
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-        }
-        .accessibilityIdentifier("bulk_photo_import_manual_pick")
-        .accessibilityHint("Opens your photo library to search and choose photos")
-    }
-
-    private func addManualPicks(_ picks: [AppPhotoAsset]) {
-        let identifiers = picks.compactMap { $0.localIdentifier }
-        let assets = scanner.assets(forLocalIdentifiers: identifiers)
-        let additions = assets.map { scanner.manualCandidate(for: $0) }
-        guard !additions.isEmpty else { return }
-
-        let known = Set(candidates.map { $0.asset.localIdentifier })
-        let fresh = additions.filter { !known.contains($0.asset.localIdentifier) }
-        manualPhotos.append(contentsOf: fresh)
-        // A manual pick is already an explicit choice, so pre-select it.
-        selectedPhotos.formUnion(fresh.map { $0.id })
-    }
-
-    private func toggleSelection(for photo: ScannedPhoto) {
-        if selectedPhotos.contains(photo.id) {
-            selectedPhotos.remove(photo.id)
-        } else {
-            selectedPhotos.insert(photo.id)
-        }
-    }
-
-    private func startImport() {
-        guard !importManager.isImporting else { return }
-
-        let photosToImport = candidates.filter { selectedPhotos.contains($0.id) }
-        isImporting = true
-        importCompletion = nil
-
+        step = .adding
         Task {
-            await importManager.importPhotos(photosToImport)
-            await MainActor.run {
-                isImporting = false
-                importCompletion = ImportCompletion(
-                    importedCount: max(importManager.completedCount - importManager.failedCount, 0),
-                    failedCount: importManager.failedCount
-                )
-                UIAccessibility.post(
-                    notification: .announcement,
-                    argument: importCompletion?.message
-                )
+            await importManager.waitForImport()
+            finish(after: nil)
+        }
+    }
+
+    private func lookTapped() {
+        scanner.checkAuthorizationStatus()
+        switch scanner.authorizationStatus {
+        case .authorized: Task { await look() }
+        case .notDetermined: drawer = .ask
+        default: step = .off
+        }
+    }
+
+    private func askThenLook() async {
+        if await scanner.requestAuthorization() {
+            await look()
+        } else {
+            step = .off
+        }
+    }
+
+    private func look() async {
+        step = .looking
+        await scanner.scanPhotoLibrary()
+        guard step == .looking else { return }
+        step = candidates.isEmpty ? .nothing : .pick
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
+    }
+
+    /// With access, a pick is found again in the library, which knows its day.
+    /// Without it, the photo that was handed over is kept as it is.
+    private func keepPicks(_ picked: [AppPhotoAsset]) async {
+        defer { isOpeningPicks = false }
+        let known = Set(candidates.map(\.asset.localIdentifier))
+        var fresh: [ScannedPhoto] = []
+        for pick in picked where !known.contains(pick.localIdentifier ?? pick.id) {
+            let found = pick.localIdentifier.flatMap { scanner.assets(forLocalIdentifiers: [$0]).first }
+            if let found {
+                fresh.append(scanner.manualCandidate(for: found))
+            } else if let photo = await PickedOriginal.photo(from: pick) {
+                fresh.append(photo)
             }
         }
+        guard !fresh.isEmpty else { return }
+        picks.append(contentsOf: fresh)
+        // A pick by hand is already a choice.
+        chosen.formUnion(fresh.map(\.id))
+        step = .pick
+    }
+
+    // MARK: - Adding
+
+    private func add(_ photos: [ScannedPhoto], after earlier: OldPhotosResult? = nil) {
+        guard BulkPhotoImportPresentationPolicy.canConfirmImport(
+            selectedCount: photos.count, isImporting: importManager.isImporting
+        ) else { return }
+        step = .adding
+        Task {
+            await importManager.importPhotos(photos)
+            finish(after: earlier)
+        }
+    }
+
+    private func retry(_ result: OldPhotosResult) {
+        let failed = importManager.importTasks.filter { $0.status != .completed }.map(\.photo)
+        add(failed, after: result)
+    }
+
+    private func finish(after earlier: OldPhotosResult?) {
+        let result = OldPhotosResult.after(importManager.importTasks, addedBefore: earlier)
+        let done = importManager.importTasks.filter { $0.status == .completed }.prefix(3).map(\.photo)
+        Task {
+            var images: [UIImage] = []
+            for photo in done {
+                if let image = await thumbnail(of: photo) { images.append(image) }
+            }
+            if !images.isEmpty { addedPhotos = images }
+            step = .done(result)
+            UIAccessibility.post(
+                notification: .announcement, argument: [result.title, result.detail()].compactMap { $0 }.joined(separator: ". ")
+            )
+        }
+    }
+
+    private func thumbnail(of photo: ScannedPhoto) async -> UIImage? {
+        if let original = photo.original { return original.thumbnail }
+        return await scanner.loadThumbnail(for: photo.asset)
+    }
+
+    private func seeThem() {
+        NotificationCenter.default.post(name: .showAllPhotos, object: nil)
+        dismiss()
     }
 
     private func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         openURL(url)
     }
-
-    private func importCompletionView(_ completion: ImportCompletion) -> some View {
-        VStack(spacing: JovieTokens.sectionGap) {
-            Spacer()
-
-            Image(systemName: completion.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                .foregroundColor(completion.failedCount == 0 ? theme.colors.success : theme.colors.warning)
-
-            VStack(spacing: 12) {
-                Text(completion.title)
-                    .font(theme.typography.displaySmall)
-
-                Text(completion.message)
-                    .font(theme.typography.bodyLarge)
-                    .foregroundColor(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, JovieTokens.screenInset)
-            }
-
-            Spacer()
-
-            BaseButton(
-                "Done",
-                configuration: ButtonConfiguration(
-                    style: .custom(background: .jovieAction, foreground: .jovieActionText),
-                    fullWidth: true
-                ),
-                action: { dismiss() }
-            )
-            .padding(.horizontal, JovieTokens.screenInset)
-            .padding(.bottom, JovieTokens.sectionGap)
-        }
-        .accessibilityIdentifier("bulk_photo_import_completion")
-    }
-}
-
-// MARK: - Photo Grid Item
-
-struct PhotoGridItem: View {
-    let photo: ScannedPhoto
-    let isSelected: Bool
-    let onTap: () -> Void
-
-    @State private var thumbnail: UIImage?
-
-    var body: some View {
-        Button(action: onTap) {
-            ZStack(alignment: .topTrailing) {
-                // Photo
-                if let thumbnail = thumbnail {
-                    Image(uiImage: thumbnail)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 120)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: JovieTokens.controlRadius, style: .continuous))
-                } else {
-                    RoundedRectangle(cornerRadius: JovieTokens.controlRadius, style: .continuous)
-                        .fill(Color.jovieSurface)
-                        .frame(height: 120)
-                        .overlay(
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .appTextTertiary))
-                        )
-                }
-
-                // Selection overlay
-                if isSelected {
-                    RoundedRectangle(cornerRadius: JovieTokens.controlRadius, style: .continuous)
-                        .fill(Color.jovieMetricAccent.opacity(0.24))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: JovieTokens.controlRadius, style: .continuous)
-                                .stroke(Color.jovieMetricAccent, lineWidth: 3)
-                        )
-                }
-
-                // Selection checkmark
-                ZStack {
-                    Circle()
-                        .fill(isSelected ? Color.jovieMetricAccent : Color.black.opacity(0.5))
-                        .frame(width: 24, height: 24)
-
-                    if isSelected {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                }
-                .padding(8)
-
-                // Date badge
-                VStack {
-                    Spacer()
-                    HStack {
-                        Text(photo.date.formatted(.dateTime.month(.abbreviated).day()))
-                            .font(.caption2)
-                            .fontWeight(.medium)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.black.opacity(0.6))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        Spacer()
-                    }
-                    .padding(8)
-                }
-
-                // Confidence indicator
-                if photo.confidence > 0.85 && !photo.isManuallyPicked {
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Image(systemName: "star.fill")
-                                .font(.caption)
-                                .foregroundColor(Color.appWarning)
-                                .padding(8)
-                        }
-                        Spacer()
-                    }
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            "Photo from \(photo.date.formatted(.dateTime.month(.wide).day().year()))\(photo.isManuallyPicked ? ", picked from your library" : photo.confidence > 0.85 ? ", high-confidence suggestion" : ", suggested progress photo")"
-        )
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint("Double tap to \(isSelected ? "remove from" : "add to") import")
-        .onAppear {
-            Task {
-                thumbnail = await PhotoLibraryScanner.shared.loadThumbnail(for: photo.asset)
-            }
-        }
-    }
 }
 
 #Preview {
     NavigationStack {
         BulkPhotoImportView()
-            .environmentObject(AuthManager.shared)
     }
 }

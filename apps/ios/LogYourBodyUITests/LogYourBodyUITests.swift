@@ -2131,9 +2131,9 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(importButton.isHittable)
         importButton.tap()
 
-        XCTAssertTrue(app.navigationBars["Import Photos"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Your past, on the timeline"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.descendants(matching: .any)["world_class_screen_importPhotos"].exists)
-        XCTAssertTrue(app.buttons["Start Scanning"].exists)
+        XCTAssertTrue(app.buttons["Look for photos"].exists)
     }
 
     func testLaunchPerformance() throws {

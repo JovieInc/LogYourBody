@@ -343,6 +343,8 @@ struct LogYourBodyApp: App {
             TrainingLiveSessionFixtureView()
         } else if let page = YourPageFixture.current {
             YourPageFixtureView(page: page)
+        } else if let page = ImportsFixture.current {
+            ImportsFixtureView(page: page)
         } else {
             ContentView()
         }

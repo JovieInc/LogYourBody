@@ -133,19 +133,59 @@ struct ShowLatestMetricsIntent: AppIntent {
     }
 }
 
+/// The newest numbers on a card: weight and when it was, body fat beside it.
+/// Siri draws the card itself, light or dark, so the words follow it.
 struct LatestMetricsIntentSnippet: View {
     let summary: BodyMetricLatestSummary
+    var system = MeasurementSystem.preferredFromDefaults
+    var now = Date()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Latest Metrics")
-                .font(.headline)
-
-            Text(summary.dialog)
-                .font(.body)
-                .fixedSize(horizontal: false, vertical: true)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: HomeV2Tokens.Space.row))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: HomeV2Tokens.Space.compact))
+        layout {
+            if let weight = summary.metrics.weight {
+                number(
+                    ScanText.mass(weight, system: system), ScanText.unit(system),
+                    size: HomeV2Tokens.TypeSize.progressValue, label: LatestMetricsText.time(summary.metrics.date, now: now)
+                )
+            }
+            if summary.metrics.weight != nil { Spacer(minLength: 0) }
+            if let bodyFat = summary.metrics.bodyFatPercentage {
+                number(ScanText.percent(bodyFat), "%", size: HomeV2Tokens.Space.margin, label: HomeV2ContextCopy.bodyFat)
+            }
         }
-        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(HomeV2Tokens.Space.inset)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary.dialog)
+    }
+
+    private func number(_ value: String, _ unit: String, size: CGFloat, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size).weight(.semibold))
+                Text(unit)
+                    .font(.custom(HomeV2Tokens.Editor.familyName, fixedSize: size * HomeV2Tokens.TypeSize.bigNumberUnitRatio))
+                    .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Text(label)
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+enum LatestMetricsText {
+    /// Today, 7:04 AM. Another day says its date.
+    static func time(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let day = calendar.isDate(date, inSameDayAs: now) ? "Today" : date.formatted(style.month(.abbreviated).day())
+        guard let time = HomeV2Provenance.timeText(for: date, calendar: calendar) else { return day }
+        return "\(day), \(time)"
     }
 }
 

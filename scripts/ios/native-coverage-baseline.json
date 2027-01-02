@@ -153,7 +153,6 @@
     "Features/Onboarding/Views/BodyScoreBodyFatVisualView.swift",
     "Services/RealtimeSyncManager+Part02.swift",
     "DesignSystem/Atoms/DSAuthLink.swift",
-    "DesignSystem/Organisms/BiometricAuthView.swift",
     "Services/VoiceCaptureService.swift",
     "Components/ProgressTimelineView.swift",
     "Views/BodySpecIntegrationView.swift",

@@ -57,6 +57,7 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
         goal: HomeV2TrendReading? = nil,
         axisLabelCount: Int = 4,
         todayLabel: String = "Today",
+        faintGap: TimeInterval = Self.faintGap,
         now: Date = Date(),
         calendar: Calendar = .current,
         locale: Locale = .current
@@ -93,7 +94,7 @@ struct HomeV2TrendLineModel: Equatable, Sendable {
                 control1: segment.control1,
                 control2: segment.control2,
                 end: segment.end,
-                isFaint: gap > Self.faintGap
+                isFaint: gap > faintGap
             )
         }
         return HomeV2TrendLineModel(
