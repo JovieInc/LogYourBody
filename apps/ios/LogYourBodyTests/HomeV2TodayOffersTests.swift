@@ -146,6 +146,8 @@ final class HomeV2TodayOffersTests: XCTestCase {
         XCTAssertNil(HomeV2HealthQuiet(weighIns: [day(14)], now: now).stopped, "One reading isn't a habit")
         XCTAssertEqual(HomeV2HealthQuiet(weighIns: [day(14)], now: now).last, day(14).date)
         XCTAssertNil(HomeV2HealthQuiet(weighIns: [], now: now).last)
+        let today = HomeV2HealthQuiet(weighIns: [WeighIn(date: Date(), isFromHealth: true)], now: Date())
+        XCTAssertNil(today.since(isHealthOff: true), "Never quiet since today")
     }
 
     func testNotNowSettlesOneQuietStretch() {

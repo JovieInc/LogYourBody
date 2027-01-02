@@ -95,8 +95,8 @@ struct HomeV2HealthQuiet: Equatable, Sendable {
 
     /// Someone who turned Apple Health off here isn't told that it is quiet.
     @MainActor
-    func since(isHealthOff: Bool) -> Date? {
-        if isHealthOff { return last }
+    func since(isHealthOff: Bool, calendar: Calendar = .current) -> Date? {
+        if isHealthOff { return last.flatMap { calendar.isDateInToday($0) ? nil : $0 } }
         let isOn = UserDefaults.standard.object(forKey: Constants.healthKitSyncEnabledKey) as? Bool ?? true
         return isOn && HealthKitManager.shared.isAuthorized ? stopped : nil
     }

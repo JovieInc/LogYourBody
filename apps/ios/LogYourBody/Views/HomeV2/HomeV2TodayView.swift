@@ -202,7 +202,9 @@ struct HomeV2TodayView: View {
             undoFailed: undoFailed,
             shareTitle: shareTitle,
             offerLine: offers.line,
-            healthQuietSince: offers.stillQuiet(since: isLoading ? nil : healthQuiet.since(isHealthOff: systemState == .healthOff))
+            healthQuietSince: isLoading ? nil : offers.stillQuiet(
+                since: healthQuiet.since(isHealthOff: systemState == .healthOff)
+            )
         )
     }
 
