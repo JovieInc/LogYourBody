@@ -81,6 +81,7 @@ struct ProgressPhotoAttachSheet: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("progress_photo_attach_sheet")
+        .worldClassScreen(.addProgressPhoto)
     }
 
     private func usePicked(_ asset: AppPhotoAsset) {
