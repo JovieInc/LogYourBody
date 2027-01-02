@@ -189,7 +189,7 @@ jobs:
           scripts/codex-setup.test.mjs
 
       - name: Test post-merge Launch Quality
-        run: node --test .github/scripts/post-merge-quality.test.mjs
+        run: node --test .github/scripts/post-merge-quality.test.mjs .github/scripts/annotate-failed-job.test.mjs
 
       - name: Verify LYB correction coverage against the base revision
         env:
