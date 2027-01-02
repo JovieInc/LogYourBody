@@ -40,7 +40,8 @@ struct DaysFixtureView: View {
         metrics = Self.readings.map { reading in
             Self.metric(
                 month: reading.month, day: reading.day, pounds: reading.pounds, bodyFat: reading.bodyFat,
-                photo: reading.hasPhoto && page != .noPhoto ? photo : nil, note: page == .note ? "Slept badly, ate late. Leg day." : nil
+                photo: reading.hasPhoto && page != .noPhoto ? photo : nil,
+                note: page == .note ? "Slept badly, ate late. Leg day." : nil
             )
         }
         let shown = switch page {

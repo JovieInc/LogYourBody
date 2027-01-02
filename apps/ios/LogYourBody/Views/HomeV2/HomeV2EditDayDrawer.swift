@@ -126,9 +126,9 @@ struct HomeV2EditDayDrawer: View {
     private var editor: some View {
         VStack(spacing: 0) {
             HomeV2ScreenHeader(title: HomeV2ContextCopy.longDay(model.date, now: model.now), titleIdentifier: "home_v2_log_sheet") {
-                HomeV2HeaderIconButton(systemImage: "xmark", label: HomeV2YouPageCopy.close, identifier: "home_v2_edit_close") {
-                    dismiss()
-                }
+                HomeV2HeaderIconButton(
+                    systemImage: "xmark", label: HomeV2YouPageCopy.close, identifier: "home_v2_edit_close"
+                ) { dismiss() }
                 .disabled(isBusy)
             } trailing: {
                 HomeV2SmallButton(
