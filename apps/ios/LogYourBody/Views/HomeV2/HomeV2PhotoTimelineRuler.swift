@@ -11,13 +11,10 @@ struct HomeV2PhotoTimelineRuler: View {
     let dates: [Date]
     let selected: Int
     let onSelect: (Int) -> Void
-    var photoURLs: [String?] = []
     var showsMonthLabels = true
-    var allowsVerticalScrolling = false
     var calendar = Calendar.current
     var accessibilityId = "home_v2_photo_ruler"
     var accessibilityName = "Photo timeline"
-    @Environment(\.layoutDirection) private var layoutDirection
 
     private static let monthFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -26,21 +23,17 @@ struct HomeV2PhotoTimelineRuler: View {
     }()
 
     private var span: DateInterval { HomeV2PhotoRulerPolicy.span(for: dates, calendar: calendar) }
-    private var usesFilmstrip: Bool {
-        HomeV2FilmstripPolicy.canRender(photoURLs: photoURLs, dateCount: dates.count) &&
-            HomeV2FilmstripPolicy.isEnabled()
-    }
 
     var body: some View {
         VStack(spacing: HomeV2Tokens.Space.tight) {
-            if showsMonthLabels && !usesFilmstrip {
+            if showsMonthLabels {
                 monthLabels
             }
             ticks
         }
         .padding(.horizontal, HomeV2Tokens.Space.inset)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(usesFilmstrip ? "\(accessibilityName), thumbnail strip" : accessibilityName)
+        .accessibilityLabel(accessibilityName)
         .accessibilityValue(dates.indices.contains(selected) ? HomeV2ContextCopy.dayFormatter.string(from: dates[selected]) : "")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -76,33 +69,15 @@ struct HomeV2PhotoTimelineRuler: View {
     private var ticks: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            if allowsVerticalScrolling {
-                track(width: width)
-                    .gesture(HomeV2HorizontalPhotoScrub { position in
-                        select(at: position, width: width)
-                    })
-                    .simultaneousGesture(
-                        SpatialTapGesture().onEnded { value in select(at: value.location.x, width: width) }
-                    )
-            } else {
-                track(width: width)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                        select(at: value.location.x, width: width)
-                    })
-            }
+            tickMarks(width: width)
+                .gesture(HomeV2HorizontalPhotoScrub { position in
+                    select(at: position, width: width)
+                })
+                .simultaneousGesture(
+                    SpatialTapGesture().onEnded { value in select(at: value.location.x, width: width) }
+                )
         }
         .frame(height: JovieTokens.minimumHitTarget)
-    }
-
-    @ViewBuilder
-    private func track(width: CGFloat) -> some View {
-        if usesFilmstrip {
-            HomeV2Filmstrip(photoURLs: photoURLs, selected: selected)
-                .frame(width: width, height: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
-        } else {
-            tickMarks(width: width)
-        }
     }
 
     private func tickMarks(width: CGFloat) -> some View {
@@ -134,13 +109,7 @@ struct HomeV2PhotoTimelineRuler: View {
     }
 
     private func select(at position: CGFloat, width: CGFloat) {
-        let index: Int?
-        if usesFilmstrip {
-            index = HomeV2FilmstripPolicy.Layout(count: dates.count, width: width)?
-                .index(at: position, rightToLeft: layoutDirection == .rightToLeft)
-        } else {
-            index = HomeV2PhotoRulerPolicy.nearestIndex(to: position / max(width, 1), dates: dates, span: span)
-        }
+        let index = HomeV2PhotoRulerPolicy.nearestIndex(to: position / max(width, 1), dates: dates, span: span)
         if let index, index != selected {
             onSelect(index)
             HapticManager.shared.selection()
@@ -157,7 +126,7 @@ struct HomeV2PhotoTimelineRuler: View {
 
 /// Rejects vertical intent before recognizing, leaving the enclosing scroll view
 /// free to handle it. Ignoring an already-recognized SwiftUI drag is too late.
-private struct HomeV2HorizontalPhotoScrub: UIGestureRecognizerRepresentable {
+struct HomeV2HorizontalPhotoScrub: UIGestureRecognizerRepresentable {
     let onChange: (CGFloat) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }

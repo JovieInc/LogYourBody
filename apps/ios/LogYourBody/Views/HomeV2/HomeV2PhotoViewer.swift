@@ -12,6 +12,7 @@ struct HomeV2Formatters {
     let weightValue: (BodyMetrics) -> Double?
     let bodyFatText: (BodyMetrics) -> String
     var bodyFatValue: (BodyMetrics) -> Double? = { $0.bodyFatPercentage }
+    var ffmiValue: (BodyMetrics) -> Double? = { _ in nil }
     let weightUnit: String
 }
 
@@ -31,29 +32,23 @@ enum HomeV2PhotoIndex {
     }
 }
 
-/// Full-screen photo viewer (Pencil P2/P3): the plate edge to edge, swipe
-/// between days with photos, "Photo details" behind one disclosure that
-/// opens the numbers, the timeline ruler and the photo tools. Nothing is
-/// drawn over the person.
+/// One photo, edge to edge, with its day on top, its numbers under it and the
+/// rest of the photos in a strip. Nothing is drawn over the person.
 struct HomeV2PhotoViewer: View {
     let bodyMetrics: [BodyMetrics]
     @Binding var selectedIndex: Int
     let formatters: HomeV2Formatters
-    let sourceLine: String?
     let onClose: () -> Void
     let onTool: (HomeV2PhotoTool) -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
-    @State private var showsDetails = false
     @State private var showsTools = false
     @State private var pendingTool: HomeV2PhotoTool?
-
-    private static let detailsCollapsedHeight: CGFloat = 64
+    @State private var failed: Set<Int> = []
+    @State private var attempts: [Int: Int] = [:]
 
     private var photoIndices: [Int] { HomeV2PhotoIndex.photoIndices(in: bodyMetrics) }
     private var chronological: [Int] { HomeV2PhotoIndex.chronologicalPhotoIndices(in: bodyMetrics) }
-    private var photoDates: [Date] { chronological.map { bodyMetrics[$0].date } }
 
     private var current: BodyMetrics? {
         bodyMetrics.indices.contains(selectedIndex) ? bodyMetrics[selectedIndex] : nil
@@ -61,83 +56,120 @@ struct HomeV2PhotoViewer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
+            header
             GeometryReader { geometry in
                 ScrollView {
                     HomeV2ViewerContentLayout(viewport: geometry.size) {
                         GeometryReader { stage in
                             photoStage(size: stage.size)
                         }
-                        VStack(spacing: 0) {
+                        VStack(spacing: HomeV2Tokens.Space.margin) {
                             if let current {
-                                if showsDetails {
-                                    details(for: current)
-                                } else {
-                                    detailsRow(for: current)
-                                }
+                                HomeV2PhotoNumbers(items: numbers(for: current))
                             }
+                            strip
                         }
+                        .padding(.vertical, HomeV2Tokens.Space.compact)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .accessibilityIdentifier("home_v2_viewer_scroll")
             }
         }
+        .readerWidth(.media)
         .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
         .sheet(isPresented: $showsTools, onDismiss: {
             guard let tool = pendingTool else { return }
             pendingTool = nil
             onTool(tool)
         }, content: {
             HomeV2PhotoToolsSheet(
-                dateText: current.map(formatters.dateText) ?? "",
-                positionText: HomeV2Copy.photoPosition(position(of: selectedIndex), of: photoIndices.count),
+                photoCount: photoIndices.count,
                 onSelect: { tool in
-                    if tool == .timeline {
-                        showsDetails = true
-                    } else {
-                        pendingTool = tool
-                    }
+                    // The strip under the photo already is the timeline.
+                    if tool != .timeline { pendingTool = tool }
                     showsTools = false
                 },
-                onDone: { showsTools = false }
+                onClose: { showsTools = false }
             )
         })
     }
 
+    private var header: some View {
+        HomeV2ScreenHeader(
+            title: current.map { HomeV2PhotoDate.text($0.date) } ?? HomeV2PhotoCopy.photos,
+            titleIdentifier: "home_v2_viewer_date"
+        ) {
+            HomeV2HeaderIconButton(
+                systemImage: "arrow.left", label: HomeV2PhotoCopy.back, identifier: "home_v2_viewer_close", action: onClose
+            )
+        } trailing: {
+            HomeV2PhotoToolsButton(identifier: "home_v2_viewer_tools") { showsTools = true }
+        }
+    }
+
+    private var strip: some View {
+        HomeV2PhotoStrip(
+            photoURLs: chronological.map { bodyMetrics[$0].photoUrl },
+            dates: chronological.map { bodyMetrics[$0].date },
+            selected: max(position(of: selectedIndex) - 1, 0),
+            onSelect: { position in
+                guard chronological.indices.contains(position) else { return }
+                selectedIndex = chronological[position]
+            }
+        )
+    }
+
     private func photoStage(size: CGSize) -> some View {
-        let height = min(size.height, size.width / HomeV2Tokens.photoAspectRatio)
-        let photoSize = CGSize(width: height * HomeV2Tokens.photoAspectRatio, height: height)
-        return HomeV2PhotoScrubber(
-            values: chronological, selection: $selectedIndex, width: size.width,
-            canActivate: photoIndices.contains(selectedIndex),
-            isNavigating: showsTools || pendingTool != nil, identifier: "home_v2_viewer"
-        ) { isScrubbing in
-            Group {
-                if isScrubbing, let current {
-                    SubjectPlateView(urlString: current.photoUrl ?? "", size: photoSize, preparedOnly: true)
-                        .frame(width: size.width, height: size.height)
-                } else {
-                    TabView(selection: $selectedIndex) {
-                        ForEach(photoIndices, id: \.self) { index in
-                            SubjectPlateView(urlString: bodyMetrics[index].photoUrl ?? "", size: photoSize)
-                                .frame(width: size.width, height: size.height)
-                                .tag(index)
-                        }
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
+        let height = min(size.height, size.width / HomeV2PhotoLayout.stageRatio)
+        let photoSize = CGSize(width: size.width, height: height)
+        return ZStack {
+            HomeV2PhotoScrubber(
+                values: chronological, selection: $selectedIndex, width: size.width,
+                canActivate: photoIndices.contains(selectedIndex),
+                isNavigating: showsTools || pendingTool != nil, identifier: "home_v2_viewer"
+            ) { isScrubbing in
+                plates(size: photoSize, isScrubbing: isScrubbing)
                     .frame(width: size.width, height: size.height)
+                    .task(id: isScrubbing ? "scrub" : "ready-\(selectedIndex)") {
+                        guard !isScrubbing else { return }
+                        await precomputeViewerWindow(photoSize)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(current.map { "Progress photo, \(HomeV2PhotoDate.text($0.date))" } ?? "Progress photo")
+                    .accessibilityValue(HomeV2Copy.photoPosition(position(of: selectedIndex), of: photoIndices.count))
+                    .accessibilityIdentifier("home_v2_viewer_stage")
+            }
+            if failed.contains(selectedIndex) {
+                HomeV2PhotoDidNotLoad {
+                    failed.remove(selectedIndex)
+                    attempts[selectedIndex, default: 0] += 1
                 }
             }
-            .task(id: isScrubbing ? "scrub" : "ready-\(selectedIndex)") {
-                guard !isScrubbing else { return }
-                await precomputeViewerWindow(photoSize)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(current.map { "Progress photo, \(formatters.dateText($0))" } ?? "Progress photo")
-            .accessibilityIdentifier("home_v2_viewer_stage")
         }
         .frame(width: size.width, height: size.height)
+    }
+
+    @ViewBuilder
+    private func plates(size: CGSize, isScrubbing: Bool) -> some View {
+        if isScrubbing, let current {
+            SubjectPlateView(urlString: current.photoUrl ?? "", size: size, preparedOnly: true)
+        } else {
+            TabView(selection: $selectedIndex) {
+                ForEach(photoIndices, id: \.self) { index in
+                    SubjectPlateView(
+                        urlString: bodyMetrics[index].photoUrl ?? "", size: size,
+                        attempt: attempts[index] ?? 0,
+                        onLoaded: { loaded in
+                            if loaded { failed.remove(index) } else { failed.insert(index) }
+                        }
+                    )
+                    .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
     }
 
     private func precomputeViewerWindow(_ target: CGSize) async {
@@ -160,231 +192,30 @@ struct HomeV2PhotoViewer: View {
         }
     }
 
-    private var topBar: some View {
-        VStack(spacing: HomeV2Tokens.Space.tight) {
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                closeButton
-                Spacer(minLength: 0)
-                if !dynamicTypeSize.isAccessibilitySize { photoHeading }
-                Spacer(minLength: 0)
-                toolsButton
-            }
-            if dynamicTypeSize.isAccessibilitySize { photoHeading }
+    private func numbers(for metric: BodyMetrics) -> [HomeV2PhotoNumbers.Item] {
+        var items: [HomeV2PhotoNumbers.Item] = []
+        if formatters.weightValue(metric) != nil {
+            items.append(.init(
+                id: "weight", title: HomeV2ContextCopy.weight,
+                value: "\(formatters.weightText(metric)) \(formatters.weightUnit)"
+            ))
         }
-        .padding(.horizontal, HomeV2Tokens.Space.row)
-        .padding(.bottom, dynamicTypeSize.isAccessibilitySize ? HomeV2Tokens.Space.tight : 0)
-        .frame(minHeight: JovieTokens.compactControlHeight)
-    }
-
-    private var photoHeading: some View {
-        VStack(spacing: 2) {
-            Text(current.map(formatters.dateText) ?? "")
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .headline)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("home_v2_viewer_date")
-            Text(HomeV2Copy.photoPosition(position(of: selectedIndex), of: photoIndices.count))
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .caption)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        if formatters.bodyFatValue(metric) != nil {
+            items.append(.init(id: "body_fat", title: HomeV2ContextCopy.bodyFat, value: formatters.bodyFatText(metric)))
         }
-        .multilineTextAlignment(.center)
-    }
-
-    private var closeButton: some View {
-        Button(action: onClose) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-                .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
+        if let ffmi = formatters.ffmiValue(metric) {
+            items.append(.init(id: "ffmi", title: HomeV2ContextCopy.ffmi, value: String(format: "%.1f", ffmi)))
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
-        .accessibilityIdentifier("home_v2_viewer_close")
-    }
-
-    private var toolsButton: some View {
-        Button {
-            showsTools = true
-        } label: {
-            HStack(spacing: HomeV2Tokens.Space.tight / 2) {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 16, weight: .medium))
-                Text(HomeV2PhotoCopy.tools)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            .frame(minWidth: 64, minHeight: JovieTokens.minimumHitTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(HomeV2PhotoCopy.photoTools)
-        .accessibilityIdentifier("home_v2_viewer_tools")
-    }
-
-    private func detailsRow(for metric: BodyMetrics) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: JovieTokens.subtleDuration)) { showsDetails = true }
-        } label: {
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                Text(HomeV2PhotoCopy.photoDetails(weight: "\(formatters.weightText(metric)) \(formatters.weightUnit)"))
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("home_v2_viewer_weight")
-                Spacer(minLength: HomeV2Tokens.Space.tight)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(HomeV2Tokens.Colors.quiet)
-            }
-            .padding(.horizontal, HomeV2Tokens.Space.margin)
-            .frame(minHeight: Self.detailsCollapsedHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows the day's numbers, the timeline and the photo tools")
-        .accessibilityIdentifier("home_v2_viewer_details")
-    }
-
-    private func details(for metric: BodyMetrics) -> some View {
-        VStack(spacing: 0) {
-            metricDetails(for: metric)
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .padding(.top, HomeV2Tokens.Space.compact)
-
-            HomeV2PhotoTimelineRuler(
-                dates: photoDates,
-                selected: max(position(of: selectedIndex) - 1, 0),
-                onSelect: { position in
-                    guard chronological.indices.contains(position) else { return }
-                    selectedIndex = chronological[position]
-                },
-                photoURLs: chronological.map { bodyMetrics[$0].photoUrl },
-                allowsVerticalScrolling: true
-            )
-            .padding(.top, HomeV2Tokens.Space.compact)
-
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4),
-                spacing: HomeV2Tokens.Space.tight
-            ) {
-                ForEach([HomeV2PhotoTool.compare, .timelapse, .allPhotos, .share]) { tool in
-                    toolButton(tool)
-                }
-            }
-            .padding(.horizontal, HomeV2Tokens.Space.inset)
-            .padding(.top, HomeV2Tokens.Space.tight)
-
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                Text(sourceLine ?? HomeV2PhotoCopy.measurementsSeparate)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: HomeV2Tokens.Space.tight)
-                Button {
-                    withAnimation(.easeInOut(duration: JovieTokens.subtleDuration)) { showsDetails = false }
-                } label: {
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(HomeV2Tokens.Colors.quiet)
-                        .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(HomeV2PhotoCopy.hideDetails)
-                .accessibilityIdentifier("home_v2_viewer_details_hide")
-            }
-            .padding(.leading, HomeV2Tokens.Space.margin)
-            .padding(.trailing, HomeV2Tokens.Space.row)
-            .padding(.bottom, HomeV2Tokens.Space.tight)
-        }
-    }
-
-    private func metricDetails(for metric: BodyMetrics) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: HomeV2Tokens.Space.compact))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: HomeV2Tokens.Space.tight))
-        return layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(formatters.weightText(metric)) \(formatters.weightUnit)")
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .medium, relativeTo: .title2)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .accessibilityIdentifier("home_v2_viewer_weight")
-                Text(sinceSentence(for: metric))
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .accessibilityIdentifier("home_v2_viewer_since")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                Text(HomeV2PhotoCopy.bodyFatEstimated(formatters.bodyFatText(metric)))
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                Text(HomeV2PhotoCopy.bodyFatChange(bodyFatDelta(for: metric)))
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    .accessibilityIdentifier("home_v2_viewer_body_fat_change")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-        }
-    }
-
-    private func toolButton(_ tool: HomeV2PhotoTool) -> some View {
-        Button {
-            onTool(tool)
-        } label: {
-            VStack(spacing: HomeV2Tokens.Space.tight / 2) {
-                Image(systemName: tool.systemImage)
-                    .font(.system(size: 22, weight: .regular))
-                Text(tool.shortTitle)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-            .frame(maxWidth: .infinity, minHeight: HomeV2Tokens.rowHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tool.title)
-        .accessibilityIdentifier("home_v2_viewer_action_\(tool.identifier)")
+        return items
     }
 
     private func position(of index: Int) -> Int {
         (chronological.firstIndex(of: index) ?? 0) + 1
     }
-
-    private func sinceSentence(for metric: BodyMetrics) -> String {
-        guard let firstIndex = HomeV2PhotoIndex.firstPhotoIndex(in: bodyMetrics),
-              firstIndex != selectedIndex,
-              let now = formatters.weightValue(metric),
-              let then = formatters.weightValue(bodyMetrics[firstIndex]) else {
-            return HomeV2Copy.firstPhoto
-        }
-        return HomeV2Copy.sinceSentence(
-            delta: now - then,
-            unit: formatters.weightUnit,
-            since: formatters.dateText(bodyMetrics[firstIndex])
-        )
-    }
-
-    private func bodyFatDelta(for metric: BodyMetrics) -> Double? {
-        guard let firstIndex = HomeV2PhotoIndex.firstPhotoIndex(in: bodyMetrics),
-              firstIndex != selectedIndex,
-              let now = formatters.bodyFatValue(metric),
-              let then = formatters.bodyFatValue(bodyMetrics[firstIndex]) else {
-            return nil
-        }
-        return now - then
-    }
 }
 
-/// Uses the details' intrinsic height so a wrapped date never loses space to
-/// the photo. Larger content scrolls while the close and tools controls stay visible.
+/// Uses the numbers' own height so large text never loses space to the photo.
+/// Larger content scrolls while the back and tools controls stay visible.
 private struct HomeV2ViewerContentLayout: Layout {
     let viewport: CGSize
 
@@ -402,7 +233,7 @@ private struct HomeV2ViewerContentLayout: Layout {
             proposal: ProposedViewSize(width: bounds.width, height: heights.photo)
         )
         subviews[1].place(
-            at: CGPoint(x: bounds.minX, y: bounds.maxY - heights.details), anchor: .topLeading,
+            at: CGPoint(x: bounds.minX, y: bounds.minY + heights.photo), anchor: .topLeading,
             proposal: ProposedViewSize(width: bounds.width, height: heights.details)
         )
     }
@@ -411,8 +242,8 @@ private struct HomeV2ViewerContentLayout: Layout {
         guard subviews.count == 2 else { return (0, 0) }
         let details = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         let photo = min(
-            width / HomeV2Tokens.photoAspectRatio,
-            max(HomeV2Layout.minimumStageHeight, viewport.height - details)
+            width / HomeV2PhotoLayout.stageRatio,
+            max(HomeV2PhotoLayout.minimumStage, viewport.height - details)
         )
         return (photo, details)
     }

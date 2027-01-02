@@ -3123,18 +3123,11 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(stage.waitForExistence(timeout: 30))
         stage.tap()
 
-        let details = app.buttons["home_v2_viewer_details"]
-        XCTAssertTrue(details.waitForExistence(timeout: 8), "The viewer keeps the numbers behind one disclosure")
-        XCTAssertFalse(app.descendants(matching: .any)["home_v2_photo_ruler"].exists, "Collapsed by default")
-        attachScreenshot(named: "home-v2-viewer-collapsed", from: app)
-        details.tap()
-
         XCTAssertTrue(
-            app.descendants(matching: .any)["home_v2_photo_ruler"].waitForExistence(timeout: 5),
-            "Details open the ruler"
+            app.descendants(matching: .any)["home_v2_photo_strip"].waitForExistence(timeout: 8),
+            "Every photo sits in a strip under the one on show"
         )
-        XCTAssertTrue(app.buttons["home_v2_viewer_action_compare"].exists, "and the photo tools")
-        attachScreenshot(named: "home-v2-viewer-details", from: app)
+        attachScreenshot(named: "home-v2-viewer-strip", from: app)
 
         app.buttons["home_v2_viewer_tools"].tap()
         let allPhotosTool = app.buttons["home_v2_photo_tool_all_photos"]
@@ -3160,11 +3153,11 @@ final class LogYourBodyUITests: XCTestCase {
         let stage = app.descendants(matching: .any)["home_v2_photo_stage"]
         XCTAssertTrue(stage.waitForExistence(timeout: 30))
         stage.tap()
-        let details = app.buttons["home_v2_viewer_details"]
-        XCTAssertTrue(details.waitForExistence(timeout: 8))
-        details.tap()
+        let tools = app.buttons["home_v2_viewer_tools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 8))
+        tools.tap()
 
-        let compare = app.buttons["home_v2_viewer_action_compare"]
+        let compare = app.buttons["home_v2_photo_tool_compare"]
         XCTAssertTrue(compare.waitForExistence(timeout: 5))
         compare.tap()
 

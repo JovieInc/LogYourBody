@@ -11,6 +11,7 @@ import SwiftUI
 /// trailing controls, on the page margin.
 struct HomeV2ScreenHeader<Leading: View, Trailing: View>: View {
     var title: String?
+    var titleIdentifier = ""
     @ViewBuilder let leading: () -> Leading
     @ViewBuilder let trailing: () -> Trailing
 
@@ -24,6 +25,7 @@ struct HomeV2ScreenHeader<Leading: View, Trailing: View>: View {
                     .minimumScaleFactor(0.8)
                     .padding(.horizontal, JovieTokens.minimumHitTarget * 2)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(titleIdentifier)
             }
             HStack(spacing: 0) {
                 leading()

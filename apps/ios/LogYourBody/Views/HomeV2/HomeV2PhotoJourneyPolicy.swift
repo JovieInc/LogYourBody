@@ -5,107 +5,76 @@
 import CoreGraphics
 import Foundation
 
-/// Copy for the photo journey (Pencil P2–P8).
+/// The words on the photo screens, as approved.
 enum HomeV2PhotoCopy {
+    static let photos = "Photos"
     static let tools = "Tools"
     static let photoTools = "Photo tools"
-    static let done = "Done"
+    static let close = "Close"
+    static let back = "Back"
     static let comparePhotos = "Compare photos"
     static let browseTimeline = "Browse timeline"
     static let playTimelapse = "Play timelapse"
     static let allPhotos = "All photos"
     static let shareProgress = "Share progress"
-    static let shareBoundary = "Share progress opens a preview. Review what is included before sharing."
-    static let photos = "Photos"
-    static let tapToOpen = "Tap a photo to open"
-    static let tryPhotoAgain = "Try again"
-    static let chooseBefore = "Choose the before photo"
-    static let chooseAfter = "Choose the after photo"
     static let compare = "Compare"
     static let timelapse = "Timelapse"
-    static let all = "All"
     static let share = "Share"
-    static let cancel = "Cancel"
-    static let hideDetails = "Hide details"
-    static let cardOptions = "Card options"
-    static let showNumbers = "Show numbers"
-    static let showDates = "Show dates"
-    static let cropPhotoTop = "Crop top of photos"
-    static let reviewPhotos = "Check the preview for faces and details you don’t want to share."
-    static let croppedPhotoNote = "Top of each photo cropped. Your face may still be visible; check the preview."
-    static let brand = "LogYourBody"
-    static let changeDates = "Change dates"
-    static let slider = "Slider"
+    static let tryAgain = "Try again"
+    static let didNotLoad = "This photo didn’t load"
+    static let pickFirst = "Pick the first photo"
+    static let pickSecond = "Pick the second photo"
+    static let slide = "Slide"
     static let sideBySide = "Side by side"
     static let overlay = "Overlay"
-    static let weight = "Weight"
-    static let estimatedBodyFat = "Est. body fat"
-    static let derivedFFMI = "Derived FFMI"
-    static let measurementsSeparate = "Measurements are separate from the photo."
+    static let differentPoses = "These are two different poses"
     static let speed = "Speed"
-    static let loopOff = "Loop off"
-    static let loopOn = "Loop on"
-    static let preparing = "Preparing photos…"
-    static let notEnoughPhotos = "Two photos are needed to compare."
-    static let needsAnotherPhoto = "Add another progress photo from Home, then try again."
-    static let shareLoadFailed = "Couldn’t load both photos. Try again, or choose different photos."
-    static let shareRenderFailed = "Couldn’t prepare the share card. Try again."
-    static let retryPhotos = "Retry photos"
+    static let playAgain = "Play again when it ends"
+    static let showNumbers = "Show my numbers"
+    static let showDates = "Show dates"
+    static let cropFace = "Crop out my face"
+    static let makingCard = "Making your card"
+    static let cardNotMade = "Your card isn’t ready"
+    static let cardNotMadeDetail = "Free up some space on this device, then make it again."
+    static let onePhotoDidNotLoad = "One photo didn’t load"
+    static let onePhotoDidNotLoadDetail = "Check your connection, then make the card again."
+    static let pickAnother = "Pick another photo"
+    static let addPhoto = "Add a photo"
+    static let onePhotoAWeek = "One photo\na week"
+    static let sameSpot = "Same spot, same light."
+    static let samePose = "Take it from the same spot, in the same pose."
     static let retryFraming = "Retry framing"
-    static let differentPose = "Different pose. Showing both photos."
 
-    static func insufficientPhotos(for tool: HomeV2PhotoTool) -> String {
-        tool == .share ? "Two photos are needed to share progress." : notEnoughPhotos
+    static func oneMore(for tool: HomeV2PhotoTool) -> String {
+        tool == .share ? "One more to share" : "One more to compare"
     }
 
-    static func photoDetails(weight: String) -> String {
-        "Photo details · \(weight)"
+    static func count(_ photos: Int) -> String {
+        "\(photos) photo\(photos == 1 ? "" : "s")"
     }
 
-    static func compareTitle(days: Int) -> String {
-        "Compare · \(days) day\(days == 1 ? "" : "s")"
+    static func days(_ days: Int) -> String {
+        "\(days) day\(days == 1 ? "" : "s")"
     }
 
-    static func timelapseSubtitle(from: String, to: String, count: Int) -> String {
-        "\(from) to \(to), \(count) photo\(count == 1 ? "" : "s")"
+    static func prepared(_ ready: Int, of total: Int) -> String {
+        "\(min(ready, total)) of \(count(total))"
     }
 
-    /// "−12.8 lb in 176 days".
-    static func cardHeadline(delta: Double?, unit: String, days: Int) -> String {
-        let period = "in \(days) day\(days == 1 ? "" : "s")"
-        guard let delta, delta.isFinite else { return "Weight change unavailable" }
-        guard abs(delta) >= 0.05 else { return "No change \(period)" }
-        return "\(signed(delta)) \(unit) \(period)"
+    /// "Down 12.8 lb", or nothing when either day has no weight.
+    static func change(_ delta: Double?, unit: String) -> String? {
+        guard let delta, delta.isFinite else { return nil }
+        guard abs(delta) >= 0.05 else { return "No change" }
+        return "\(delta < 0 ? "Down" : "Up") \(String(format: "%.1f", abs(delta))) \(unit)"
     }
 
-    static func bodyFatDeltaLine(_ points: Double?) -> String? {
-        guard let points, abs(points) >= 0.05 else { return nil }
-        return "\(estimatedBodyFat) \(signed(points)) pts"
-    }
-
-    static func bodyFatTransition(from: Double?, to: Double?) -> String? {
-        guard let from, let to else { return nil }
-        return "Body fat: \(String(format: "%.1f", from))% → \(String(format: "%.1f", to))%"
-    }
-
-    static func estimatedBySource(_ source: String) -> String {
-        source == HomeV2ContextCopy.typed
-            ? "Body fat estimate entered by you."
-            : "Body fat estimated by your \(source)."
-    }
-
-    static func bodyFatEstimated(_ text: String) -> String {
-        "\(text) estimated"
-    }
-
-    static func bodyFatChange(_ points: Double?) -> String {
-        guard let points, points.isFinite else { return "Body fat · no comparison" }
-        guard abs(points) >= 0.05 else { return "Body fat · no change" }
-        return "Body fat · \(signed(points)) pts"
-    }
-
-    static func playbackSummary(speed: Double, loops: Bool) -> String {
-        "Playback · \(speedText(speed)) · \(loops ? loopOn : loopOff)"
+    /// The one to swap so both photos stand the same way.
+    static func pickMatching(_ viewpoint: BodyViewpoint) -> String {
+        switch viewpoint {
+        case .front: return "Pick a front one"
+        case .side: return "Pick a side one"
+        case .unknown: return "Pick another"
+        }
     }
 
     static func speedText(_ speed: Double) -> String {
@@ -119,13 +88,57 @@ enum HomeV2PhotoCopy {
     }
 }
 
-/// Empty Photos library. The existing attach sheet owns capture, import,
-/// cancel, a denied-permission explanation and retry.
+/// Days on the photo screens: "Dec 23", with the year once it isn't this one.
+enum HomeV2PhotoDate {
+    static func text(
+        _ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
+        let sameYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+        return date.formatted(sameYear ? style : style.year())
+    }
+
+    /// "Sep" beside "Dec". Two days in one month need the day to tell them apart.
+    static func month(
+        _ date: Date, against other: Date, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated)
+        let sameMonth = calendar.component(.month, from: date) == calendar.component(.month, from: other)
+        return date.formatted(sameMonth ? style.day() : style)
+    }
+}
+
+/// Measures from the approved photo drawings at 393 x 852.
+enum HomeV2PhotoLayout {
+    static let stageRatio: CGFloat = 3.0 / 4.0
+    static let minimumStage: CGFloat = 200
+    static let gridColumns = 3
+    static let gridGap: CGFloat = 3
+    static let monthRow: CGFloat = 48
+    static let stripCell = CGSize(width: 28, height: 52)
+    static let stripSelectedWidth: CGFloat = 40
+    static let stripGap: CGFloat = 4
+    static let stripRadius: CGFloat = 5
+    static let stripQuiet: Double = 0.6
+    static let track: CGFloat = 3
+    static let fader: CGFloat = 20
+    static let handle: CGFloat = 36
+    static let handleRadius: CGFloat = 12
+    static let toolRow: CGFloat = 56
+    static let panelRadius: CGFloat = 26
+    static let waiting: Double = 0.35
+
+    /// As tall as the drawing's 3:4, or what's left above the controls.
+    static func stage(width: CGFloat, height: CGFloat, below: CGFloat) -> CGSize {
+        guard width.isFinite, width > 0, height.isFinite else { return .zero }
+        return CGSize(width: width, height: min(width / stageRatio, max(minimumStage, height - below)))
+    }
+}
+
+/// Empty Photos library, and the add action on Today's empty stage.
 enum HomeV2EmptyPhotoLibrary {
     static let title = "Add progress photo"
-    static let why = "A photo on a weigh-in day sits with the weight for that day. You can skip it."
-    static let privacy = "Photos are optional. Camera and photo library access are asked only when you add one."
-    static let posing = "Optional: use the same place and lighting each week."
     static let captureOrImport = "Take a photo or choose one from your library."
 
     static func showsEmptyState(photoCount: Int) -> Bool {
@@ -153,22 +166,12 @@ enum HomeV2PhotoTool: String, CaseIterable, Identifiable {
         }
     }
 
-    var shortTitle: String {
-        switch self {
-        case .compare: return HomeV2PhotoCopy.compare
-        case .timeline: return HomeV2PhotoCopy.browseTimeline
-        case .timelapse: return HomeV2PhotoCopy.timelapse
-        case .allPhotos: return HomeV2PhotoCopy.all
-        case .share: return HomeV2PhotoCopy.share
-        }
-    }
-
     var systemImage: String {
         switch self {
         case .compare: return "rectangle.split.2x1"
-        case .timeline: return "slider.horizontal.below.rectangle"
+        case .timeline: return "calendar"
         case .timelapse: return "play"
-        case .allPhotos: return "square.grid.2x2"
+        case .allPhotos: return "photo.on.rectangle"
         case .share: return "square.and.arrow.up"
         }
     }
@@ -240,35 +243,9 @@ enum HomeV2PhotoRulerPolicy {
     }
 }
 
-/// Appearance and hit geometry only; the ruler owns all selection callbacks.
+/// Where the photos under the viewer sit, and which one a finger is on. The
+/// strip owns no selection of its own.
 enum HomeV2FilmstripPolicy {
-    static let gateKey = "home_v2_glass_filmstrip_v1"
-    static let fixtureArgument = "-lybUITestGlassFilmstrip"
-
-    static func canRender(photoURLs: [String?], dateCount: Int) -> Bool {
-        photoURLs.count == dateCount && photoURLs.contains {
-            !($0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-        }
-    }
-
-    @MainActor
-    static func isEnabled(
-        arguments: [String] = ProcessInfo.processInfo.arguments,
-        environment: [String: String] = ProcessInfo.processInfo.environment,
-        checkGate: ((String) -> Bool)? = nil
-    ) -> Bool {
-        #if DEBUG
-        if arguments.contains(fixtureArgument),
-           arguments.contains("-lybUITestPhotoTimelineHUDFixture"),
-           UUID(uuidString: environment["XCTestSessionIdentifier"] ?? "") != nil,
-           environment["XCTestBundlePath"]?.hasSuffix("/LogYourBodyUITests.xctest") == true {
-            return true
-        }
-        #endif
-        let check = checkGate ?? { AppServicePorts.analyticsTracker.isFeatureEnabled(flagKey: $0) }
-        return check(gateKey)
-    }
-
     struct Layout {
         let count: Int
         let width: CGFloat
@@ -279,8 +256,9 @@ enum HomeV2FilmstripPolicy {
             guard count > 0, width.isFinite, width > 0 else { return nil }
             self.count = count
             self.width = width
-            visibleCount = min(count, Int(min(14, max(1, width / 20))))
-            stripWidth = min(width, CGFloat(count) * 28)
+            let slot = HomeV2PhotoLayout.stripCell.width + HomeV2PhotoLayout.stripGap
+            visibleCount = min(count, Int(min(14, max(1, width / slot))))
+            stripWidth = min(width, CGFloat(visibleCount) * slot)
         }
 
         var cellWidth: CGFloat { stripWidth / CGFloat(visibleCount) }
@@ -416,13 +394,25 @@ struct HomeV2PhotoPair: Identifiable, Equatable {
 /// Removes the top portion before aspect-filling the pane. Scaling the
 /// remaining image avoids the empty strip left by translating a fitted image.
 enum HomeV2ShareCropPolicy {
+    /// What comes off when nobody could be found in the photo.
     static let topFraction: CGFloat = 0.22
+    static let chinRoom: CGFloat = 0.02
+    static let mostRemoved: CGFloat = 0.6
 
-    static func drawRect(imageSize: CGSize, in target: CGSize, cropsTop: Bool) -> CGRect {
+    /// Everything down to just under the chin. Face and neck come from Vision,
+    /// as distances from the top of the photo. A body with no head in the
+    /// picture has nothing to remove.
+    static func fraction(chin: CGFloat?, neck: CGFloat?, foundBody: Bool) -> CGFloat {
+        let lowest = [chin.map { $0 + chinRoom }, neck].compactMap { $0 }.filter(\.isFinite).max()
+        guard let lowest else { return foundBody ? 0 : topFraction }
+        return min(max(lowest, 0), mostRemoved)
+    }
+
+    static func drawRect(imageSize: CGSize, in target: CGSize, removingTop fraction: CGFloat) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0, target.width > 0, target.height > 0 else {
             return CGRect(origin: .zero, size: target)
         }
-        let removedHeight = cropsTop ? imageSize.height * topFraction : 0
+        let removedHeight = imageSize.height * min(max(fraction, 0), mostRemoved)
         let remainingHeight = imageSize.height - removedHeight
         let scale = max(target.width / imageSize.width, target.height / remainingHeight)
         return CGRect(

@@ -4,86 +4,84 @@
 //
 import SwiftUI
 
-/// Photo tools (Pencil P8): every optional photo destination behind one
-/// disclosure, with the share boundary spelled out.
-struct HomeV2PhotoToolsSheet: View {
-    let dateText: String
-    let positionText: String
-    let onSelect: (HomeV2PhotoTool) -> Void
-    let onDone: () -> Void
+/// The small button that opens the photo tools, from the grid or from one photo.
+struct HomeV2PhotoToolsButton: View {
+    let identifier: String
+    let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: HomeV2Tokens.Space.tight) {
-                Text(HomeV2PhotoCopy.photoTools)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .headline)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("home_v2_photo_tools")
-                Spacer(minLength: HomeV2Tokens.Space.tight)
-                Button(action: onDone) {
-                    Text(HomeV2PhotoCopy.done)
+        HomeV2SmallButton(title: HomeV2PhotoCopy.tools, style: .quiet, identifier: identifier, action: action)
+            .accessibilityLabel(HomeV2PhotoCopy.photoTools)
+            .padding(.trailing, HomeV2Tokens.Header.iconInset)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// Everything the photos can do, in one short drawer.
+struct HomeV2PhotoToolsSheet: View {
+    let photoCount: Int
+    let onSelect: (HomeV2PhotoTool) -> Void
+    let onClose: () -> Void
+    @State private var height: CGFloat = 440
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                HomeV2ScreenHeader(title: HomeV2PhotoCopy.photoTools, titleIdentifier: "home_v2_photo_tools") {
+                    HomeV2HeaderIconButton(
+                        systemImage: "xmark", label: HomeV2PhotoCopy.close, identifier: "home_v2_photo_tools_close",
+                        action: onClose
+                    )
+                } trailing: {
+                    Text(HomeV2PhotoCopy.count(photoCount))
                         .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                        .frame(minWidth: JovieTokens.minimumHitTarget, minHeight: JovieTokens.minimumHitTarget)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                        .lineLimit(1)
+                        .padding(.trailing, HomeV2Tokens.Header.iconInset)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home_v2_photo_tools_done")
+                .padding(.vertical, HomeV2Tokens.Space.tight)
+
+                ForEach(HomeV2PhotoTool.allCases, content: row)
             }
-            .padding(.horizontal, HomeV2Tokens.Space.margin)
-            .frame(minHeight: HomeV2Tokens.rowHeight)
-
-            VStack(alignment: .leading, spacing: HomeV2Tokens.Space.tight / 2) {
-                Text(dateText)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .bold, relativeTo: .title2)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                Text(positionText)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+            .padding(.bottom, HomeV2Tokens.Space.compact)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { measured in
+                height = measured
             }
-            .padding(.horizontal, HomeV2Tokens.Space.margin)
-            .padding(.vertical, HomeV2Tokens.Space.margin)
-
-            ForEach(HomeV2PhotoTool.allCases) { tool in
-                Button {
-                    onSelect(tool)
-                } label: {
-                    HStack(spacing: HomeV2Tokens.Space.compact) {
-                        Image(systemName: tool.systemImage)
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                            .frame(width: 20)
-                        Text(tool.title)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                        Spacer(minLength: HomeV2Tokens.Space.tight)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(HomeV2Tokens.Colors.quiet)
-                    }
-                    .padding(.horizontal, HomeV2Tokens.Space.margin)
-                    .frame(minHeight: 60)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { HomeV2Hairline().padding(.horizontal, HomeV2Tokens.Space.margin) }
-                .accessibilityIdentifier("home_v2_photo_tool_\(tool.identifier)")
-            }
-
-            Text(HomeV2PhotoCopy.shareBoundary)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .padding(.vertical, HomeV2Tokens.Space.margin)
-
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(HomeV2Tokens.Colors.elevated)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.hidden)
         .presentationBackground(HomeV2Tokens.Colors.elevated)
+        .preferredColorScheme(.dark)
+    }
+
+    private func row(_ tool: HomeV2PhotoTool) -> some View {
+        Button {
+            onSelect(tool)
+        } label: {
+            HStack(spacing: HomeV2Tokens.Space.compact) {
+                Image(systemName: tool.systemImage)
+                    .font(.system(size: HomeV2Tokens.Header.glyph - 2, weight: .regular))
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .frame(width: HomeV2Tokens.Header.glyph)
+                    .accessibilityHidden(true)
+                Text(tool.title)
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                    .foregroundStyle(HomeV2Tokens.Colors.ink)
+                Spacer(minLength: HomeV2Tokens.Space.tight)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .frame(minHeight: HomeV2PhotoLayout.toolRow)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home_v2_photo_tool_\(tool.identifier)")
     }
 }

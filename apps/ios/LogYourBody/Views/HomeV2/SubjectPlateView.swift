@@ -31,6 +31,9 @@ struct SubjectPlateView: View {
     let size: CGSize
     var preparedOnly = false
     var drawingRegistration: BodyPhotoRegistration?
+    /// Change it to load the photo again.
+    var attempt = 0
+    var onLoaded: (Bool) -> Void = { _ in }
 
     @State private var plate: UIImage?
     @State private var original: UIImage?
@@ -91,7 +94,7 @@ struct SubjectPlateView: View {
                 registration.rotation, registration.scale
             ].map { String(format: "%.3f", $0) }.joined(separator: ",")
         } ?? ""
-        return "\(urlString)|\(width)x\(height)|\(registration)"
+        return "\(urlString)|\(width)x\(height)|\(registration)|\(attempt)"
     }
 
     private var safeSize: CGSize {
@@ -128,6 +131,7 @@ struct SubjectPlateView: View {
             plate = prepared
             stageSized = true
             showsRetry = retryVisible
+            onLoaded(true)
             return
         }
         plate = nil
@@ -136,10 +140,10 @@ struct SubjectPlateView: View {
         guard let pixels = ProgressPhotoImagePipeline.targetMaxPixelSize(points: safeSize, scale: displayScale) else {
             return
         }
-        guard let image = await ImageCacheService.shared.loadImage(from: urlString, maxPixelSize: pixels),
-              !Task.isCancelled else {
-            return
-        }
+        let image = await ImageCacheService.shared.loadImage(from: urlString, maxPixelSize: pixels)
+        guard !Task.isCancelled else { return }
+        onLoaded(image != nil)
+        guard let image else { return }
         original = image
 
         if focus == nil {
@@ -205,7 +209,7 @@ struct HomeV2PhotoLoadFailureChrome: ViewModifier {
     func body(content: Content) -> some View {
         if failed {
             content
-                .accessibilityAction(named: Text(HomeV2PhotoCopy.tryPhotoAgain), retry)
+                .accessibilityAction(named: Text(HomeV2PhotoCopy.tryAgain), retry)
                 .overlay(alignment: .top) { failureChrome }
         } else {
             content
@@ -220,7 +224,7 @@ struct HomeV2PhotoLoadFailureChrome: ViewModifier {
                 .padding(HomeV2Tokens.Space.tight)
                 .background(HomeV2Tokens.Colors.shell)
                 .allowsHitTesting(false)
-            Button(HomeV2PhotoCopy.tryPhotoAgain, action: retry)
+            Button(HomeV2PhotoCopy.tryAgain, action: retry)
                 .buttonStyle(.plain)
                 .padding(.horizontal, HomeV2Tokens.Space.row)
                 .frame(minHeight: JovieTokens.minimumHitTarget)

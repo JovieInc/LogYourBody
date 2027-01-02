@@ -120,7 +120,7 @@ enum TorsoFocusService {
         }
     }
 
-    private static func cgImagePropertyOrientation(
+    static func cgImagePropertyOrientation(
         of orientation: UIImage.Orientation
     ) -> CGImagePropertyOrientation {
         switch orientation {

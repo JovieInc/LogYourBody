@@ -4,11 +4,11 @@
 //
 import SwiftUI
 
-/// Where a photo tool goes (Pencil P4–P7). Presented from the viewer; the
+/// Where a photo tool goes. Presented from the grid or from one photo; the
 /// item changes in place when one tool leads to another.
 enum HomeV2PhotoRoute: Identifiable, Equatable {
     case compare(HomeV2PhotoPair)
-    case pickDates(HomeV2PhotoPair)
+    case pick(HomeV2PhotoPair, HomeV2PhotoSide, then: HomeV2PhotoTool)
     case allPhotos
     case share(HomeV2PhotoPair)
     case timelapse
@@ -17,7 +17,7 @@ enum HomeV2PhotoRoute: Identifiable, Equatable {
     var id: String {
         switch self {
         case .compare(let pair): return "compare-\(pair.id)"
-        case .pickDates(let pair): return "pick-\(pair.id)"
+        case .pick(let pair, let side, let tool): return "pick-\(pair.id)-\(side.rawValue)-\(tool.id)"
         case .allPhotos: return "all"
         case .share(let pair): return "share-\(pair.id)"
         case .timelapse: return "timelapse"
@@ -33,6 +33,17 @@ enum HomeV2PhotoRoute: Identifiable, Equatable {
         case .timelapse: return .timelapse
         case .timeline: return nil
         }
+    }
+
+    /// The pair with one side swapped, older photo first.
+    static func swapping(
+        _ side: HomeV2PhotoSide, of pair: HomeV2PhotoPair, to index: Int, days: [Date]
+    ) -> HomeV2PhotoPair {
+        let kept = side == .first ? pair.after : pair.before
+        guard days.indices.contains(index), days.indices.contains(kept), index != kept else { return pair }
+        return days[index] <= days[kept]
+            ? HomeV2PhotoPair(before: index, after: kept)
+            : HomeV2PhotoPair(before: kept, after: index)
     }
 }
 
@@ -50,6 +61,7 @@ extension DashboardViewLiquid {
                 let base = formatBodyFatValue(metric.bodyFatPercentage)
                 return base == "–" ? base : "\(base)%"
             },
+            ffmiValue: { homeV2FFMIValue($0) },
             weightUnit: homeV2DisplayUnit
         )
     }
@@ -60,13 +72,6 @@ extension DashboardViewLiquid {
             in: metric, owner: authManager.currentUser?.id,
             heightCm: authManager.currentUser?.profile?.height
         )
-    }
-
-    var homeV2BodyFatSource: String? {
-        bodyMetrics
-            .filter { $0.bodyFatPercentage != nil }
-            .max { $0.date < $1.date }
-            .map { HomeV2Provenance.label(for: $0, field: .bodyFat) }
     }
 
     /// The pair a tool starts from: the first photo against the selected one.
@@ -89,7 +94,6 @@ extension DashboardViewLiquid {
             bodyMetrics: bodyMetrics,
             selectedIndex: $selectedIndex,
             formatters: homeV2Formatters,
-            sourceLine: homeV2BodyFatSource.map { HomeV2PhotoCopy.estimatedBySource($0) },
             onClose: { isHomeV2ViewerPresented = false },
             onTool: { openHomeV2PhotoTool($0) }
         )
@@ -100,100 +104,88 @@ extension DashboardViewLiquid {
 
     @ViewBuilder
     func homeV2PhotoRouteView(_ route: HomeV2PhotoRoute) -> some View {
+        let close = { homeV2PhotoRoute = nil }
         switch route {
         case .compare(let pair):
             HomeV2CompareView(
-                bodyMetrics: bodyMetrics,
-                pair: Binding(
-                    get: { pair },
-                    set: { homeV2PhotoRoute = .compare($0) }
-                ),
-                formatters: homeV2Formatters,
-                ffmiValue: { homeV2FFMIValue($0) },
-                bodyFatSource: homeV2BodyFatSource,
-                onClose: { homeV2PhotoRoute = nil },
-                onShare: { homeV2PhotoRoute = .share($0) },
-                onChangeDates: { homeV2PhotoRoute = .pickDates(pair) }
+                bodyMetrics: bodyMetrics, pair: pair, formatters: homeV2Formatters,
+                onClose: close,
+                onShare: { homeV2PhotoRoute = .share(pair) },
+                onPick: { homeV2PhotoRoute = .pick(pair, $0, then: .compare) }
             )
-        case .pickDates(let pair):
-            HomeV2AllPhotosPicker(
-                bodyMetrics: bodyMetrics,
-                formatters: homeV2Formatters,
-                onPick: { homeV2PhotoRoute = .compare($0) },
-                onCancel: { homeV2PhotoRoute = .compare(pair) },
-                onAddPhoto: { presentHomePhotoAdd() }
+        case .pick(let pair, let side, let tool):
+            HomeV2AllPhotosView(
+                bodyMetrics: bodyMetrics, formatters: homeV2Formatters,
+                mode: .pick(side, other: side == .first ? pair.after : pair.before),
+                onSelect: { index in
+                    let chosen = HomeV2PhotoRoute.swapping(side, of: pair, to: index, days: bodyMetrics.map(\.date))
+                    homeV2PhotoRoute = HomeV2PhotoRoute.destination(for: tool, pair: chosen)
+                },
+                onClose: { homeV2PhotoRoute = HomeV2PhotoRoute.destination(for: tool, pair: pair) }
             )
         case .allPhotos:
             HomeV2AllPhotosView(
-                bodyMetrics: bodyMetrics,
-                formatters: homeV2Formatters,
-                mode: .browse,
+                bodyMetrics: bodyMetrics, formatters: homeV2Formatters, mode: .browse,
                 onSelect: { index in
                     selectedIndex = index
-                    homeV2PhotoRoute = nil
+                    close()
                 },
-                onClose: { homeV2PhotoRoute = nil },
+                onClose: close,
+                onTool: { tool in
+                    // One photo is right behind this page, and its strip is the timeline.
+                    if tool == .timeline { close() } else { openHomeV2PhotoTool(tool) }
+                },
                 onAddPhoto: { presentHomePhotoAdd() }
             )
         case .share(let pair):
             HomeV2ShareView(
-                bodyMetrics: bodyMetrics,
-                pair: pair,
-                formatters: homeV2Formatters,
-                onCancel: { homeV2PhotoRoute = nil }
+                bodyMetrics: bodyMetrics, pair: pair, formatters: homeV2Formatters,
+                onCancel: close,
+                onPick: { homeV2PhotoRoute = .pick(pair, $0, then: .share) }
             )
         case .insufficientPhotos(let tool):
-            VStack(spacing: HomeV2Tokens.Space.margin) {
-                ScrollView {
-                    VStack(spacing: HomeV2Tokens.Space.margin) {
-                        Text(HomeV2PhotoCopy.insufficientPhotos(for: tool))
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .semibold, relativeTo: .title2)
-                            .foregroundStyle(HomeV2Tokens.Colors.ink)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("home_v2_photos_needed")
-                        Text(HomeV2PhotoCopy.needsAnotherPhoto)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                            .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    }
-                    .padding(.top, HomeV2Tokens.Space.margin)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                HomeV2PrimaryButton(
-                    title: "Back to photo",
-                    identifier: "home_v2_photos_needed_back",
-                    action: { homeV2PhotoRoute = nil }
-                )
-            }
-            .multilineTextAlignment(.center)
-            .padding(HomeV2Tokens.Space.margin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
+            HomeV2OnePhotoPage(
+                tool: tool,
+                photoURL: HomeV2PhotoIndex.chronologicalPhotoIndices(in: bodyMetrics).last.flatMap { bodyMetrics[$0].photoUrl },
+                onClose: close, onAddPhoto: { presentHomePhotoAdd() }
+            )
         case .timelapse:
             HomeV2TimelapseView(
-                bodyMetrics: bodyMetrics,
-                formatters: homeV2Formatters,
-                onClose: { homeV2PhotoRoute = nil }
+                bodyMetrics: bodyMetrics, onClose: close,
+                onShare: { openHomeV2PhotoTool(.share) }
             )
         }
     }
 
-    /// All photos from Home (H2's "All photos"). A photo opens the viewer.
+    /// All photos from Today. A photo opens on its own page.
     var homeV2AllPhotosFromHome: some View {
         HomeV2AllPhotosView(
             bodyMetrics: bodyMetrics,
             formatters: homeV2Formatters,
             mode: .browse,
-            onSelect: { index in
-                selectedIndex = index
-                isHomeV2AllPhotosPresented = false
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(450))
-                    isHomeV2ViewerPresented = true
+            onSelect: { openHomeV2Photo($0) },
+            onClose: { isHomeV2AllPhotosPresented = false },
+            onTool: { tool in
+                if tool == .timeline, let newest = HomeV2PhotoIndex.chronologicalPhotoIndices(in: bodyMetrics).last {
+                    openHomeV2Photo(newest)
+                } else {
+                    openHomeV2PhotoTool(tool)
                 }
             },
-            onClose: { isHomeV2AllPhotosPresented = false },
             onAddPhoto: { presentHomePhotoAdd() }
         )
+        .fullScreenCover(item: $homeV2PhotoRoute) { route in
+            homeV2PhotoRouteView(route)
+        }
+    }
+
+    private func openHomeV2Photo(_ index: Int) {
+        selectedIndex = index
+        isHomeV2AllPhotosPresented = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            isHomeV2ViewerPresented = true
+        }
     }
 
     /// The photos cover sits above the attach sheet. Dismiss it, then open the
@@ -206,35 +198,5 @@ extension DashboardViewLiquid {
             try? await Task.sleep(for: .milliseconds(450))
             presentProgressPhotoAttach(for: homeV2DisplayedTodayMetric())
         }
-    }
-}
-
-/// The two-tap picker Compare uses to change its dates.
-struct HomeV2AllPhotosPicker: View {
-    let bodyMetrics: [BodyMetrics]
-    let formatters: HomeV2Formatters
-    let onPick: (HomeV2PhotoPair) -> Void
-    let onCancel: () -> Void
-    var onAddPhoto: (() -> Void)?
-
-    @State private var before: Int?
-
-    var body: some View {
-        HomeV2AllPhotosView(
-            bodyMetrics: bodyMetrics,
-            formatters: formatters,
-            mode: .pick,
-            onSelect: { index in
-                if let before, before != index {
-                    let ordered = [before, index].sorted { bodyMetrics[$0].date < bodyMetrics[$1].date }
-                    onPick(HomeV2PhotoPair(before: ordered[0], after: ordered[1]))
-                } else {
-                    before = index
-                }
-            },
-            onClose: onCancel,
-            onAddPhoto: onAddPhoto,
-            pickHint: before == nil ? HomeV2PhotoCopy.chooseBefore : HomeV2PhotoCopy.chooseAfter
-        )
     }
 }

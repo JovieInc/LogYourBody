@@ -26,7 +26,7 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         stage.press(forDuration: 1.3)
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
         app.buttons["home_v2_viewer_tools"].tap()
-        app.buttons["home_v2_photo_tools_done"].tap()
+        app.buttons["home_v2_photo_tools_close"].tap()
         XCTAssertFalse(mode.exists)
         stage.press(forDuration: 1.3)
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
@@ -34,130 +34,108 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
         app.buttons["home_v2_photo_stage"].tap()
         XCTAssertTrue(app.buttons["home_v2_viewer_close"].waitForExistence(timeout: 5))
         XCTAssertFalse(mode.exists, "Reopening the viewer starts in normal photo mode")
-        assertGlassFilmstripKeepsPhotoDateAndWeightTogether(in: app)
+        assertStripKeepsPhotoDateAndWeightTogether(in: app)
     }
 
-    private func assertGlassFilmstripKeepsPhotoDateAndWeightTogether(in app: XCUIApplication) {
-        app.buttons["home_v2_viewer_details"].tap()
-        let ruler = app.descendants(matching: .any)["home_v2_photo_ruler"]
-        reveal(ruler, in: app)
-        XCTAssertTrue(ruler.label.contains("thumbnail strip"), "The default-off fixture must exercise the glass strip")
-        XCTAssertGreaterThanOrEqual(ruler.frame.height, 44)
+    private func assertStripKeepsPhotoDateAndWeightTogether(in app: XCUIApplication) {
+        let strip = app.descendants(matching: .any)["home_v2_photo_strip"]
+        reveal(strip, in: app)
+        XCTAssertGreaterThanOrEqual(strip.frame.height, 44)
+        let stage = app.descendants(matching: .any)["home_v2_viewer_stage"]
         let heading = app.staticTexts["home_v2_viewer_date"]
         let weight = app.staticTexts["home_v2_viewer_weight"]
-        let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
-        let end = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+        let start = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+        let end = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: end)
         let oldest = expectation(for: NSPredicate(format: "label == %@", "186.7 lb"), evaluatedWith: weight)
         XCTAssertEqual(XCTWaiter.wait(for: [oldest], timeout: 5), .completed)
-        XCTAssertTrue(app.staticTexts["Photo 1 of 5"].exists)
+        XCTAssertEqual(stage.value as? String, "Photo 1 of 5")
         let oldestDate = heading.label
-        capture(app, named: "glass-filmstrip-oldest-photo-and-metrics")
-        ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        capture(app, named: "photo-strip-oldest-photo-and-numbers")
+        strip.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         let latest = expectation(for: NSPredicate(format: "label == %@", "181.0 lb"), evaluatedWith: weight)
         XCTAssertEqual(XCTWaiter.wait(for: [latest], timeout: 5), .completed)
-        XCTAssertTrue(app.staticTexts["Photo 5 of 5"].exists)
+        XCTAssertEqual(stage.value as? String, "Photo 5 of 5")
         XCTAssertNotEqual(heading.label, oldestDate)
-        capture(app, named: "glass-filmstrip-latest-photo-and-metrics")
+        capture(app, named: "photo-strip-latest-photo-and-numbers")
     }
 
-    func testExpandedDetailsDisplaysTheFullComparisonDate() throws {
+    func testTheDaysNumbersSitUnderThePhotoWithoutAPress() throws {
         let app = launch()
-        app.buttons["home_v2_viewer_details"].tap()
-        let since = app.staticTexts["home_v2_viewer_since"]
-        XCTAssertTrue(since.waitForExistence(timeout: 5))
-        capture(app, named: "viewer-full-comparison-date")
-        XCTAssertTrue(since.label.contains("since"), "The fixture must exercise a comparison date")
-        try assertRenderedDate(since, in: app)
-        XCTAssertTrue(app.buttons["home_v2_viewer_details_hide"].isHittable)
-    }
-
-    func testLargestTextDetailsScrollWithoutChangingThePhotoAndCanCollapse() throws {
-        let app = launch(largestText: true)
-        let heading = app.staticTexts["home_v2_viewer_date"]
-        let selectedDate = heading.label
-        capture(app, named: "viewer-largest-text-collapsed")
-        try assertRenderedDate(heading, in: app)
-        let disclosure = app.buttons["home_v2_viewer_details"]
-        reveal(disclosure, in: app)
-        disclosure.tap()
-        let since = app.staticTexts["home_v2_viewer_since"]
-        XCTAssertTrue(since.waitForExistence(timeout: 5))
-        reveal(since, in: app)
-        capture(app, named: "viewer-largest-text-measurements")
-        try assertRenderedDate(since, in: app)
-        for name in ["compare", "timelapse", "all_photos", "share"] {
-            let button = app.buttons["home_v2_viewer_action_\(name)"]
-            reveal(button, in: app)
-            XCTAssertTrue(button.isHittable)
-            XCTAssertTrue(app.frame.contains(button.frame))
+        let stage = app.descendants(matching: .any)["home_v2_viewer_stage"]
+        for name in ["weight", "body_fat"] {
+            let number = app.staticTexts["home_v2_viewer_\(name)"]
+            XCTAssertTrue(number.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(number.frame.minY, stage.frame.maxY - 1, "Nothing is drawn over the person")
+            XCTAssertTrue(app.frame.contains(number.frame))
         }
-        let hide = app.buttons["home_v2_viewer_details_hide"]
-        reveal(hide, in: app)
-        capture(app, named: "viewer-largest-text-actions")
-        XCTAssertEqual(heading.label, selectedDate, "Vertical details scrolling must not page to another photo")
-        XCTAssertTrue(app.buttons["home_v2_viewer_close"].isHittable, "Close stays pinned while details scroll")
-        hide.tap()
-        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["home_v2_viewer_action_compare"].exists)
-        XCTAssertEqual(heading.label, selectedDate, "Collapsing must retain the selected day")
-        capture(app, named: "viewer-largest-text-collapsed-again")
-        app.buttons["home_v2_viewer_close"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_photo_stage"].waitForExistence(timeout: 5))
+        try assertRenderedDate(app.staticTexts["home_v2_viewer_date"], in: app)
+        capture(app, named: "viewer-numbers")
     }
 
-    func testVerticalRulerDragScrollsWithoutSelectingAndTapStillSelects() {
+    func testLargestTextKeepsTheNumbersAndTheStripReachable() throws {
         let app = launch(largestText: true)
-        app.buttons["home_v2_viewer_details"].tap()
-        let ruler = app.descendants(matching: .any)["home_v2_photo_ruler"]
-        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
-        reveal(ruler, in: app)
         let heading = app.staticTexts["home_v2_viewer_date"]
         let selectedDate = heading.label
-        let originalY = ruler.frame.minY
-        capture(app, named: "viewer-ruler-before-vertical-scroll")
-        // Start far from the selected (latest) tick to expose touch-down selection.
-        let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
+        try assertRenderedDate(heading, in: app)
+        for name in ["weight", "body_fat"] {
+            let number = app.staticTexts["home_v2_viewer_\(name)"]
+            reveal(number, in: app)
+            try assertRenderedText(number.label, at: number, in: app)
+        }
+        reveal(app.descendants(matching: .any)["home_v2_photo_strip"], in: app)
+        capture(app, named: "viewer-largest-text")
+        XCTAssertEqual(heading.label, selectedDate, "Scrolling up and down must not page to another photo")
+        XCTAssertTrue(app.buttons["home_v2_viewer_close"].isHittable, "Back stays in place")
+        app.buttons["home_v2_viewer_tools"].tap()
+        for name in ["compare", "timelapse", "all_photos", "share"] {
+            let tool = app.buttons["home_v2_photo_tool_\(name)"]
+            XCTAssertTrue(tool.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !tool.isHittable { app.swipeUp() }
+            XCTAssertTrue(tool.isHittable)
+        }
+        capture(app, named: "photo-tools-largest-text")
+    }
+
+    func testAnUpOrDownDragOnTheStripNeverPicksAPhotoAndATapDoes() {
+        let app = launch(largestText: true)
+        let strip = app.descendants(matching: .any)["home_v2_photo_strip"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5))
+        reveal(strip, in: app)
+        let heading = app.staticTexts["home_v2_viewer_date"]
+        let selectedDate = heading.label
+        // Start far from the chosen photo to expose a pick on touch-down.
+        let start = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.75))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
-        capture(app, named: "viewer-ruler-after-vertical-scroll")
-        XCTAssertEqual(heading.label, selectedDate, "A vertical gesture on the ruler must not select another photo")
-        XCTAssertLessThan(ruler.frame.minY, originalY - 20, "The ruler must yield to vertical details scrolling")
-        ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.75)).tap()
+        XCTAssertEqual(heading.label, selectedDate, "An up or down drag on the strip must not pick another photo")
+        reveal(strip, in: app)
+        strip.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
         let tapChanged = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label != %@", selectedDate), object: heading
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [tapChanged], timeout: 5), .completed, "Intentional ruler taps still select")
-        capture(app, named: "viewer-ruler-after-intentional-tap")
+        XCTAssertEqual(XCTWaiter.wait(for: [tapChanged], timeout: 5), .completed, "A tap still picks")
     }
 
-    func testPhotoPagingAndRulerRemainIndependentOfDetailsScrolling() {
+    func testPagingAndTheStripPickTheSamePhoto() {
         let app = launch()
         let heading = app.staticTexts["home_v2_viewer_date"]
         let firstDate = heading.label
-        let stage = app.descendants(matching: .any)["home_v2_viewer_stage"]
-        stage.swipeLeft()
+        app.descendants(matching: .any)["home_v2_viewer_stage"].swipeLeft()
         let pageChanged = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label != %@", firstDate), object: heading
         )
         XCTAssertEqual(XCTWaiter.wait(for: [pageChanged], timeout: 5), .completed)
         let pagedDate = heading.label
-        app.buttons["home_v2_viewer_details"].tap()
-        let ruler = app.descendants(matching: .any)["home_v2_photo_ruler"]
-        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
-        let start = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.7))
-        let end = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7))
+        let strip = app.descendants(matching: .any)["home_v2_photo_strip"]
+        XCTAssertEqual(strip.value as? String, pagedDate)
+        let start = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.7))
+        let end = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.7))
         start.press(forDuration: 0.05, thenDragTo: end)
-        let rulerChanged = XCTNSPredicateExpectation(
+        let stripChanged = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label != %@", pagedDate), object: heading
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [rulerChanged], timeout: 5), .completed)
-        let selectedDate = heading.label
-        stage.swipeUp()
-        XCTAssertEqual(heading.label, selectedDate)
-        app.buttons["home_v2_viewer_details_hide"].tap()
-        XCTAssertTrue(app.buttons["home_v2_viewer_details"].waitForExistence(timeout: 5))
-        XCTAssertEqual(heading.label, selectedDate)
-        capture(app, named: "viewer-selected-date-after-ruler-and-collapse")
+        XCTAssertEqual(XCTWaiter.wait(for: [stripChanged], timeout: 5), .completed)
+        capture(app, named: "viewer-after-strip-drag")
     }
 
     private func launch(largestText: Bool = false, holdScrub: Bool = false) -> XCUIApplication {
@@ -168,7 +146,7 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
             largestText ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"
         ]
         if holdScrub {
-            app.launchArguments += ["-lybUITestPhotoHoldScrub", "-lybUITestGlassFilmstrip"]
+            app.launchArguments += ["-lybUITestPhotoHoldScrub"]
             for key in ["XCTestSessionIdentifier", "XCTestBundlePath"] {
                 app.launchEnvironment[key] = ProcessInfo.processInfo.environment[key]
             }
@@ -216,8 +194,7 @@ final class HomeV2PhotoViewerLayoutUITests: XCTestCase {
     /// Accessibility labels remain complete even when SwiftUI renders an ellipsis.
     /// Read the actual pixels in the text's frame to detect that visible regression.
     private func assertRenderedDate(_ text: XCUIElement, in app: XCUIApplication) throws {
-        let expectedDate = text.label.components(separatedBy: " since ").last ?? text.label
-        try assertRenderedText(expectedDate, at: text, in: app)
+        try assertRenderedText(text.label, at: text, in: app)
     }
 
     private func assertRenderedText(_ expected: String, at element: XCUIElement, in app: XCUIApplication) throws {

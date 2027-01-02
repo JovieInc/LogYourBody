@@ -26,9 +26,7 @@ extension HomeV2Surface {
                     userSelection.wrappedValue = next
                 }
             },
-            photoURLs: orderedMetrics?.map(\.photoUrl) ?? timeline.metrics.reversed().map(\.photoUrl),
             showsMonthLabels: order == nil,
-            allowsVerticalScrolling: true,
             accessibilityId: "home_v2_timeline_scrubber",
             accessibilityName: order == nil ? "Body timeline" : "Metric timeline"
         )

@@ -7,26 +7,6 @@ import XCTest
 @testable import LogYourBody
 
 final class HomeV2PhotoJourneyPolicyTests: XCTestCase {
-    @MainActor
-    func testGlassFilmstripDefaultsOffAndFixtureCannotEnableOutsideUITests() {
-        var checked: [String] = []
-        XCTAssertFalse(HomeV2FilmstripPolicy.isEnabled(
-            arguments: [HomeV2FilmstripPolicy.fixtureArgument], environment: [:], checkGate: {
-                checked.append($0)
-                return false
-            }
-        ))
-        XCTAssertEqual(checked, ["home_v2_glass_filmstrip_v1"])
-        XCTAssertTrue(HomeV2FilmstripPolicy.isEnabled(arguments: [], environment: [:], checkGate: { _ in true }))
-    }
-
-    func testFilmstripLeavesEmptyOrMismatchedPhotoHistoryOnTheExistingRuler() {
-        XCTAssertFalse(HomeV2FilmstripPolicy.canRender(photoURLs: [], dateCount: 0))
-        XCTAssertFalse(HomeV2FilmstripPolicy.canRender(photoURLs: [nil, "", " \n"], dateCount: 3))
-        XCTAssertFalse(HomeV2FilmstripPolicy.canRender(photoURLs: ["file:///photo.jpg"], dateCount: 2))
-        XCTAssertTrue(HomeV2FilmstripPolicy.canRender(photoURLs: [nil, "file:///photo.jpg"], dateCount: 2))
-    }
-
     func testFilmstripScrubsFourFiveAndDenseHistoriesToTheSameSelectedIndexInBothDirections() throws {
         for count in [1, 4, 5, 1_000] {
             let layout = try XCTUnwrap(HomeV2FilmstripPolicy.Layout(count: count, width: 350))
@@ -116,22 +96,19 @@ final class HomeV2PhotoJourneyPolicyTests: XCTestCase {
     }
 
     func testCopyReadsAsTheDesignWrites() {
-        XCTAssertEqual(HomeV2PhotoCopy.compareTitle(days: 176), "Compare · 176 days")
-        XCTAssertEqual(HomeV2PhotoCopy.compareTitle(days: 1), "Compare · 1 day")
-        XCTAssertEqual(HomeV2PhotoCopy.cardHeadline(delta: -12.8, unit: "lb", days: 176), "−12.8 lb in 176 days")
-        XCTAssertEqual(HomeV2PhotoCopy.cardHeadline(delta: 0.3, unit: "kg", days: 30), "+0.3 kg in 30 days")
-        XCTAssertEqual(HomeV2PhotoCopy.cardHeadline(delta: 0.01, unit: "lb", days: 3), "No change in 3 days")
-        XCTAssertEqual(HomeV2PhotoCopy.bodyFatDeltaLine(-7.2), "Est. body fat −7.2 pts")
-        XCTAssertNil(HomeV2PhotoCopy.bodyFatDeltaLine(nil))
-        XCTAssertEqual(HomeV2PhotoCopy.bodyFatTransition(from: 21.4, to: 14.2), "Body fat: 21.4% → 14.2%")
-        XCTAssertEqual(HomeV2PhotoCopy.playbackSummary(speed: 1, loops: false), "Playback · 1× · Loop off")
-        XCTAssertEqual(HomeV2PhotoCopy.playbackSummary(speed: 0.5, loops: true), "Playback · 0.5× · Loop on")
-        XCTAssertEqual(HomeV2PhotoCopy.photoDetails(weight: "173.4 lb"), "Photo details · 173.4 lb")
-        XCTAssertEqual(HomeV2PhotoCopy.timelapseSubtitle(from: "Apr 2", to: "Sep 25", count: 24), "Apr 2 to Sep 25, 24 photos")
-        XCTAssertEqual(HomeV2PhotoCopy.bodyFatChange(-7.2), "Body fat · −7.2 pts")
-        XCTAssertEqual(HomeV2PhotoCopy.bodyFatChange(0.0), "Body fat · no change")
-        XCTAssertEqual(HomeV2PhotoCopy.estimatedBySource(HomeV2ContextCopy.typed), "Body fat estimate entered by you.")
-        XCTAssertEqual(HomeV2PhotoCopy.estimatedBySource("scale"), "Body fat estimated by your scale.")
+        XCTAssertEqual(HomeV2PhotoCopy.days(98), "98 days")
+        XCTAssertEqual(HomeV2PhotoCopy.days(1), "1 day")
+        XCTAssertEqual(HomeV2PhotoCopy.count(38), "38 photos")
+        XCTAssertEqual(HomeV2PhotoCopy.count(1), "1 photo")
+        XCTAssertEqual(HomeV2PhotoCopy.prepared(9, of: 14), "9 of 14 photos")
+        XCTAssertEqual(HomeV2PhotoCopy.change(-12.8, unit: "lb"), "Down 12.8 lb")
+        XCTAssertEqual(HomeV2PhotoCopy.change(0.3, unit: "kg"), "Up 0.3 kg")
+        XCTAssertEqual(HomeV2PhotoCopy.change(0.01, unit: "lb"), "No change")
+        XCTAssertEqual(HomeV2PhotoCopy.signed(-12.8), "−12.8")
+        XCTAssertEqual(HomeV2PhotoCopy.speedText(0.5), "0.5×")
+        XCTAssertEqual(HomeV2PhotoCopy.speedText(2), "2×")
+        XCTAssertEqual(HomeV2PhotoCopy.oneMore(for: .compare), "One more to compare")
+        XCTAssertEqual(HomeV2PhotoCopy.oneMore(for: .share), "One more to share")
     }
 
     func testRulerSpansAtLeastEightWeeksAndFindsTheNearestPhoto() throws {
@@ -411,20 +388,17 @@ final class HomeV2PhotoJourneyPolicyTests: XCTestCase {
 
     func testMissingMeasurementsDoNotClaimNoChange() {
         for delta: Double? in [nil, .nan, .infinity, -.infinity] {
-            XCTAssertEqual(
-                HomeV2PhotoCopy.cardHeadline(delta: delta, unit: "lb", days: 30),
-                "Weight change unavailable"
-            )
-            XCTAssertEqual(HomeV2PhotoCopy.bodyFatChange(delta), "Body fat · no comparison")
+            XCTAssertNil(HomeV2PhotoCopy.change(delta, unit: "lb"))
         }
-        XCTAssertEqual(HomeV2PhotoCopy.cardHeadline(delta: 0, unit: "lb", days: 30), "No change in 30 days")
-        XCTAssertEqual(HomeV2PhotoCopy.bodyFatChange(0), "Body fat · no change")
+        XCTAssertEqual(HomeV2PhotoCopy.change(0, unit: "lb"), "No change")
     }
 
     func testShareCropCoversTheWholePaneAndRemovesTheTop() {
         let pane = CGSize(width: 154, height: 329)
         for imageSize in [CGSize(width: 400, height: 500), CGSize(width: 1_000, height: 500)] {
-            let rect = HomeV2ShareCropPolicy.drawRect(imageSize: imageSize, in: pane, cropsTop: true)
+            let rect = HomeV2ShareCropPolicy.drawRect(
+                imageSize: imageSize, in: pane, removingTop: HomeV2ShareCropPolicy.topFraction
+            )
             XCTAssertLessThanOrEqual(rect.minX, 0)
             XCTAssertLessThanOrEqual(rect.minY, 0)
             XCTAssertGreaterThanOrEqual(rect.maxX, pane.width)
@@ -445,7 +419,7 @@ final class HomeV2PhotoJourneyPolicyTests: XCTestCase {
             UIColor.red.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 100, height: 22))
         }
-        let crop = HomeV2ShareCropper.crop(source, to: size, cropsTop: true)
+        let crop = HomeV2ShareCropper.crop(source, to: size, removingTop: HomeV2ShareCropPolicy.topFraction)
         let image = try XCTUnwrap(crop.cgImage)
         var pixels = [UInt8](repeating: 0, count: 100 * 100 * 4)
         let context = try XCTUnwrap(CGContext(

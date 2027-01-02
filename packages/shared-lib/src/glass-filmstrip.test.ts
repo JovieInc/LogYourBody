@@ -5,16 +5,13 @@ import { homePhotoStageFindings } from './home-stage-reservation';
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 const home = 'apps/ios/LogYourBody/Views/HomeV2/';
 
-it('composes the glass filmstrip inside the existing ruler and selection callback (LYB-85)', () => {
-  const ruler = read(`${home}HomeV2PhotoTimelineRuler.swift`);
+it('draws the photo strip in the viewer and reports picks through its callback (LYB-85)', () => {
+  const strip = read(`${home}HomeV2PhotoStrip.swift`);
   const surface = read(`${home}HomeV2Surface.swift`);
-  const metricAxis = read(`${home}HomeV2Surface+MetricAxis.swift`);
   const viewer = read(`${home}HomeV2PhotoViewer.swift`);
-  expect(ruler).toContain('HomeV2FilmstripPolicy.isEnabled()');
-  expect(ruler).toContain('HomeV2Filmstrip(photoURLs: photoURLs, selected: selected)');
-  expect(ruler).toContain('onSelect(index)');
-  expect(ruler).not.toMatch(/@State[^\n]*(?:selected|selection)/);
-  expect(metricAxis).toContain('timeline.metrics.reversed().map(\\.photoUrl)');
+  expect(strip).toContain('HomeV2FilmstripPolicy.Layout(');
+  expect(strip).toContain('onSelect(index)');
+  expect(strip).not.toMatch(/@State[^\n]*(?:selected|selection)/);
   const states = read(`${home}HomeV2SystemStates.swift`);
   // Today's loading state (LYB-433) draws skeleton rows with no photo stage, so it
   // can never size a stage of its own outside HomeV2StageReservation.
@@ -29,18 +26,12 @@ it('composes the glass filmstrip inside the existing ruler and selection callbac
     ),
   ).toEqual([]);
   expect(viewer).toContain('photoURLs: chronological.map { bodyMetrics[$0].photoUrl }');
-  const strip = surface.slice(
-    surface.indexOf('struct HomeV2Filmstrip: View'),
-    surface.indexOf('struct SubjectPlateView'),
-  );
-  expect(strip).toContain('.systemBGlassSurface(');
-  expect(strip).not.toMatch(/@Binding|ScrollView|\.gesture\(|Button\s*\{/);
+  expect(strip).not.toMatch(/@Binding|ScrollView|Button\s*\{|GlassSurface/);
   expect(strip).toContain('usesThumbnail: true');
   expect(strip).toContain('thumbIdentity');
   expect(strip).toContain('.task(id: adjacentURLs)');
   const ui = read('apps/ios/LogYourBodyUITests/HomeV2PhotoViewerLayoutUITests.swift');
-  expect(ui).toContain('assertGlassFilmstripKeepsPhotoDateAndWeightTogether(in: app)');
-  expect(ui).toContain('"-lybUITestGlassFilmstrip"');
+  expect(ui).toContain('assertStripKeepsPhotoDateAndWeightTogether(in: app)');
 });
 
 it('rejects a Home card that leaves the shared photo-stage reservation', () => {

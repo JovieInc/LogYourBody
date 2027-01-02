@@ -4,30 +4,29 @@
 //
 import SwiftUI
 
-/// Timelapse (Pencil P7): the photos in order, with pause, progress, the
-/// ruler, and playback settings behind one disclosure.
+/// The photos in order. A tap on the photo plays or pauses, the line scrubs,
+/// and speed and repeat open in place of the controls.
 struct HomeV2TimelapseView: View {
     private let photos: [BodyMetrics]
-    private let dates: [Date]
     private let usesBoundedPrefetch: Bool
-    let formatters: HomeV2Formatters
     let onClose: () -> Void
+    let onShare: () -> Void
 
     @State private var playback = HomeV2TimelapsePlaybackState()
+    @State private var prepared = 0
     @State private var speed: Double = 1
     @State private var loops = false
     @State private var showsSettings = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Top bar, transport, ruler and the settings row below the stage.
-    private static let chromeHeight: CGFloat = 52 + 60 + 72 + 60
+    /// The line, its dates and the controls under the photo.
+    private static let below: CGFloat = 176
 
     @MainActor
-    init(bodyMetrics: [BodyMetrics], formatters: HomeV2Formatters, onClose: @escaping () -> Void) {
-        let photos = HomeV2PhotoIndex.chronologicalPhotoIndices(in: bodyMetrics).map { bodyMetrics[$0] }
-        self.photos = photos
-        self.dates = photos.map(\.date)
-        self.formatters = formatters
+    init(bodyMetrics: [BodyMetrics], onClose: @escaping () -> Void, onShare: @escaping () -> Void) {
+        self.photos = HomeV2PhotoIndex.chronologicalPhotoIndices(in: bodyMetrics).map { bodyMetrics[$0] }
         self.onClose = onClose
+        self.onShare = onShare
         self.usesBoundedPrefetch = HomeV2TimelapsePolicy.usesBoundedPrefetch()
     }
 
@@ -36,193 +35,204 @@ struct HomeV2TimelapseView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let stage = CGSize(
-                width: geometry.size.width,
-                height: HomeV2Layout.stageHeight(
-                    width: geometry.size.width,
-                    height: geometry.size.height - Self.chromeHeight + HomeV2Layout.belowPhotoHeight
+        VStack(spacing: 0) {
+            header
+            GeometryReader { geometry in
+                let stage = HomeV2PhotoLayout.stage(
+                    width: geometry.size.width, height: geometry.size.height, below: Self.below
                 )
-            )
-            VStack(spacing: 0) {
-                topBar
-
-                if let current {
-                    SubjectPlateView(urlString: current.photoUrl ?? "", size: stage)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Timelapse, \(formatters.dateText(current))")
-                        .accessibilityIdentifier("home_v2_timelapse_stage")
+                VStack(spacing: 0) {
+                    stageView(size: stage)
+                    VStack(spacing: 0) {
+                        if playback.isReady {
+                            scrubber
+                            if showsSettings { settings } else { controls }
+                        } else {
+                            waiting
+                        }
+                    }
+                    .padding(.top, HomeV2Tokens.Space.compact)
+                    Spacer(minLength: 0)
                 }
-
-                transport
-                HomeV2PhotoTimelineRuler(dates: dates, selected: playback.frame) { selected in
-                    playback.select(selected, needsPreparation: usesBoundedPrefetch)
-                }
-                    .padding(.top, HomeV2Tokens.Space.tight)
-
-                Spacer(minLength: 0)
-
-                settings
             }
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
         }
+        .readerWidth(.media)
         .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
         .task(id: usesBoundedPrefetch ? "\(playback.frame)-\(loops)" : "legacy") { await prepare() }
         .task(id: "\(playback.isPlaying)-\(speed)-\(loops)") { await play() }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 0) {
-            Button(action: onClose) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    .contentShape(Rectangle())
+    private var header: some View {
+        HomeV2ScreenHeader(
+            title: playback.isReady ? current.map { HomeV2PhotoDate.text($0.date) } : HomeV2PhotoCopy.timelapse,
+            titleIdentifier: "home_v2_timelapse"
+        ) {
+            HomeV2HeaderIconButton(
+                systemImage: "xmark", label: HomeV2PhotoCopy.close, identifier: "home_v2_timelapse_close", action: onClose
+            )
+        } trailing: {
+            if playback.isReady {
+                HomeV2HeaderIconButton(
+                    systemImage: "square.and.arrow.up", label: HomeV2PhotoCopy.shareProgress,
+                    identifier: "home_v2_timelapse_share", action: onShare
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-            .accessibilityIdentifier("home_v2_timelapse_close")
-
-            Spacer(minLength: 0)
-
-            VStack(spacing: 2) {
-                Text(HomeV2PhotoCopy.timelapse)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .semibold, relativeTo: .headline)
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("home_v2_timelapse")
-                if let first = dates.first, let last = dates.last {
-                    Text(HomeV2PhotoCopy.timelapseSubtitle(
-                        from: FormatterCache.monthDayFormatter.string(from: first),
-                        to: FormatterCache.monthDayFormatter.string(from: last),
-                        count: dates.count
-                    ))
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .caption)
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            Color.clear.frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
         }
-        .padding(.horizontal, HomeV2Tokens.Space.row)
-        .frame(height: JovieTokens.compactControlHeight)
     }
 
-    private var transport: some View {
-        HStack(spacing: HomeV2Tokens.Space.compact) {
-            Button {
-                playback.togglePlayback()
-                HapticManager.shared.selection()
-            } label: {
-                Image(systemName: playback.isPlaying ? "pause" : "play.fill")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(HomeV2Tokens.Colors.ink)
-                    .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
-                    .contentShape(Rectangle())
+    @ViewBuilder
+    private func stageView(size: CGSize) -> some View {
+        if let current {
+            Button(action: pressStage) {
+                SubjectPlateView(urlString: current.photoUrl ?? "", size: size)
+                    .opacity(playback.isReady ? 1 : HomeV2PhotoLayout.waiting)
             }
             .buttonStyle(.plain)
             .disabled(!playback.isReady)
-            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
-            .accessibilityIdentifier("home_v2_timelapse_play")
-
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(HomeV2Tokens.Colors.borderStrong).frame(height: 3)
-                    Capsule().fill(HomeV2Tokens.Colors.ink).frame(width: geometry.size.width * progress, height: 3)
-                }
-                .frame(height: geometry.size.height)
-            }
-            .frame(height: JovieTokens.minimumHitTarget)
-            .accessibilityHidden(true)
-
-            Text(current.map { FormatterCache.monthDayFormatter.string(from: $0.date) } ?? HomeV2PhotoCopy.preparing)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .lineLimit(1)
-                .accessibilityIdentifier("home_v2_timelapse_date")
+            .accessibilityLabel("Timelapse, \(HomeV2PhotoDate.text(current.date))")
+            .accessibilityHint(showsSettings ? "Closes speed and repeat" : playback.isPlaying ? "Pauses" : "Plays")
+            .accessibilityIdentifier("home_v2_timelapse_stage")
         }
-        .padding(.horizontal, HomeV2Tokens.Space.margin)
-        .frame(minHeight: 60)
+    }
+
+    private func pressStage() {
+        if showsSettings { toggleSettings() } else { togglePlayback() }
+    }
+
+    private func togglePlayback() {
+        // Play at the end starts over instead of stopping right away.
+        if !playback.isPlaying, playback.frame == photos.count - 1, !loops { playback.frame = 0 }
+        playback.togglePlayback()
+        HapticManager.shared.selection()
+    }
+
+    private func toggleSettings() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: JovieTokens.subtleDuration)) { showsSettings.toggle() }
+    }
+
+    private var waiting: some View {
+        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.row) {
+            HomeV2PhotoTrack(fraction: photos.isEmpty ? 0 : CGFloat(prepared) / CGFloat(photos.count))
+            Text(HomeV2PhotoCopy.prepared(prepared, of: photos.count))
+                .scaledSystemFont(size: HomeV2Tokens.TypeSize.caption, relativeTo: .footnote)
+                .monospacedDigit()
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+        .padding(.top, HomeV2Tokens.Space.compact)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Getting photos ready, \(HomeV2PhotoCopy.prepared(prepared, of: photos.count))")
+        .accessibilityIdentifier("home_v2_timelapse_waiting")
     }
 
     private var progress: CGFloat {
-        guard dates.count > 1 else { return 1 }
-        return CGFloat(playback.frame) / CGFloat(dates.count - 1)
+        guard photos.count > 1 else { return 1 }
+        return CGFloat(playback.frame) / CGFloat(photos.count - 1)
+    }
+
+    private var scrubber: some View {
+        VStack(spacing: 0) {
+            GeometryReader { geometry in
+                HomeV2PhotoTrack(fraction: progress)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { touch in
+                        scrub(to: touch.location.x / max(geometry.size.width, 1))
+                    })
+            }
+            .frame(height: HomeV2Tokens.Space.margin + HomeV2Tokens.Space.tight)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Position")
+            .accessibilityValue(current.map { HomeV2PhotoDate.text($0.date) } ?? "")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: select(playback.frame + 1)
+                case .decrement: select(playback.frame - 1)
+                @unknown default: break
+                }
+            }
+            .accessibilityIdentifier("home_v2_timelapse_scrubber")
+            HStack {
+                Text(photos.first.map { HomeV2PhotoDate.text($0.date) } ?? "")
+                Spacer(minLength: HomeV2Tokens.Space.tight)
+                Text(photos.last.map { HomeV2PhotoDate.text($0.date) } ?? "")
+            }
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
+            .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+    }
+
+    private func scrub(to fraction: CGFloat) {
+        guard fraction.isFinite, photos.count > 1 else { return }
+        select(Int((min(max(fraction, 0), 1) * CGFloat(photos.count - 1)).rounded()))
+    }
+
+    private func select(_ frame: Int) {
+        guard photos.indices.contains(frame), frame != playback.frame else { return }
+        playback.select(frame, needsPreparation: usesBoundedPrefetch)
+        HapticManager.shared.selection()
+    }
+
+    private var controls: some View {
+        HStack(spacing: 0) {
+            Button(action: toggleSettings) {
+                Text(HomeV2PhotoCopy.speedText(speed))
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .subheadline)
+                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: JovieTokens.minimumHitTarget, minHeight: JovieTokens.minimumHitTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Speed and repeat, \(HomeV2PhotoCopy.speedText(speed))")
+            .accessibilityIdentifier("home_v2_timelapse_settings")
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: togglePlayback) {
+                Image(systemName: playback.isPlaying ? "pause" : "play")
+                    .font(.system(size: 28, weight: .regular))
+                    .foregroundStyle(HomeV2Tokens.Colors.ink)
+                    .jovieTouchTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("home_v2_timelapse_play")
+
+            Button {
+                loops.toggle()
+                HapticManager.shared.selection()
+            } label: {
+                Image(systemName: "repeat")
+                    .font(.system(size: HomeV2Tokens.Header.glyph, weight: .regular))
+                    .foregroundStyle(loops ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.tertiary)
+                    .frame(minWidth: JovieTokens.minimumHitTarget, minHeight: JovieTokens.minimumHitTarget, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(HomeV2PhotoCopy.playAgain)
+            .accessibilityAddTraits(loops ? .isSelected : [])
+            .accessibilityIdentifier("home_v2_timelapse_repeat")
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.inset)
+        .padding(.top, HomeV2Tokens.Space.tight)
     }
 
     private var settings: some View {
-        VStack(spacing: 0) {
-            if showsSettings {
-                HStack(spacing: HomeV2Tokens.Space.tight) {
-                    Text(HomeV2PhotoCopy.speed)
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    Spacer(minLength: HomeV2Tokens.Space.tight)
-                    ForEach(HomeV2TimelapsePolicy.speeds, id: \.self) { candidate in
-                        let isSelected = candidate == speed
-                        Button {
-                            speed = candidate
-                        } label: {
-                            Text(HomeV2PhotoCopy.speedText(candidate))
-                                .scaledSystemFont(
-                                    size: HomeV2Tokens.TypeSize.secondary,
-                                    weight: .medium,
-                                    relativeTo: .subheadline
-                                )
-                                .foregroundStyle(isSelected ? HomeV2Tokens.Colors.ink : HomeV2Tokens.Colors.secondary)
-                                .frame(minWidth: 64, minHeight: JovieTokens.minimumHitTarget)
-                                .background(isSelected ? HomeV2Tokens.Colors.card : Color.clear, in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityIdentifier(
-                            "home_v2_timelapse_speed_\(HomeV2PhotoCopy.speedText(candidate))"
-                        )
-                    }
-                }
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-
-                Toggle(isOn: $loops) {
-                    HStack(spacing: HomeV2Tokens.Space.tight) {
-                        Image(systemName: "repeat")
-                            .font(.system(size: 16, weight: .medium))
-                        Text(loops ? HomeV2PhotoCopy.loopOn : HomeV2PhotoCopy.loopOff)
-                            .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                    }
-                    .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                }
-                .tint(HomeV2Tokens.Colors.ion)
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .accessibilityIdentifier("home_v2_timelapse_loop")
-            }
-
-            Button {
-                withAnimation(.easeInOut(duration: JovieTokens.subtleDuration)) { showsSettings.toggle() }
-            } label: {
-                HStack(spacing: HomeV2Tokens.Space.tight) {
-                    Text(HomeV2PhotoCopy.playbackSummary(speed: speed, loops: loops))
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
-                        .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                    Spacer(minLength: HomeV2Tokens.Space.tight)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(HomeV2Tokens.Colors.quiet)
-                        .rotationEffect(.degrees(showsSettings ? 180 : 0))
-                }
-                .padding(.horizontal, HomeV2Tokens.Space.margin)
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_v2_timelapse_settings")
+        HomeV2PhotoPanel {
+            HomeV2PanelChoice(
+                title: HomeV2PhotoCopy.speed, options: HomeV2TimelapsePolicy.speeds, selection: $speed,
+                label: HomeV2PhotoCopy.speedText, identifier: "home_v2_timelapse_speed"
+            )
+            HomeV2PanelSwitch(title: HomeV2PhotoCopy.playAgain, isOn: $loops, identifier: "home_v2_timelapse_loop")
         }
-        .padding(.bottom, HomeV2Tokens.Space.tight)
+        .padding(.top, HomeV2Tokens.Space.row)
+        .accessibilityAction(.escape, toggleSettings)
     }
 
     private func prepare() async {
@@ -237,6 +247,7 @@ struct HomeV2TimelapseView: View {
             for index in photos.indices {
                 guard !Task.isCancelled else { return }
                 await prepareFrame(index)
+                prepared = index + 1
             }
             guard !Task.isCancelled else { return }
             playback.prepared(frame: playback.frame, count: photos.count)
