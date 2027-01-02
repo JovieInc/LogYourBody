@@ -67,6 +67,7 @@ final class IPadColumnUITests: XCTestCase {
         for (orientation, suffix) in [(UIDeviceOrientation.portrait, "upright"), (.landscapeLeft, "sideways")] {
             let app = XCUIApplication()
             app.launchArguments = arguments + ["-lybUITestSuppressWhatsNew"]
+                + (orientation == .portrait ? [] : ["-lybUITestSideways"])
             XCUIDevice.shared.orientation = orientation
             app.launch()
             XCTAssertTrue(turn(app, to: orientation), "\(name) \(suffix)")

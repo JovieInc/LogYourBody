@@ -184,8 +184,19 @@ private struct UITestViewportModifier: ViewModifier {
         return CGFloat(value)
     }
 
-    @ViewBuilder
     func body(content: Content) -> some View {
+        sized(content).task {
+            guard ProcessInfo.processInfo.arguments.contains("-lybUITestSideways") else { return }
+            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { error in
+                    NSLog("sideways refused: %@", String(describing: error))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sized(_ content: Content) -> some View {
         if let requestedWidth {
             content
                 .frame(width: requestedWidth)
