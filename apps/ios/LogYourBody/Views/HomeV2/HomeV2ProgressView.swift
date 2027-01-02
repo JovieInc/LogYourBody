@@ -56,7 +56,6 @@ enum HomeV2ProgressCopy {
     static let notSet = "Not set"
     static let sparseRequirement =
         "A trend needs data on \(HomeV2TrendPolicy.minimumDistinctDays) days in this range."
-    static let earlierDataHint = "Choose a wider range to check earlier entries."
     static let bodyFatInsightTitle = "Body fat is an estimate"
     static let bodyFatInsightBody =
         "Scale and photo estimates drift day to day. The trend line matters more than any single reading."
@@ -156,7 +155,6 @@ enum HomeV2ProgressPolicy {
     }
 }
 
-
 struct HomeV2ProgressView: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.openURL) private var openURL
@@ -195,7 +193,7 @@ struct HomeV2ProgressView: View {
     }
     private var provenance: HomeV2ProvenanceDetail? {
         guard let period, let point = settled ?? period.current else { return nil }
-        return HomeV2MetricEditorial.progressProvenance(metric: metric, bodyFatSource: period.source(point))
+        return period.provenance(point)
     }
     private var payload: BodyScoreSharePayload? {
         guard period != nil, let kind = ContextualMetricKind(rawValue: metric.rawValue),
@@ -213,27 +211,21 @@ struct HomeV2ProgressView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     controls
                     if failed {
-                        message("Readings couldn’t load", "Check that your device is unlocked, then try again.")
-                        action("Try again", id: "retry") {
+                        ProgressNotLoaded {
                             CoreDataManager.shared.retryPersistentStoreLoad()
                             retry()
                             attempt += 1
                         }
                     } else if let period {
-                        if let point = focus ?? period.current {
+                        if period.points.isEmpty, let last = period.summary.point {
+                            quiet(period, last: last)
+                        } else if let point = focus ?? period.current {
                             content(period, point: point)
                         } else {
                             empty
                         }
                     } else {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Capsule().frame(width: 180, height: 72)
-                            Capsule().frame(width: 135, height: 14)
-                            RoundedRectangle(cornerRadius: 12).frame(height: 206)
-                            Capsule().frame(height: 16)
-                        }
-                        .padding(20).foregroundStyle(.gray.opacity(0.15))
-                        .accessibilityElement(children: .ignore).accessibilityLabel("Loading readings")
+                        ProgressLoading()
                     }
                 }
             }
@@ -260,15 +252,9 @@ struct HomeV2ProgressView: View {
         .sheet(isPresented: $showsProvenance) {
             if let provenance { HomeV2ProvenanceSheet(detail: provenance, isPresented: $showsProvenance) }
         }
-        .sheet(isPresented: $showsReadings) {
-            NavigationStack {
-                if let period {
-                    List(period.points.reversed(), id: \.id) { point in
-                        row(period.source(point), period.value(point), unit: period.unit, note: point.date.formatted())
-                    }
-                    .navigationTitle("Readings")
-                    .toolbar { Button("Done") { showsReadings = false } }
-                }
+        .navigationDestination(isPresented: $showsReadings) {
+            if let period {
+                ProgressReadings(period: period, onBack: { showsReadings = false }, onAdd: { log(metric) })
             }
         }
         .modifier(ContextualMetricShareModifier(
@@ -346,16 +332,12 @@ struct HomeV2ProgressView: View {
     private func content(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ProgressHeadline(period: period, point: point, focus: focus, isMoving: focus?.id != settled?.id)
-            if period.points.isEmpty {
-                Text(HomeV2ProgressCopy.earlierDataHint).font(.footnote)
-            } else {
-                ProgressGraph(period: period, isMoving: focus?.id != settled?.id, selection: Binding(get: { selection }, set: {
-                    if selection != $0 { focusedSnapshot = nil; selection = $0 }
-                }), onRelease: {
-                    withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
-                })
-                .id(metric).padding(.horizontal, -20).padding(.top, 20)
-            }
+            ProgressGraph(period: period, isMoving: focus?.id != settled?.id, selection: Binding(get: { selection }, set: {
+                if selection != $0 { focusedSnapshot = nil; selection = $0 }
+            }), onRelease: {
+                withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
+            })
+            .id(metric).padding(.horizontal, -20).padding(.top, 20)
             if let card = period.card, input.truth {
                 Text(observationNote(card, averaged: metric == .weight && !period.plot.sparse))
                     .font(.footnote).foregroundStyle(HomeV2Tokens.Colors.secondary)
@@ -381,6 +363,18 @@ struct HomeV2ProgressView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
+    }
+
+    /// Nothing in this range: the last reading stays up, and one press goes to where the rest are.
+    private func quiet(_ period: ProgressPeriod, last: ProgressPoint) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ProgressNumber(period: period, point: last)
+            Text(HomeV2ProgressCopy.lastOne(last.date)).font(.subheadline)
+                .foregroundStyle(HomeV2Tokens.Colors.secondary)
+                .accessibilityIdentifier("home_v2_progress_delta")
+            ProgressQuietPeriod(range: $range, start: period.summary.displayInterval.lowerBound, wider: period.wider)
+        }
+        .padding(.horizontal, 20).padding(.bottom, 16)
     }
 
     /// The one quiet line under the plot. A weight line is an average of the dots, so it says so here.
@@ -484,7 +478,9 @@ struct HomeV2ProgressView: View {
     private var guidance: String {
         switch metric {
         case .ffmi: return "Log weight and body fat to fill it in."
-        case .steps: return "Connect Apple Health to bring in your steps."
+        case .steps:
+            return period?.points.isEmpty == false ? "They come in from Apple Health each day."
+                : "Connect Apple Health to bring in your steps."
         default: return "Log your \(metric.title.lowercased()), or connect Apple Health to bring in the past."
         }
     }

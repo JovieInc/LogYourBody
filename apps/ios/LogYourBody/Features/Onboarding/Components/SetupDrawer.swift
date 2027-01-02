@@ -10,7 +10,7 @@ struct SetupDrawer<Extra: View>: View {
     let title: String
     var detail: String?
     var reasons: [SetupReason] = []
-    let main: SetupAction
+    let main: SetupAction?
     var quiet: SetupAction?
     @ViewBuilder let extra: () -> Extra
     @State private var height: CGFloat = 220
@@ -24,9 +24,11 @@ struct SetupDrawer<Extra: View>: View {
                     list
                 }
                 extra()
-                HomeV2WideButton(title: main.title, action: main.action)
-                    .accessibilityIdentifier(main.identifier)
-                    .padding(.top, HomeV2Tokens.Space.compact)
+                if let main {
+                    HomeV2WideButton(title: main.title, action: main.action)
+                        .accessibilityIdentifier(main.identifier)
+                        .padding(.top, HomeV2Tokens.Space.compact)
+                }
                 if let quiet {
                     SetupQuietButton(action: quiet)
                 }
@@ -112,18 +114,24 @@ struct HomeV2WideButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .scaledSystemFont(
-                    size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline
-                )
-                .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
-                .padding(.horizontal, HomeV2Tokens.Space.compact)
-                .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
-                .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
-                .frame(minHeight: JovieTokens.minimumHitTarget)
-                .contentShape(Rectangle())
+            HomeV2WideLabel(title: title)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, HomeV2Tokens.Space.row)
+    }
+}
+
+struct HomeV2WideLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, weight: JovieTokens.actionLabelWeight, relativeTo: .subheadline)
+            .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
+            .padding(.horizontal, HomeV2Tokens.Space.compact)
+            .frame(maxWidth: .infinity, minHeight: JovieTokens.actionControlHeight)
+            .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
+            .frame(minHeight: JovieTokens.minimumHitTarget)
+            .contentShape(Rectangle())
     }
 }

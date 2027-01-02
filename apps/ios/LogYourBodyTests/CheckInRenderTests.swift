@@ -189,7 +189,9 @@ final class CheckInRenderTests: XCTestCase {
     }
 
     private var photosState: CheckInScreenModel {
-        screen(tab: .photos, action: action("Upload Photo", enabled: false)) { _ in }
+        var choose = action(CheckInCopy.takePhoto)
+        choose.quiet = .init(title: CheckInCopy.pickPhotos, identifier: "check_in_pick_photos")
+        return screen(tab: .photos, action: choose) { _ in }
     }
 
     func testEveryDrawnStateRendersAtNormalAndLargestText() throws {

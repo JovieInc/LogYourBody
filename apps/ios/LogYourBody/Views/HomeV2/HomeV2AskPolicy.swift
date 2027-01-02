@@ -18,8 +18,6 @@ enum HomeV2AskCopy {
     static let back = "Back"
     static let search = "Search"
     static let searchPrompt = "Search earlier questions"
-    static let noMatches = "No earlier question matches"
-    static let noQuestions = "No earlier questions yet"
     static let earlier = "Earlier"
     static let nextSession = "Next session"
     static let start = "Start"
@@ -47,6 +45,7 @@ enum HomeV2AskEarlierPolicy {
     struct Question: Equatable, Identifiable {
         let id: String
         let text: String
+        var date: Date?
     }
 
     static func questions(from messages: [ChatMessage], matching query: String = "") -> [Question] {
@@ -57,7 +56,7 @@ enum HomeV2AskEarlierPolicy {
             guard message.role == .user, message.delivery == .complete, !text.isEmpty,
                   seen.insert(text.lowercased()).inserted else { return nil }
             guard needle.isEmpty || text.localizedCaseInsensitiveContains(needle) else { return nil }
-            return Question(id: message.id, text: text)
+            return Question(id: message.id, text: text, date: message.askedAt)
         }
     }
 }

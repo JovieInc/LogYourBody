@@ -512,6 +512,8 @@ struct HomeV2LoggedEntry: Equatable {
     let valueText: String
     let unit: String
     var savedMetric: BodyMetrics?
+    /// The last Undo didn't go through, so the number is still saved.
+    var undoFailed = false
 
     var confirmationText: String {
         valueText.isEmpty ? "Entry saved." : HomeV2Copy.loggedSentence(value: valueText, unit: unit)

@@ -360,7 +360,7 @@ final class ChaosMonkeyUITests: XCTestCase {
         accounting.record(performTap(app: app, candidates: [search], rng: &rng))
         let searchField = app.textFields["home_v2_ask_search_field"]
         XCTAssertTrue(searchField.waitForExistence(timeout: 5))
-        accounting.record(performDismiss(app: app, buttons: [search]))
+        accounting.record(performDismiss(app: app, buttons: [app.buttons["home_v2_ask_search_back"]]))
         XCTAssertTrue(searchField.waitForNonExistence(timeout: 5))
         accounting.record(performSwipe(app: app, rng: &rng, targets: [app.windows.firstMatch]))
         accounting.record(performType(app: app, rng: &rng, fields: [composer]))

@@ -102,10 +102,36 @@ struct ProgressInput {
                 let inches = Int((height / 2.54).rounded())
                 period.height = system == .imperial ? "\(inches / 12)′ \(inches % 12)″" : "\(Int(height.rounded())) cm"
             }
+            if metric == .ffmi {
+                period.sourceRows = sourceRows(height: period.height, unit: unit, now: now)
+            }
+            period.wider = ProgressPeriod.wider(than: range, points: data, now: now)
             period.card = period.snapshot()
             periods[metric] = period
         }
         return periods
+    }
+
+    /// The readings FFMI is worked out from: the newest of each, and where it came from.
+    private func sourceRows(height: String?, unit: String, now: Date) -> [ProgressSourceRow] {
+        let past = history.filter { !$0.isExcluded && $0.date <= now }
+        var rows = [ProgressSourceRow]()
+        if let row = past.filter({ $0.weight != nil }).max(by: { $0.date < $1.date }), let kilograms = row.weight {
+            let value = system == .imperial ? kilograms.kgToLbs : kilograms
+            rows.append(.init(
+                title: HomeV2ProgressMetric.weight.title, note: HomeV2Provenance.label(for: row, field: .weight),
+                value: String(format: "%.1f", value), unit: unit, date: row.date
+            ))
+        }
+        if let row = past.filter({ $0.bodyFatPercentage != nil }).max(by: { $0.date < $1.date }),
+           let percent = row.bodyFatPercentage {
+            rows.append(.init(
+                title: HomeV2ProgressMetric.bodyFat.title, note: HomeV2Provenance.label(for: row, field: .bodyFat),
+                value: String(format: "%.1f", percent), unit: "%", date: row.date
+            ))
+        }
+        if let height { rows.append(.init(title: "Height", value: height)) }
+        return rows
     }
 }
 
@@ -166,6 +192,9 @@ struct ProgressPeriod {
     var card: ContextualMetricSnapshot?
     var lean: String?
     var height: String?
+    var sourceRows = [ProgressSourceRow]()
+    /// The next range up that has readings, when this one has none.
+    var wider: ProgressWider?
     var unit: String { metric == .weight ? weightUnit : metric == .bodyFat ? "%" : metric == .steps ? "steps" : "" }
     var points: [ProgressPoint] { summary.points }
     var current: ProgressPoint? { truth ? summary.point : points.last }
@@ -178,6 +207,33 @@ struct ProgressPeriod {
         self.weightUnit = weightUnit
         self.truth = truth
         plot = ProgressPlot(summary: summary, metric: metric)
+    }
+
+    static func wider(than range: TimeRange, points: [ProgressPoint], now: Date) -> ProgressWider? {
+        let ranges = HomeV2TrendPolicy.visibleRanges
+        guard let index = ranges.firstIndex(of: range) else { return nil }
+        return ranges.dropFirst(index + 1).lazy.compactMap { wider in
+            let readings = MetricObservationSummary.window(points, range: wider, now: now)
+            return readings.isEmpty ? nil : ProgressWider(range: wider, count: readings.count)
+        }.first
+    }
+
+    /// Where the number comes from, in the drawer behind its source.
+    func provenance(_ point: ProgressPoint) -> HomeV2ProvenanceDetail? {
+        guard let detail = HomeV2MetricEditorial.progressProvenance(metric: metric, bodyFatSource: source(point)) else {
+            return nil
+        }
+        let number = metric == .bodyFat ? "\(value(point))%" : value(point)
+        return HomeV2ProvenanceDetail(
+            chip: detail.chip, title: "Where \(number) comes from", body: HomeV2ProgressCopy.sourceBody(metric),
+            rows: sourceRows(for: point)
+        )
+    }
+
+    /// FFMI lists what it is made of; a measured number has the one reading.
+    private func sourceRows(for point: ProgressPoint) -> [ProgressSourceRow] {
+        guard metric == .bodyFat else { return sourceRows }
+        return [.init(title: metric.title, note: source(point), value: value(point), unit: unit, date: point.date)]
     }
 
     func source(_ point: ProgressPoint) -> String {

@@ -10,6 +10,7 @@ struct HomeV2ProvenanceDetail: Equatable, Identifiable {
     let chip: String
     let title: String
     let body: String
+    var rows = [ProgressSourceRow]()
 
     var id: String { "\(chip)|\(title)|\(body)" }
 }
@@ -396,7 +397,7 @@ struct HomeV2MetricCanvasRequest {
 /// Hero copy for Steps, Weight, Body fat, FFMI, and the home timeline.
 enum HomeV2MetricEditorial {
     static let stepsDisplayUnit = "steps"
-    static let healthKitChip = "HealthKit"
+    static let healthKitChip = "Apple Health"
 
     struct Canvas: Equatable {
         let value: String
@@ -692,29 +693,18 @@ struct HomeV2ProvenanceSheet: View {
     @Binding var isPresented: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
-            Text(detail.title)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.sheetTitle, weight: .semibold, relativeTo: .title2)
-                .foregroundStyle(HomeV2Tokens.Colors.ink)
-            Text(detail.body)
-                .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, relativeTo: .body)
-                .foregroundStyle(HomeV2Tokens.Colors.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        SetupDrawer(
+            title: detail.title, detail: detail.body, main: nil
+        ) {
+            ProgressSourceRows(rows: detail.rows)
             Button(action: { isPresented = false }, label: {
-                Text(HomeV2Copy.done)
-                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.body, weight: .semibold, relativeTo: .body)
-                    .foregroundStyle(HomeV2Tokens.Colors.ctaInk)
-                    .frame(maxWidth: .infinity, minHeight: JovieTokens.minimumHitTarget)
-                    .background(HomeV2Tokens.Colors.ctaFill, in: Capsule())
+                HomeV2WideLabel(title: HomeV2ProgressCopy.gotIt)
             })
             .buttonStyle(.plain)
+            .padding(.horizontal, HomeV2Tokens.Space.row)
+            .padding(.top, HomeV2Tokens.Space.compact)
             .accessibilityIdentifier("home_v2_provenance_done")
         }
-        .padding(HomeV2Tokens.Space.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
-        .presentationDetents([.medium])
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home_v2_provenance_detail")
     }

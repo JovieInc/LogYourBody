@@ -96,7 +96,7 @@ struct ChatTabView: View {
     @State private var requestGeneration: UUID?
     @State private var failedTurn: FailedChatTurn?
     @State private var chatRecoveryPresentation = ChatRecoveryPresentation()
-    @State private var isDeleteConfirmationPresented = false
+    @State private var deleteChat: HomeV2DeleteChat?
     @State private var trainingResponse: TrainingNextResponse?
     @State private var trainingPlanContext: TrainingPlanContext?
     @State private var trainingOwner: AuthManager.ProfileSessionOwnership?
@@ -113,6 +113,7 @@ struct ChatTabView: View {
     @State private var pendingSpokenReply = PendingSpokenReply()
     @State private var askComposer = HomeV2TodayComposerModel()
     @State private var earlierQuery = ""
+    @State private var foundQuestionID: String?
     @Namespace private var loggingHighlightNamespace
     private let trainingService: TrainingServicing = TrainingServiceRouting.service()
     @FocusState private var isComposerFocused: Bool
@@ -140,7 +141,8 @@ struct ChatTabView: View {
                 label: showsTranscript ? "Chat" : "Chat composer"
             )
             .accessibilityValue(sendProbe.accessibilityValue)
-            chatSurface
+            // One or the other, so two fields never trade the keyboard back and forth.
+            if isSearchPageUp { searchPage } else { chatSurface }
         }
         .background {
             if showsTranscript {
@@ -187,13 +189,11 @@ struct ChatTabView: View {
                 cancelLoggingSelection(restoreAccessibilityFocus: false)
             }
         }
-        .alert("Delete this chat?", isPresented: $isDeleteConfirmationPresented) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) {
+        .sheet(item: $deleteChat) { state in
+            HomeV2DeleteChatDrawer(state: state, onDelete: {
+                deleteChat = nil
                 deleteCurrentConversation()
-            }
-        } message: {
-            Text("This permanently removes the conversation from LogYourBody.")
+            }, onKeep: { deleteChat = nil })
         }
         .alert("Review voice set", isPresented: $isVoiceSetConfirmationPresented) {
             Button("Cancel", role: .cancel) { pendingVoiceSet = nil }
@@ -291,7 +291,7 @@ struct ChatTabView: View {
             if messages.contains(where: { $0.role == .user }) {
                 Menu {
                     Button("Delete Chat", systemImage: "trash", role: .destructive) {
-                        isDeleteConfirmationPresented = true
+                        deleteChat = .ask
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -329,17 +329,9 @@ struct ChatTabView: View {
                     }
 
                     if isLoadingConversation {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                                .controlSize(.small)
-                                .tint(theme.colors.textSecondary)
-
-                            Text("Loading your conversation")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(theme.colors.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                        .accessibilityIdentifier("chat_loading_state")
+                        HomeV2AskLoading(showsQuestion: true)
+                            .accessibilityLabel("Loading your conversation")
+                            .accessibilityIdentifier("chat_loading_state")
                     }
 
                     ForEach(messages) { message in
@@ -356,7 +348,7 @@ struct ChatTabView: View {
 
                     if usesHomeV2Style, showsTranscript, messages.contains(where: { $0.role == .user }) {
                         Button {
-                            isDeleteConfirmationPresented = true
+                            deleteChat = .ask
                         } label: {
                             Text(HomeV2AskCopy.deleteChat)
                                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
@@ -369,18 +361,9 @@ struct ChatTabView: View {
                     }
 
                     if isResponding, messages.last?.text.isEmpty == true {
-                        HStack(spacing: 8) {
-                            ForEach(0..<3, id: \.self) { _ in
-                                Circle()
-                                    .fill(theme.colors.textSecondary)
-                                    .frame(width: 5, height: 5)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(theme.colors.surface, in: Capsule())
-                        .accessibilityLabel("Waiting for the coach")
-                        .accessibilityIdentifier("chat_thinking_indicator")
+                        HomeV2AskLoading()
+                            .accessibilityLabel("Waiting for the coach")
+                            .accessibilityIdentifier("chat_thinking_indicator")
                     }
                 }
                 .padding(.horizontal, 20)
@@ -388,6 +371,12 @@ struct ChatTabView: View {
                 .padding(.bottom, 12)
             }
             .scrollDismissesKeyboard(.interactively)
+            .task {
+                // Back from search: the question that was picked, or the newest message.
+                guard let id = foundQuestionID ?? messages.last?.id else { return }
+                proxy.scrollTo(id, anchor: foundQuestionID == nil ? .bottom : .top)
+                foundQuestionID = nil
+            }
             .onChange(of: messages.count) { _, _ in
                 guard let lastID = messages.last?.id else { return }
                 withAnimation(.easeOut(duration: 0.24)) {
@@ -408,7 +397,12 @@ struct ChatTabView: View {
 
     private var starterPrompts: some View {
         VStack(spacing: 0) {
-            if let chatErrorMessage {
+            if usesHomeV2Style, showsTranscript, messages.isEmpty, !dynamicTypeSize.isAccessibilitySize,
+               chatErrorMessage == ChatServiceError.offline.errorDescription {
+                HomeV2AskOffline()
+            }
+            // At the largest sizes the words scroll above the composer; otherwise they sit inside it.
+            if let chatErrorMessage, !usesHomeV2Style || dynamicTypeSize.isAccessibilitySize {
                 recoveryNotice(message: chatErrorMessage)
             }
 
@@ -440,7 +434,7 @@ struct ChatTabView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     accessibleRecoveryMessage(message)
-                    if failedTurn != nil || historyAccess == .reloadRequired {
+                    if recoveryNext != nil {
                         HStack {
                             Spacer(minLength: 0)
                             recoveryAction
@@ -492,32 +486,33 @@ struct ChatTabView: View {
         .font(.subheadline.weight(.medium))
     }
 
+    private var recoveryNext: HomeV2AskRecovery? {
+        .next(hasFailedTurn: failedTurn != nil, access: historyAccess, presentation: chatRecoveryPresentation)
+    }
+
     @ViewBuilder
     private var recoveryAction: some View {
-        if failedTurn != nil {
-            Button(action: retryFailedTurn) {
-                recoveryActionLabel("Retry")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("chat_retry_button")
-        } else if historyAccess == .reloadRequired {
-            Button {
-                Task { await loadLatestConversation() }
-            } label: {
-                recoveryActionLabel("Reload")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("chat_reload_button")
+        if let next = recoveryNext {
+            HomeV2SmallButton(title: next.title, size: .inComposer, identifier: next.identifier) { recover(next) }
         }
     }
 
-    private func recoveryActionLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(theme.colors.text)
-            .padding(.horizontal, 8)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+    private func recover(_ next: HomeV2AskRecovery) {
+        switch next {
+        case .retry:
+            retryFailedTurn()
+        case .reload, .checkAgain:
+            Task { await loadLatestConversation() }
+        case .signIn:
+            // Refreshes the session when it can; otherwise the sign-in screen comes up by itself.
+            Task {
+                await authManager.handleProductAPIUnauthorized()
+                await loadLatestConversation()
+            }
+        case .openSettings:
+            chatErrorMessage = nil
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        }
     }
 
     private var trainingCoachEnabled: Bool {
@@ -1077,12 +1072,7 @@ struct ChatTabView: View {
             tint: isComposerFocused ? theme.colors.primary : .white,
             tintOpacity: isComposerFocused ? 0.16 : 0.1
         )
-        .background {
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel("Chat composer container")
-                .accessibilityIdentifier("chat_composer_shell")
-        }
+        .background { composerShellMarker }
         .padding(.horizontal, JovieTokens.screenInset)
         .padding(.vertical, JovieTokens.itemGap)
         .coordinateSpace(name: "composer_logging_selector")
@@ -1134,28 +1124,32 @@ struct ChatTabView: View {
                 HomeV2TodayComposerPrompt(
                     prompt: askPrompt, clash: nil, isBusy: askComposer.isSaving, onRetry: { send(draft) }
                 )
+            } else if let chatErrorMessage, !dynamicTypeSize.isAccessibilitySize {
+                HomeV2ComposerPrompt(
+                    text: chatErrorMessage, identifier: "chat_recovery_notice", textIdentifier: "chat_recovery_message"
+                ) { recoveryAction }
             }
-            ZStack(alignment: .bottom) {
+            if loggingSelector.isPresented {
+                HomeV2LoggingMenu(
+                    highlighted: loggingSelector.highlightedMode, frames: { ComposerLoggingTargetFrame(mode: $0) },
+                    onSelect: { if let selected = loggingSelector.selectFromTap($0) { routeLoggingMode(selected) } }
+                )
+                .transition(.opacity)
+            }
+            if voiceCapture.isRecording || voiceCapture.isFinishing {
+                HomeV2VoiceRow(
+                    words: voiceCapture.transcriptPreview, level: voiceCapture.inputLevel,
+                    isFinishing: voiceCapture.isFinishing, onStop: toggleVoiceCapture
+                )
+            } else {
                 homeV2ComposerInputRow(isMultiline: isMultiline)
-                    .opacity(loggingSelector.isPresented ? 0 : 1)
-                    .allowsHitTesting(!loggingSelector.isPresented || loggingSelector.isDragging)
-                    .accessibilityHidden(loggingSelector.isPresented)
-                if loggingSelector.isPresented {
-                    loggingModeSelector
-                        .transition(.opacity)
-                }
+                    .background { composerShellMarker }
             }
         }
         .background(
             HomeV2Tokens.Colors.composer,
             in: RoundedRectangle(cornerRadius: HomeV2Tokens.Composer.radius, style: .continuous)
         )
-        .background {
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel("Chat composer container")
-                .accessibilityIdentifier("chat_composer_shell")
-        }
         .padding(.horizontal, HomeV2Tokens.Composer.sideInset)
         .padding(.vertical, JovieTokens.itemGap)
         .coordinateSpace(name: "composer_logging_selector")
@@ -1180,6 +1174,13 @@ struct ChatTabView: View {
         .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: voiceCapture.isRecording)
         .animation(ChatComposerGeometry.morphAnimation(reduceMotion: reduceMotion), value: loggingSelector.isPresented)
         .animation(ChatComposerGeometry.transitionAnimation(reduceMotion: reduceMotion), value: loggingSelector.highlightedMode)
+    }
+
+    private var composerShellMarker: some View {
+        Color.clear
+            .accessibilityElement()
+            .accessibilityLabel("Chat composer container")
+            .accessibilityIdentifier("chat_composer_shell")
     }
 
     private func homeV2ComposerInputRow(isMultiline: Bool) -> some View {
@@ -1257,7 +1258,7 @@ struct ChatTabView: View {
 
     private var homeV2VoiceButton: some View {
         Button(action: toggleVoiceCapture) {
-            Image(systemName: voiceCapture.isRecording ? "stop.fill" : "mic")
+            Image(systemName: "mic")
                 .font(.system(size: 17, weight: .regular))
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)
                 .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
@@ -1313,23 +1314,32 @@ struct ChatTabView: View {
         }
     }
 
+    /// The plus turns into the x that closes its menu.
+    private var isMenuUp: Bool { usesHomeV2Style && loggingSelector.isPresented }
+
     private var loggingPlusButton: some View {
         Button {
-            guard !didRecognizeLoggingHold else { return }
+            guard !isRoutingLoggingMode, loggingSelector.highlightedMode == nil else { return }
+            // A slow press counts as a hold. Let go without choosing, and the menu stays up for a tap.
+            if didRecognizeLoggingHold {
+                didRecognizeLoggingHold = false
+                return loggingSelector.keepOpenForTap()
+            }
             isLoggingPlusAccessibilityFocused = false
             loggingSelector.toggleTapSelection()
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 17, weight: .semibold))
+                .rotationEffect(.degrees(isMenuUp ? 45 : 0))
                 .foregroundStyle(usesHomeV2Style ? HomeV2Tokens.Colors.secondary : theme.colors.text)
                 .frame(width: JovieTokens.minimumHitTarget, height: JovieTokens.minimumHitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .simultaneousGesture(loggingHoldGesture)
-        .accessibilityLabel("Choose what to log")
-        .accessibilityHint("Shows Weight, Body fat, and Photo. Touch and hold, then drag for a shortcut.")
-        .accessibilityIdentifier("composer_logging_plus")
+        .accessibilityLabel(isMenuUp ? "Close logging options" : "Choose what to log")
+        .accessibilityHint(isMenuUp ? "" : "Shows Weight, Body fat, and Photo. Touch and hold, then drag for a shortcut.")
+        .accessibilityIdentifier(isMenuUp ? "composer_logging_close" : "composer_logging_plus")
         .accessibilityFocused($isLoggingPlusAccessibilityFocused)
     }
 
@@ -1434,14 +1444,7 @@ struct ChatTabView: View {
                     .matchedGeometryEffect(id: "composer_logging_indicator", in: loggingHighlightNamespace)
             }
         }
-        .background {
-            GeometryReader { geometry in
-                Color.clear.preference(
-                    key: ComposerLoggingTargetFramePreferenceKey.self,
-                    value: [mode: geometry.frame(in: .named("composer_logging_selector"))]
-                )
-            }
-        }
+        .modifier(ComposerLoggingTargetFrame(mode: mode))
         .accessibilityLabel("Log \(mode.title)")
         .accessibilityIdentifier(mode.accessibilityIdentifier)
     }
@@ -1481,7 +1484,7 @@ struct ChatTabView: View {
         guard ComposerLoggingPrototypePolicy.allowsHoldDrag(
             isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
         ) else { return }
-        guard !didRecognizeLoggingHold else { return }
+        guard !didRecognizeLoggingHold, !loggingSelector.isPresented else { return }
         didRecognizeLoggingHold = true
         loggingSelector.beginDragSelection()
     }
@@ -1587,19 +1590,38 @@ struct ChatTabView: View {
             trainingCard
         }
         let saved = HomeV2AskEarlierPolicy.questions(from: messages)
-        if !saved.isEmpty || isSearchingEarlier.wrappedValue {
-            HomeV2AskEarlier(
-                questions: HomeV2AskEarlierPolicy.questions(from: messages, matching: earlierQuery),
-                hasQuestions: !saved.isEmpty,
-                isSearching: isSearchingEarlier.wrappedValue,
-                query: $earlierQuery
-            ) { question in
-                isSearchingEarlier.wrappedValue = false
+        if !saved.isEmpty {
+            HomeV2AskEarlier(questions: saved) { question in
                 withAnimation(.easeOut(duration: 0.24)) {
                     proxy.scrollTo(question.id, anchor: .top)
                 }
             }
         }
+    }
+
+    private var isSearchPageUp: Bool { usesHomeV2Style && showsTranscript && isSearchingEarlier.wrappedValue }
+
+    private var searchPage: some View {
+        HomeV2AskSearch(
+            questions: HomeV2AskEarlierPolicy.questions(from: messages, matching: earlierQuery),
+            hasQuestions: messages.contains { $0.role == .user },
+            query: $earlierQuery,
+            onBack: closeSearch,
+            onSelect: { question in
+                closeSearch()
+                foundQuestionID = question.id
+            },
+            onAsk: { words in
+                closeSearch()
+                draft = words
+                Task { isComposerFocused = true }
+            }
+        )
+    }
+
+    private func closeSearch() {
+        earlierQuery = ""
+        isSearchingEarlier.wrappedValue = false
     }
 
     /// A plain number saves as a weight; it never becomes a chat turn.
@@ -1634,8 +1656,11 @@ struct ChatTabView: View {
 
         Task { @MainActor in
             chatErrorMessage = nil
+            isComposerFocused = false
             do {
                 try await voiceCapture.start()
+            } catch let error as VoiceCaptureError {
+                chatErrorMessage = error.askMessage
             } catch let error as LocalizedError {
                 chatErrorMessage = error.errorDescription ?? "Voice input is unavailable. Try again."
             } catch {
@@ -1646,7 +1671,7 @@ struct ChatTabView: View {
 
     private func handleVoiceTranscript(_ transcript: String) async {
         guard let accessToken = await chatAccessToken() else {
-            chatErrorMessage = VoiceAPIError.authenticationExpired.localizedDescription
+            chatErrorMessage = ChatServiceError.authenticationExpired.localizedDescription
             return
         }
 
@@ -1775,7 +1800,7 @@ struct ChatTabView: View {
             return
         }
         guard trimmed.utf16.count <= ChatAPIContract.messageLimit else {
-            chatErrorMessage = "Shorten your message to 2,000 characters."
+            chatErrorMessage = HomeV2AskCopy.tooLong
             return
         }
         sendProbe.record("send")
@@ -1937,7 +1962,7 @@ struct ChatTabView: View {
         }
         messages[userIndex].delivery = .stopped
         failedTurn = FailedChatTurn(message: failedMessage, clientMessageId: clientMessageId)
-        chatErrorMessage = "Answer stopped. Retry when you’re ready."
+        chatErrorMessage = HomeV2AskCopy.stopped
         isResponding = false
         activeClientMessageId = nil
         AppServicePorts.analyticsTracker.track(event: "chat_first_answer_cancelled")
@@ -2032,7 +2057,8 @@ struct ChatTabView: View {
                     role: message.role == .user ? .user : .assistant,
                     text: message.content,
                     clientMessageId: message.clientMessageId,
-                    delivery: message.historyDelivery
+                    delivery: message.historyDelivery,
+                    askedAt: message.askedAt
                 )
             }
             let recovery = conversation.historyRecovery
@@ -2044,16 +2070,16 @@ struct ChatTabView: View {
             reconcileInterruptedTurn(with: conversation)
         } catch is CancellationError {
             guard isCurrent(), !Task.isCancelled else { return }
-            chatErrorMessage = "Chat didn’t load. Reload to try again."
+            chatErrorMessage = HomeV2AskCopy.notLoaded
             historyAccess = .reloadRequired
         } catch let error as ChatServiceError {
             guard isCurrent() else { return }
             chatErrorMessage = error == .offline || error == .authenticationExpired
-                ? error.localizedDescription : "Chat didn’t load. Reload to try again."
+                ? error.localizedDescription : HomeV2AskCopy.notLoaded
             historyAccess = error == .authenticationExpired ? .unavailable : .reloadRequired
         } catch {
             guard isCurrent() else { return }
-            chatErrorMessage = "Chat didn’t load. Reload to try again."
+            chatErrorMessage = HomeV2AskCopy.notLoaded
             historyAccess = .reloadRequired
         }
     }
@@ -2075,7 +2101,7 @@ struct ChatTabView: View {
                 ChatMessage(role: .user, text: turn.message, clientMessageId: turn.clientMessageId, delivery: .failed)
             )
             failedTurn = FailedChatTurn(message: turn.message, clientMessageId: turn.clientMessageId)
-            chatErrorMessage = "Message interrupted. Retry to send it."
+            chatErrorMessage = HomeV2AskCopy.notSent
         }
     }
 
@@ -2112,11 +2138,15 @@ struct ChatTabView: View {
                 AppServicePorts.analyticsTracker.track(event: "chat_first_conversation_deleted")
             } catch let error as ChatServiceError {
                 guard isCurrent() else { return }
-                if error == .conversationChanged { historyAccess = .reloadRequired }
-                chatErrorMessage = error.localizedDescription
+                if error == .conversationChanged {
+                    historyAccess = .reloadRequired
+                    chatErrorMessage = error.localizedDescription
+                } else {
+                    deleteChat = .failed
+                }
             } catch {
                 guard isCurrent() else { return }
-                chatErrorMessage = "The chat could not be deleted. Please try again."
+                deleteChat = .failed
             }
         }
     }
@@ -2147,6 +2177,22 @@ private struct ComposerLoggingTargetFramePreferenceKey: PreferenceKey {
         nextValue: () -> [ComposerLoggingMode: CGRect]
     ) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+/// Where a choice sits, so a held finger can be matched to it.
+private struct ComposerLoggingTargetFrame: ViewModifier {
+    let mode: ComposerLoggingMode
+
+    func body(content: Content) -> some View {
+        content.background {
+            GeometryReader { geometry in
+                Color.clear.preference(
+                    key: ComposerLoggingTargetFramePreferenceKey.self,
+                    value: [mode: geometry.frame(in: .named("composer_logging_selector"))]
+                )
+            }
+        }
     }
 }
 

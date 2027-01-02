@@ -9,7 +9,6 @@ import AVFoundation
 import Foundation
 import LocalAuthentication
 import Photos
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -200,65 +199,6 @@ struct AppPhotoAsset: Identifiable, Equatable {
     let localIdentifier: String?
 }
 
-struct AppPhotosPicker<Label: View>: View {
-    private let maxSelectionCount: Int?
-    private let onSelection: ([AppPhotoAsset]) async -> Void
-    private let label: () -> Label
-
-    @State private var selectedItems: [PhotosPickerItem] = []
-
-    init(
-        maxSelectionCount: Int? = nil,
-        onSelection: @escaping ([AppPhotoAsset]) async -> Void,
-        @ViewBuilder label: @escaping () -> Label
-    ) {
-        self.maxSelectionCount = maxSelectionCount
-        self.onSelection = onSelection
-        self.label = label
-    }
-
-    var body: some View {
-        PhotosPicker(
-            selection: $selectedItems,
-            maxSelectionCount: maxSelectionCount,
-            matching: .images
-        ) {
-            label()
-        }
-        .onChange(of: selectedItems) { _, newItems in
-            guard !newItems.isEmpty else { return }
-            Task {
-                await loadSelection(newItems)
-                await MainActor.run {
-                    selectedItems = []
-                }
-            }
-        }
-    }
-
-    private func loadSelection(_ items: [PhotosPickerItem]) async {
-        var assets: [AppPhotoAsset] = []
-
-        for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else {
-                continue
-            }
-
-            assets.append(
-                AppPhotoAsset(
-                    id: item.itemIdentifier ?? UUID().uuidString,
-                    data: data,
-                    image: image,
-                    localIdentifier: item.itemIdentifier
-                )
-            )
-        }
-
-        await onSelection(assets)
-    }
-}
-
 protocol PhotoLibraryManaging {
     func authorizationStatus() -> AppAuthorizationState
     func weeklyLibraryAccess() -> WeeklyPhotoLibraryAccess
@@ -338,11 +278,16 @@ struct LivePhotoLibraryAdapter: PhotoLibraryManaging {
         }
     }
 
+    /// The picker needs no permission, but taking an original out of Photos does.
     func deleteAssets(localIdentifiers: [String]) async throws {
         guard !localIdentifiers.isEmpty else { return }
 
+        var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .readWrite) }
+        guard status == .authorized || status == .limited else { throw PhotoOriginalsError.noAccess }
+
         let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: localIdentifiers, options: nil)
-        guard fetchResult.firstObject != nil else { return }
+        guard fetchResult.firstObject != nil else { throw PhotoOriginalsError.noAccess }
 
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets(fetchResult)
