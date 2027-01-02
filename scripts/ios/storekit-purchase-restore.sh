@@ -76,6 +76,16 @@ trap finish EXIT
     CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build-for-testing
   git -C "$ROOT_DIR" diff HEAD --binary > "$RESULTS/source-working-tree.patch"
   [[ ! -s "$RESULTS/source-working-tree.patch" ]] || { echo "StoreKit build modified source" >&2; exit 65; }
+  # A purchase that never returns fails its case here instead of using up the job (LYB-376).
+  run_case() {
+    xcodebuild -project LogYourBody.xcodeproj -scheme LogYourBodyTiers \
+      -testPlan StoreKit -configuration Debug -destination "$DESTINATION" \
+      -only-testing:"LogYourBodyTests/StoreKitPurchaseRestoreTests/$1" \
+      -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
+      -test-timeouts-enabled YES -maximum-test-execution-time-allowance 300 \
+      -enableCodeCoverage YES -resultBundlePath "$2" \
+      CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test-without-building
+  }
   # StoreKit has one test server per simulator. A serial test plan still lets
   # expiration/refund and cleanup from earlier cases affect a later restore.
   # Give every lifecycle a fresh device and process; never retry a failed case.
@@ -86,13 +96,11 @@ trap finish EXIT
     xcrun simctl bootstatus "$SIMULATOR_ID" -b
     DESTINATION="platform=iOS Simulator,id=$SIMULATOR_ID"
     echo "$DESTINATION" > "$RESULTS/$TEST.destination.txt"
+    # iOS 27: a new simulator's first test process can miss the local StoreKit configuration, and its purchase
+    # then waits for an Apple Account sign-in. Spend that process on a test that buys nothing; it proves no lifecycle.
+    run_case testPrimesLocalStoreKit "$RESULTS/$TEST.prime.xcresult"
     CASE_STARTED_AT="$(date +%s)"
-    xcodebuild -project LogYourBody.xcodeproj -scheme LogYourBodyTiers \
-      -testPlan StoreKit -configuration Debug -destination "$DESTINATION" \
-      -only-testing:"LogYourBodyTests/StoreKitPurchaseRestoreTests/$TEST" \
-      -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
-      -enableCodeCoverage YES -resultBundlePath "$RESULTS/$TEST.xcresult" \
-      CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO test-without-building
+    run_case "$TEST" "$RESULTS/$TEST.xcresult"
     git -C "$ROOT_DIR" diff HEAD --binary > "$RESULTS/source-working-tree.patch"
     [[ ! -s "$RESULTS/source-working-tree.patch" ]] || { echo "StoreKit build modified source" >&2; exit 65; }
     python3 ../../scripts/ios/launch-quality-evidence.py --bundle "$RESULTS/$TEST.xcresult" \

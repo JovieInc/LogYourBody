@@ -22,6 +22,13 @@ RUN_RUNTIME_WARNING_AUDIT="${RUN_RUNTIME_WARNING_AUDIT:-true}"
 FAIL_ON_RUNTIME_WARNINGS="${FAIL_ON_RUNTIME_WARNINGS:-false}"
 XCODEBUILD_SETTINGS="${XCODEBUILD_SETTINGS:-CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO}"
 TEST_TIMEOUTS_ENABLED="${TEST_TIMEOUTS_ENABLED:-YES}"
+# iOS 27 simulators run the same UI cases 1.5x slower (run 53210806631: 1533s for 37 of 47 cases), so one host
+# cannot finish inside the 1800s UI cap. CI gives each half its own host; no cap moves. "all" runs both halves.
+AUDIT_SHARD="${AUDIT_SHARD:-all}"
+if [[ "$AUDIT_SHARD" != all && "$AUDIT_SHARD" != surfaces && "$AUDIT_SHARD" != units ]]; then
+  echo "AUDIT_SHARD must be all, surfaces or units: $AUDIT_SHARD" >&2
+  exit 64
+fi
 DEFAULT_TEST_EXECUTION_TIME_ALLOWANCE="${DEFAULT_TEST_EXECUTION_TIME_ALLOWANCE:-90}"
 MAXIMUM_TEST_EXECUTION_TIME_ALLOWANCE="${MAXIMUM_TEST_EXECUTION_TIME_ALLOWANCE:-180}"
 XCODEBUILD_COMMAND_TIMEOUT_SECONDS="${XCODEBUILD_COMMAND_TIMEOUT_SECONDS:-1020}"
@@ -429,7 +436,10 @@ done
 # Launch Quality runs on 2026-10-25 with the LYB-231 signature (empty StoreKit state at restore).
 # Launch Quality gates the general unit target. The StoreKit lifecycle suite
 # remains required in the dedicated merge-group and main job.
+UNIT_RESULT_BUNDLES=()
+if [[ "$AUDIT_SHARD" != surfaces ]]; then
 phase_start unit-tests
+UNIT_RESULT_BUNDLES=("$ARTIFACT_DIR/launch-quality-unit-tests.xcresult")
 run_xcodebuild_test \
   "launch-quality-unit-tests" \
   "$ARTIFACT_DIR/launch-quality-unit-tests.xcresult" \
@@ -448,6 +458,7 @@ python3 "$ROOT_DIR/scripts/ios/native-coverage-ratchet.py" \
   --scheme "$SCHEME" --only-testing LogYourBodyTests \
   > "$ARTIFACT_DIR/launch-quality-unit-tests.ratchet.json"
 phase_end unit-tests
+fi
 
 # One UI xcodebuild launch; separate launches overran the step, and each XCTest case keeps its own budget.
 LAUNCH_QUALITY_UI_TESTS=(
@@ -505,6 +516,14 @@ CHAOS_REGRESSIONS=(
 UI_SELECTORS=()
 UI_EVIDENCE_ARGS=()
 for test_id in "${LAUNCH_QUALITY_UI_TESTS[@]}" "${CHAOS_REGRESSIONS[@]}"; do
+  # One rule places every case in exactly one half, so a new case can't be dropped by both.
+  # The two that draw every settings row stay with the surfaces half, whose evidence requires that coverage.
+  case "$test_id" in
+    */testAccessibilityXXXLHomeSettingsProfileHasNoLayoutAnomalies|*/testIntegrationDirectory*) case_shard=surfaces ;;
+    Chaos*|*/testDatedStats*) case_shard=units ;;
+    *) case_shard=surfaces ;;
+  esac
+  if [[ "${AUDIT_SHARD:-all}" != all && "$AUDIT_SHARD" != "$case_shard" ]]; then continue; fi
   UI_SELECTORS+=("-only-testing:LogYourBodyUITests/$test_id")
   UI_EVIDENCE_ARGS+=(--expected-test "$test_id()")
 done
@@ -519,16 +538,20 @@ XCODEBUILD_COMMAND_TIMEOUT_SECONDS="$UI_XCODEBUILD_COMMAND_TIMEOUT_SECONDS" run_
   "$UI_RESULT_BUNDLE" \
   "$ARTIFACT_DIR/launch-quality-ui.log" \
   "${UI_SELECTORS[@]}"
-assert_xcresult_evidence "$UI_RESULT_BUNDLE" "${UI_EVIDENCE_ARGS[@]}" \
-  --critical-captures --require-settings-row-coverage --require-chaos-accounting-coverage --require-canvas-coverage
+if [[ "$AUDIT_SHARD" != units ]]; then
+  UI_EVIDENCE_ARGS+=(--critical-captures --require-settings-row-coverage --require-canvas-coverage)
+fi
+if [[ "$AUDIT_SHARD" != surfaces ]]; then
+  UI_EVIDENCE_ARGS+=(--require-chaos-accounting-coverage)
+fi
+assert_xcresult_evidence "$UI_RESULT_BUNDLE" "${UI_EVIDENCE_ARGS[@]}"
 phase_end ui-tests
 
 phase_start runtime-warnings
 if [[ "$RUN_RUNTIME_WARNING_AUDIT" == "true" ]]; then
   FAIL_ON_RUNTIME_WARNINGS="$FAIL_ON_RUNTIME_WARNINGS" \
     bash "$ROOT_DIR/scripts/ios/xcresult-runtime-audit.sh" \
-      "$ARTIFACT_DIR/launch-quality-unit-tests.xcresult" \
-      "${UI_RESULT_BUNDLES[@]}" |
+      ${UNIT_RESULT_BUNDLES[@]+"${UNIT_RESULT_BUNDLES[@]}"} "${UI_RESULT_BUNDLES[@]}" |
     tee "$ARTIFACT_DIR/runtime-warnings.log"
 else
   echo "Skipping XCTest runtime-warning audit" | tee "$ARTIFACT_DIR/runtime-warnings.log"
@@ -537,7 +560,7 @@ phase_end runtime-warnings
 
 {
   printf '# iOS Launch Quality Audit\n\n'
-  printf -- '- Destination: `%s`\n' "$DESTINATION"
+  printf -- '- Destination: `%s`; half of the audit: `%s`\n' "$DESTINATION" "$AUDIT_SHARD"
   printf -- '- Static UI regression audit: `launch-ui-regression-audit.md`\n'
   printf -- '- Optical grid drift ratchet: `optical-grid-audit.md`\n'
   printf -- '- Unit coverage: photo timeline HUD launch policy, Body Score share card layout\n'

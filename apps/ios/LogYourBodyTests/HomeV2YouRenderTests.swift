@@ -16,12 +16,11 @@ final class HomeV2YouRenderTests: XCTestCase {
 
     func testThePageRendersAtNormalAndLargestText() throws {
         for textSize in [DynamicTypeSize.large, .accessibility5] {
-            let page = NavigationStack { HomeV2YouView() }
-                .frame(width: size.width, height: size.height)
-            let image = try render(AnyView(page), textSize: textSize)
+            let image = try renderInWindow(NavigationStack { HomeV2YouView() }, textSize: textSize)
             XCTAssertEqual(image.size.width, size.width, accuracy: 1)
             XCTAssertEqual(image.size.height, size.height, accuracy: 1)
             attach(image, "home-v2-you-page-\(textSize)")
+            XCTAssertGreaterThan(try lightPixelCount(image), 200, "\(textSize): the page drew no text")
         }
     }
 
@@ -95,6 +94,41 @@ final class HomeV2YouRenderTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// ImageRenderer cannot draw a NavigationStack, and on iOS 27 trying to stops the test process.
+    /// A window draws the page itself.
+    private func renderInWindow(_ view: some View, textSize: DynamicTypeSize) throws -> UIImage {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = UIHostingController(rootView: view
+            .environment(\.dynamicTypeSize, textSize)
+            .environment(\.colorScheme, .dark)
+            .transaction { $0.disablesAnimations = true })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { context in
+            if !window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) {
+                window.layer.render(in: context.cgContext)
+            }
+        }
+    }
+
+    private func lightPixelCount(_ image: UIImage) throws -> Int {
+        let source = try XCTUnwrap(image.cgImage)
+        var gray = [UInt8](repeating: 0, count: source.width * source.height)
+        try gray.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: source.width, height: source.height, bitsPerComponent: 8,
+                bytesPerRow: source.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(source, in: CGRect(x: 0, y: 0, width: source.width, height: source.height))
+        }
+        return gray.filter { $0 > 128 }.count
     }
 
     private func render(_ view: AnyView, textSize: DynamicTypeSize) throws -> UIImage {

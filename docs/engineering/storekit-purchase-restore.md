@@ -39,7 +39,13 @@ It shuts down and deletes only the devices it creates, including on failure.
 The dedicated `StoreKit` plan still disables parallel execution and uses
 real-time dates with explicit expiration/refund. Each case passes the existing
 evidence validator before the next starts; a failed case stops the runner
-without retry. Unit excludes this simulator suite; its selectors and coverage
+without retry. On iOS 27 a new simulator's first test process can connect to
+StoreKit before the local configuration is saved, and its purchase then waits
+for an Apple Account sign-in that never comes (merge-group run 52183286760 hung
+for 45 minutes). So each new device first runs `testPrimesLocalStoreKit`, which
+loads a product and buys nothing; it is not lifecycle evidence. Every test
+process also has a 300-second limit, so a stuck purchase fails its own case.
+Unit excludes this simulator suite; its selectors and coverage
 floors are unchanged. Run 40300882343 failed the fourth case's restore despite
 one transaction before restore; transaction count alone does not prove access.
 

@@ -484,5 +484,5 @@ it('runs the audit deadline regressions before native execution', () => {
     encoding: 'utf8',
     timeout: 30_000,
   });
-  expect(output).toContain('xcodebuild deadline behavior tests executed: 13');
+  expect(output).toContain('xcodebuild deadline behavior tests executed: 14');
 }, 30_000);

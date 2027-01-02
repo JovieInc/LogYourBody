@@ -23,7 +23,7 @@ concurrency:
 jobs:
   regenerate-certificates:
     name: Regenerate Match Certificates
-    runs-on: macos-14
+    runs-on: xcode-27
     steps:
       - name: Require NUKE-AND-REGENERATE
         env:
@@ -42,8 +42,6 @@ jobs:
 
       - name: Setup iOS build environment
         uses: ./.github/actions/setup-ios-build
-        with:
-          xcode-version: '15.4'
 
       - name: Install Ruby dependencies
         working-directory: apps/ios
