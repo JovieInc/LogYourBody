@@ -141,9 +141,8 @@ struct ChatTabView: View {
                 label: showsTranscript ? "Chat" : "Chat composer"
             )
             .accessibilityValue(sendProbe.accessibilityValue)
-            chatSurface
-                .accessibilityHidden(isSearchPageUp)
-            if isSearchPageUp { searchPage }
+            // One or the other, so two fields never trade the keyboard back and forth.
+            if isSearchPageUp { searchPage } else { chatSurface }
         }
         .background {
             if showsTranscript {
@@ -372,9 +371,9 @@ struct ChatTabView: View {
                 .padding(.bottom, 12)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: foundQuestionID) { _, found in
-                guard let found else { return }
-                withAnimation(.easeOut(duration: 0.24)) { proxy.scrollTo(found, anchor: .top) }
+            .task {
+                // Back from search: the question that was picked, or the newest message.
+                proxy.scrollTo(foundQuestionID ?? messages.last?.id, anchor: foundQuestionID == nil ? .bottom : .top)
                 foundQuestionID = nil
             }
             .onChange(of: messages.count) { _, _ in
@@ -1611,7 +1610,7 @@ struct ChatTabView: View {
             onAsk: { words in
                 closeSearch()
                 draft = words
-                isComposerFocused = true
+                Task { isComposerFocused = true }
             }
         )
     }

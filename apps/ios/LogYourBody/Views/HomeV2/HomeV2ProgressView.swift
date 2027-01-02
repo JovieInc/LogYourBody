@@ -332,7 +332,7 @@ struct HomeV2ProgressView: View {
     private func content(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ProgressHeadline(period: period, point: point, focus: focus, isMoving: focus?.id != settled?.id)
-            ProgressGraph(period: period, selection: Binding(get: { selection }, set: {
+            ProgressGraph(period: period, isMoving: focus?.id != settled?.id, selection: Binding(get: { selection }, set: {
                 if selection != $0 { focusedSnapshot = nil; selection = $0 }
             }), onRelease: {
                 withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
