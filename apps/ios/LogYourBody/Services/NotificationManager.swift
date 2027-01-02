@@ -292,8 +292,8 @@ final class NotificationManager: ObservableObject {
         let triggers = upcomingTriggers()
 
         let content = UNMutableNotificationContent()
-        content.title = "Log today's weight"
-        content.body = "A quick weigh-in keeps your body trend current."
+        content.title = "Time to weigh in"
+        content.body = "Nothing logged yet today."
         content.sound = .default
         content.categoryIdentifier = NotificationReminderKind.dailyWeighIn.rawValue
 

@@ -229,6 +229,7 @@ struct LogYourBodyApp: App {
     init() {
         LaunchMetrics.begin()
         LogYourBodyAppShortcuts.updateAppShortcutParameters()
+        WeighInRoute.shared.start()
         #if DEBUG
         // State fixtures verify terminal states and identity, independently of
         // animation timing. iOS 26 can leave XCTest waiting 60s per transition.
@@ -832,7 +833,6 @@ struct LogYourBodyApp: App {
         )
     }
 }
-
 
 #if DEBUG
 enum UITestFixtureIsolation {

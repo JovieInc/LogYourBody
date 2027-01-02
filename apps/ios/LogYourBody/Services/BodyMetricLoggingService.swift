@@ -11,6 +11,7 @@ enum BodyMetricLoggingError: LocalizedError {
     case noMetrics
     case protectedDataUnavailable
     case clarificationCancelled
+    case notSaved
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +23,8 @@ enum BodyMetricLoggingError: LocalizedError {
             return "Unlock LogYourBody before logging body metrics."
         case .clarificationCancelled:
             return "Weight logging was cancelled before a value was confirmed."
+        case .notSaved:
+            return WeighInShortcutCopy.notSaved
         }
     }
 }
@@ -221,6 +224,15 @@ final class BodyMetricLoggingService {
         }
     }
 
+    /// The weight before this one, to notice a number that can't be right.
+    func lastWeightInKilograms(now: Date = Date()) async throws -> Double? {
+        guard let userId = await currentAuthenticatedUserId() else {
+            throw BodyMetricLoggingError.notAuthenticated
+        }
+        let yearAgo = Calendar.current.date(byAdding: .year, value: -1, to: now) ?? now
+        return await latestWeight(userId: userId, from: yearAgo, to: now)
+    }
+
     func latestMetricsSummary() async throws -> BodyMetricLatestSummary {
         guard let userId = await currentAuthenticatedUserId() else {
             throw BodyMetricLoggingError.notAuthenticated
@@ -330,7 +342,7 @@ final class BodyMetricLoggingService {
 
     static func formattedWeight(_ weightKg: Double, preferredSystem: MeasurementSystem) -> String {
         let displayValue = preferredSystem.weightUnit == "lbs" ? weightKg.kgToLbs : weightKg
-        return "\(formatDecimal(displayValue)) \(preferredSystem.weightUnit)"
+        return "\(formatDecimal(displayValue)) \(HomeV2Copy.displayUnit(preferredSystem))"
     }
 
     static func loggedSummary(for metrics: BodyMetrics, preferredSystem: MeasurementSystem) -> String {
@@ -375,13 +387,11 @@ final class BodyMetricLoggingService {
         }
 
         let fromDate = Calendar.current.date(byAdding: .day, value: -7, to: date) ?? date
-        let cachedMetrics = await coreDataManager.fetchBodyMetrics(
-            for: userId,
-            from: fromDate,
-            to: date
-        )
+        return await latestWeight(userId: userId, from: fromDate, to: date)
+    }
 
-        return cachedMetrics
+    private func latestWeight(userId: String, from start: Date, to end: Date) async -> Double? {
+        await coreDataManager.fetchBodyMetrics(for: userId, from: start, to: end)
             .compactMap { $0.toBodyMetrics() }
             .filter { !$0.isExcluded && $0.weight != nil }
             .max { $0.date < $1.date }?

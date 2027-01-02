@@ -221,7 +221,7 @@ final class BodyMetricAppIntentsTests: XCTestCase {
         XCTAssertEqual(summary.metrics.bodyFatPercentage, 12.5)
         XCTAssertEqual(
             summary.dialog,
-            "Your latest metrics are 165.3 lbs and 12.5% body fat."
+            "Your latest metrics are 165.3 lb and 12.5% body fat."
         )
     }
 

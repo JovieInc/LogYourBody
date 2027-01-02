@@ -52,7 +52,7 @@ final class BodyMetricLoggingServiceTests: XCTestCase {
 
         XCTAssertEqual(
             BodyMetricLoggingService.loggedSummary(for: metric, preferredSystem: .imperial),
-            "Logged 180.0 lbs and 14.8% body fat."
+            "Logged 180.0 lb and 14.8% body fat."
         )
     }
 

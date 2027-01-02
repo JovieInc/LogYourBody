@@ -31,6 +31,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
     case goals
     case units
     case dailyWeighIn
+    case actionButton
     case faceID
     case appleHealth
     case otherConnections
@@ -53,7 +54,8 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
         case .height: "Height"
         case .goals: "Goals"
         case .units: "Units"
-        case .dailyWeighIn: "Daily weigh-in"
+        case .dailyWeighIn: "Weigh-in reminder"
+        case .actionButton: "Action button"
         case .faceID: "Face ID lock"
         case .appleHealth: "Apple Health"
         case .otherConnections: "Other connections"
@@ -78,6 +80,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
         case .goals: "settings_tracking_link"
         case .units: "home_v2_settings_units"
         case .dailyWeighIn: "settings_daily_weigh_in_reminder_toggle"
+        case .actionButton: "home_v2_you_action_button"
         case .faceID: "home_v2_settings_face_id"
         case .appleHealth: "home_v2_you_health"
         case .otherConnections: "settings_integrations_link"
@@ -99,7 +102,7 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .birthday, .height, .goals, .units, .dailyWeighIn, .faceID, .removeFromPhotos:
             false
-        case .appleHealth, .otherConnections, .plan, .restorePurchases, .importPhotos, .scanHistory,
+        case .actionButton, .appleHealth, .otherConnections, .plan, .restorePurchases, .importPhotos, .scanHistory,
              .export, .activeSessions, .help, .legal, .deleteAccount:
             true
         }
@@ -110,6 +113,8 @@ enum HomeV2YouRow: String, CaseIterable, Identifiable, Hashable {
 struct HomeV2YouAvailability: Equatable {
     /// Same gate as Integrations: `BulkProgressPhotoImportPolicy.isUnlocked`.
     var showsPhotoImport: Bool
+    /// Only phones that have the button.
+    var showsActionButton = false
     /// Opened from the plans, with no plan: the account rows and nothing that
     /// logs or imports.
     var isAccountOnly = false
@@ -193,7 +198,8 @@ enum HomeV2YouPolicy {
         case .you:
             return [.birthday, .height, .goals]
         case .app:
-            return [.units, .dailyWeighIn, .faceID, .appleHealth, .otherConnections]
+            let rows: [HomeV2YouRow] = [.units, .dailyWeighIn, .actionButton, .faceID, .appleHealth, .otherConnections]
+            return availability.showsActionButton ? rows : rows.filter { $0 != .actionButton }
         case .plan:
             return [.plan, .restorePurchases]
         case .data:

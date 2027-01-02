@@ -88,7 +88,6 @@ final class AppVersionTests: XCTestCase {
                 hasCompletedOnboarding: true,
                 needsProfileCompletion: false,
                 isSubscribed: true,
-                showsDailyReminderPrompt: false,
                 isSuppressedForUITests: false,
                 finishedOnboardingThisLaunch: finishedOnboardingThisLaunch
             ).isEligibleForWhatsNew

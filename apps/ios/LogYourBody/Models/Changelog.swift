@@ -243,7 +243,6 @@ struct ReleaseReviewLaunchState {
     var hasCompletedOnboarding: Bool
     var needsProfileCompletion: Bool
     var isSubscribed: Bool
-    var showsDailyReminderPrompt: Bool
     var isSuppressedForUITests: Bool
     /// What's New is for people updating the app. Someone who finished
     /// onboarding in this launch has never seen the old build, so it waits.
@@ -255,7 +254,6 @@ struct ReleaseReviewLaunchState {
             hasCompletedOnboarding &&
             !needsProfileCompletion &&
             isSubscribed &&
-            !showsDailyReminderPrompt &&
             !isSuppressedForUITests &&
             !finishedOnboardingThisLaunch
     }

@@ -269,9 +269,11 @@ candidate (propose deletion, not tests).
 
 ### A.11 Reminders / notifications
 
-| Surface                          | File                                         | Risk | Layer | Status / existing             |
-| -------------------------------- | -------------------------------------------- | ---- | ----- | ----------------------------- |
-| `DailyWeighInReminderPromptView` | `Views/DailyWeighInReminderPromptView.swift` | M    | unit  | 🔶 `DailyReminderPolicyTests` |
+| Surface                                      | File                                  | Risk | Layer            | Status / existing                                       |
+| -------------------------------------------- | ------------------------------------- | ---- | ---------------- | ------------------------------------------------------- |
+| `HomeV2OfferModel`, `HomeV2OfferPrompt`      | `Views/HomeV2/HomeV2TodayOffers.swift` | M    | unit + XCUITest  | 🔶 `HomeV2TodayOffersTests`, `LogYourBodyUITests+Offers` |
+| `HomeV2ReminderPage`                         | `Views/HomeV2/HomeV2ReminderPage.swift` | M    | unit + XCUITest  | 🔶 `DailyReminderPolicyTests`, `HomeV2TodayOffersTests` |
+| `HomeV2ActionButtonPage`                     | `Views/HomeV2/HomeV2ActionButtonPage.swift` | L    | unit             | 🔶 `HomeV2TodayOffersTests`                             |
 
 ### A.12 App Intents (Siri/Shortcuts)
 

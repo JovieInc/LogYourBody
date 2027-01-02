@@ -66,12 +66,12 @@ final class HomeV2YouRenderTests: XCTestCase {
     /// size the row grows by the note's line. Either way it never covers the title.
     func testTheNoteUnderARowAddsALineInsteadOfCoveringIt() {
         for textSize: DynamicTypeSize in [.large, .accessibility5] {
-            let plain = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in") { HomeV2YouValue(text: "7:00 AM") }),
+            let plain = fit(AnyView(HomeV2YouRowContent(title: "Weigh-in reminder") { HomeV2YouValue(text: "7:00 AM") }),
                             width: size.width, textSize: textSize)
-            let noted = fit(AnyView(HomeV2YouRowContent(title: "Daily weigh-in", note: .couldNotSave) {
+            let noted = fit(AnyView(HomeV2YouRowContent(title: "Weigh-in reminder", note: .couldNotSave) {
                 HomeV2YouValue(text: "7:00 AM")
             }), width: size.width, textSize: textSize)
-            let title = fit(AnyView(titleText("Daily weigh-in")), width: size.width, textSize: textSize)
+            let title = fit(AnyView(titleText("Weigh-in reminder")), width: size.width, textSize: textSize)
             let note = fit(AnyView(HomeV2YouNoteLine(note: .couldNotSave)), width: size.width, textSize: textSize)
             XCTAssertGreaterThanOrEqual(noted.height + 0.5, title.height + note.height + 2, "\(textSize): no overlap")
             XCTAssertGreaterThanOrEqual(noted.height, HomeV2YouLayout.rowHeight)

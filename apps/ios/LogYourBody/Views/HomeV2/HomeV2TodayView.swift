@@ -75,6 +75,7 @@ struct HomeV2TodayView: View {
     @State private var builtContent: HomeV2TodayContent?
     @State private var scrubIndex: Int?
     @State private var isResolvingClash = false
+    @State private var offers = HomeV2OfferModel()
     @FocusState private var isComposerFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -100,6 +101,10 @@ struct HomeV2TodayView: View {
         }
         .background(HomeV2Tokens.Colors.canvas.ignoresSafeArea())
         .task(id: inputs) { await rebuild() }
+        .task(id: loggedConfirmation) {
+            if loggedConfirmation != nil { await offers.weighInSaved() }
+        }
+        .modifier(HomeV2OfferPages(model: offers, weighIns: typedWeighIns))
     }
 
     // MARK: - Pages
@@ -176,7 +181,9 @@ struct HomeV2TodayView: View {
                 onUndo: actions.onUndo,
                 onShareCard: actions.onShareCard,
                 onConnectHealth: actions.onConnectHealth,
-                onKeep: keep
+                onKeep: keep,
+                onAccept: offers.open,
+                onDecline: offers.decline
             )
         }
         .padding(.top, HomeV2Tokens.Space.tight)
@@ -192,8 +199,13 @@ struct HomeV2TodayView: View {
             isHealthOff: systemState == .healthOff,
             asksForCheckIn: !isLoading && !needsFirstNumber && content?.asksForCheckIn == true,
             undoFailed: undoFailed,
-            shareTitle: shareTitle
+            shareTitle: shareTitle,
+            offerLine: offers.line
         )
+    }
+
+    private var typedWeighIns: [Date] {
+        metrics.filter { $0.metricSource == .manual && $0.weight != nil }.map(\.date).sorted()
     }
 
     private func openAsk() {

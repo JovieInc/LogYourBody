@@ -24,7 +24,7 @@ final class HomeV2YouPolicyTests: XCTestCase {
         }
         XCTAssertEqual(titles, [
             ["Birthday", "Height", "Goals"],
-            ["Units", "Daily weigh-in", "Face ID lock", "Apple Health", "Other connections"],
+            ["Units", "Weigh-in reminder", "Face ID lock", "Apple Health", "Other connections"],
             ["Plan", "Restore purchases"],
             ["Bring in old photos", "Scan history", "Export everything", "Remove from Photos after import"],
             ["Active sessions", "Help and feedback", "Terms and privacy", "Delete account"]
@@ -37,6 +37,15 @@ final class HomeV2YouPolicyTests: XCTestCase {
         XCTAssertEqual(rows.first, .scanHistory)
         XCTAssertFalse(BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: 1, arguments: []))
         XCTAssertTrue(BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: 2, arguments: []))
+    }
+
+    func testTheActionButtonRowOnlyShowsOnPhonesThatHaveOne() {
+        let with = HomeV2YouAvailability(showsPhotoImport: true, showsActionButton: true)
+        XCTAssertEqual(
+            HomeV2YouPolicy.rows(in: .app, availability: with).map(\.title),
+            ["Units", "Weigh-in reminder", "Action button", "Face ID lock", "Apple Health", "Other connections"]
+        )
+        XCTAssertTrue(HomeV2YouRow.actionButton.showsChevron, "The app can't know whether the button is set")
     }
 
     func testWithNoPlanThePageKeepsOnlyTheAccountRows() {
