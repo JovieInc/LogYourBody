@@ -101,7 +101,7 @@ jobs:
 
           # Intentionally unavailable until the FINAL composed audit and this
           # exact policy hunk are independently reviewed. Never a caller input.
-          REVIEWED_AUDIT_SHA256 = 'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'
+          REVIEWED_AUDIT_SHA256 = '1f3b2ac34eaaae096f1706de3a5ec61a8f0ac52f73c220cef3bff2fcddb7a2fb'
           DEPENDENCIES = {
               '.xcode-version': '53e1ae253beb3b8a3b99dd2d4ec1eb641d392378329fcdccb560779fdf46de0b',
               'scripts/ios/app-store-sdk.py': '6b839c37a5f00d3631b2fca1f9303718f019864aadbe7a13a091b22489c13bc1',

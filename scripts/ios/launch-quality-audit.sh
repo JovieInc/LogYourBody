@@ -517,7 +517,12 @@ UI_SELECTORS=()
 UI_EVIDENCE_ARGS=()
 for test_id in "${LAUNCH_QUALITY_UI_TESTS[@]}" "${CHAOS_REGRESSIONS[@]}"; do
   # One rule places every case in exactly one half, so a new case can't be dropped by both.
-  case "$test_id" in Chaos*|*/testDatedStats*) case_shard=units ;; *) case_shard=surfaces ;; esac
+  # The two that draw every settings row stay with the surfaces half, whose evidence requires that coverage.
+  case "$test_id" in
+    */testAccessibilityXXXLHomeSettingsProfileHasNoLayoutAnomalies|*/testIntegrationDirectory*) case_shard=surfaces ;;
+    Chaos*|*/testDatedStats*) case_shard=units ;;
+    *) case_shard=surfaces ;;
+  esac
   if [[ "${AUDIT_SHARD:-all}" != all && "$AUDIT_SHARD" != "$case_shard" ]]; then continue; fi
   UI_SELECTORS+=("-only-testing:LogYourBodyUITests/$test_id")
   UI_EVIDENCE_ARGS+=(--expected-test "$test_id()")

@@ -1655,7 +1655,7 @@ def test_focused_diagnostic_actual_trusted_guard_rejects_old_wrong_dirty_or_unre
     guard = module['validate_tooling']
     live_audit = (_REPO_ROOT / 'scripts/ios/launch-quality-audit.sh').read_bytes()
     assert module['REVIEWED_AUDIT_SHA256'] == hashlib.sha256(live_audit).hexdigest() == (
-        'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'
+        '1f3b2ac34eaaae096f1706de3a5ec61a8f0ac52f73c220cef3bff2fcddb7a2fb'
     )
     root, head = _diagnostic_repository(tmp_path)
     script = root / 'scripts/ios/launch-quality-audit.sh'
@@ -2029,7 +2029,7 @@ def test_focused_diagnostic_workflow_has_fixed_nonqualifying_trust_order_and_pre
     assert "  schedule:\n    - cron: '0 16 * * *'\n" in source
     assert source.count("github.event_name == 'workflow_dispatch' && inputs.checkout-ref || github.sha") == 1
     assert 'push and schedule refuse a caller checkout ref.' in source
-    assert "REVIEWED_AUDIT_SHA256 = 'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'" in source
+    assert "REVIEWED_AUDIT_SHA256 = '1f3b2ac34eaaae096f1706de3a5ec61a8f0ac52f73c220cef3bff2fcddb7a2fb'" in source
     assert source.index('Validate manual diagnostic source') < source.index('- uses: actions/checkout@')
     assert source.index('Validate reviewed composed tooling') < source.index('Select hosted Xcode') < source.index('Run fixed seven-case diagnostic')
     assert 'persist-credentials: false' in source and 'python3 -I -' in source
@@ -2278,7 +2278,7 @@ def test_focused_diagnostic_bound_actual_trusted_cli_accepts_only_reviewed_candi
     import hashlib
     body = _diagnostic_step('Validate reviewed composed tooling before candidate execution')
     module = _diagnostic_python('DIAGNOSTIC_TOOLING_PY', body)
-    expected = 'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'
+    expected = '1f3b2ac34eaaae096f1706de3a5ec61a8f0ac52f73c220cef3bff2fcddb7a2fb'
     assert module['REVIEWED_AUDIT_SHA256'] == expected
     dependencies = module['DEPENDENCIES']
     assert len(dependencies) == 11

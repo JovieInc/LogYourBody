@@ -267,6 +267,11 @@ run_with_timeout() { printf 'command-started timeout=%s\\n' "$1"; printf 'arg=%s
             self.assertCountEqual(surfaces + units, whole)
         for result in (halves["surfaces"], halves["units"]):
             self.assertIn("-only-testing:", result.stdout)
+        # Run 53271311833 asked the surfaces half for settings-row coverage that only these two cases give.
+        for needed in ("--require-settings-row-coverage", "testAccessibilityXXXLHomeSettingsProfileHasNoLayoutAnomalies",
+                       "testIntegrationDirectorySeparatesHealthAccessAndScanHistory"):
+            self.assertIn(needed, halves["surfaces"].stdout)
+            self.assertNotIn(needed, halves["units"].stdout)
         self.assertEqual(run("unit").returncode, 64)
 
     def test_a_lookalike_line_does_not_extend_the_hang_cap(self) -> None:
