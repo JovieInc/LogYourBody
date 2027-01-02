@@ -33,7 +33,8 @@ enum HomeV2TodayComposerPolicy {
         asksForCheckIn: Bool,
         undoFailed: Bool = false,
         shareTitle: String? = nil,
-        offerLine: HomeV2OfferLine? = nil
+        offerLine: HomeV2OfferLine? = nil,
+        healthQuietSince: Date? = nil
     ) -> HomeV2TodayPrompt {
         if let offer { return saveFailed ? .failed(offer) : .offer(offer) }
         if undoFailed { return .undoFailed }
@@ -41,6 +42,7 @@ enum HomeV2TodayComposerPolicy {
         if let offerLine, !hasClash { return .setUp(offerLine) }
         if let logged { return .saved(logged) }
         if hasClash { return .clash }
+        if let healthQuietSince { return .setUp(.healthQuiet(healthQuietSince)) }
         if isHealthOff { return .healthOff }
         if asksForCheckIn { return .nothingToday }
         return .none

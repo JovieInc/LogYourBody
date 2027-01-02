@@ -15,7 +15,6 @@ struct HomeV2YouView: View {
     @State private var store = HomeV2YouStore()
     @AppStorage(Constants.preferredMeasurementSystemKey) private var measurementSystem = PreferencesView.defaultMeasurementSystem
     @AppStorage("biometricLockEnabled") private var biometricLockEnabled = false
-    @AppStorage(Constants.healthKitSyncEnabledKey) private var healthKitSyncEnabled = true
     @AppStorage(Constants.deletePhotosAfterImportKey) private var deletePhotosAfterImport = false
     @AppStorage(Constants.goalWeightKilogramsKey) private var weightGoalKilograms: Double?
     @AppStorage(Constants.goalBodyFatPercentageKey) private var bodyFatGoal: Double?
@@ -236,8 +235,7 @@ struct HomeV2YouView: View {
             HomeV2YouToggleRow(row: row, isOn: $deletePhotosAfterImport)
                 .onChange(of: deletePhotosAfterImport) { _, _ in HapticManager.shared.selection() }
         case .appleHealth:
-            let text = HomeV2YouPolicy.appleHealthText(isAuthorized: snapshot.healthAuthorized, syncEnabled: healthKitSyncEnabled)
-            linkRow(row, route: .connections, value: text)
+            HomeV2YouHealthRow(isAuthorized: snapshot.healthAuthorized)
         case .otherConnections:
             linkRow(row, route: .connections, value: HomeV2YouPolicy.countText(snapshot.bodySpecConnected ? 1 : 0))
         case .plan:

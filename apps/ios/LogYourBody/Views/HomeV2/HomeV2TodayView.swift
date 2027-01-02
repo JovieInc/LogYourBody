@@ -73,6 +73,7 @@ struct HomeV2TodayView: View {
     var preparedContent: HomeV2TodayContent?
 
     @State private var builtContent: HomeV2TodayContent?
+    @State private var healthQuiet = HomeV2HealthQuiet()
     @State private var scrubIndex: Int?
     @State private var isResolvingClash = false
     @State private var offers = HomeV2OfferModel()
@@ -104,7 +105,7 @@ struct HomeV2TodayView: View {
         .task(id: loggedConfirmation) {
             if loggedConfirmation != nil { await offers.weighInSaved() }
         }
-        .modifier(HomeV2OfferPages(model: offers, weighIns: typedWeighIns))
+        .modifier(HomeV2OfferPages(model: offers, metrics: metrics))
     }
 
     // MARK: - Pages
@@ -182,7 +183,7 @@ struct HomeV2TodayView: View {
                 onShareCard: actions.onShareCard,
                 onConnectHealth: actions.onConnectHealth,
                 onKeep: keep,
-                onAccept: offers.open,
+                onAccept: offers.accept,
                 onDecline: offers.decline
             )
         }
@@ -200,12 +201,9 @@ struct HomeV2TodayView: View {
             asksForCheckIn: !isLoading && !needsFirstNumber && content?.asksForCheckIn == true,
             undoFailed: undoFailed,
             shareTitle: shareTitle,
-            offerLine: offers.line
+            offerLine: offers.line,
+            healthQuietSince: offers.stillQuiet(since: isLoading ? nil : healthQuiet.since(isHealthOff: systemState == .healthOff))
         )
-    }
-
-    private var typedWeighIns: [Date] {
-        metrics.filter { $0.metricSource == .manual && $0.weight != nil }.map(\.date).sorted()
     }
 
     private func openAsk() {
@@ -231,11 +229,13 @@ struct HomeV2TodayView: View {
         let metrics = metrics
         let inputs = inputs
         let steps = stepPoints
-        let built = await Task.detached(priority: .userInitiated) {
-            HomeV2TodayView.build(metrics: metrics, inputs: inputs, steps: steps, now: Date())
+        let (built, quiet) = await Task.detached(priority: .userInitiated) {
+            (HomeV2TodayView.build(metrics: metrics, inputs: inputs, steps: steps, now: Date()),
+             HomeV2HealthQuiet(metrics: metrics))
         }.value
         guard !Task.isCancelled else { return }
         builtContent = built
+        healthQuiet = quiet
         if let index = scrubIndex, !built.chartReadings.indices.contains(index) { scrubIndex = nil }
     }
 

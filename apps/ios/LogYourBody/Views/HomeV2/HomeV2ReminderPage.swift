@@ -98,7 +98,7 @@ struct HomeV2ReminderPage: View {
         ZStack {
             HomeV2Tokens.Colors.canvas
             Color.clear
-                .overlay { Image("SignInPhoto").resizable().scaledToFill() }
+                .overlay { Image("QuietWindow").resizable().scaledToFill() }
                 .clipped()
                 .opacity(HomeV2ReminderLayout.photoOpacity)
             LinearGradient(
@@ -138,7 +138,7 @@ enum HomeV2ReminderLayout {
     static let wheelWidth: CGFloat = 300
     static let wheelHeight: CGFloat = 216
     static let footnoteWidth: CGFloat = 190
-    static let photoOpacity: Double = 0.3
+    static let photoOpacity: Double = 0.8
 }
 
 /// Notifications are blocked for the app. Opens the app's own notifications
