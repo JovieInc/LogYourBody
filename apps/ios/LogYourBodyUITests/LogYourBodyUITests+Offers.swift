@@ -72,7 +72,12 @@ extension LogYourBodyUITests {
         for _ in 0..<4 where !toggle.isHittable { app.swipeUp() }
         attachScreenshot(named: "your-page-rows", from: app)
         toggle.tap()
-        XCTAssertTrue(app.buttons["notifications_off_settings"].waitForExistence(timeout: 10))
+        let isShown = app.buttons["notifications_off_settings"].waitForExistence(timeout: 10)
         attachScreenshot(named: "notifications-off", from: app)
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.lifetime = .keepAlways
+        add(tree)
+        print("LYBTREE", app.debugDescription.split(separator: "\n").filter { $0.contains("drawer") || $0.contains("Sheet") || $0.contains("off") }.prefix(20))
+        XCTAssertTrue(isShown, "switch \(String(describing: toggle.value)) \(toggle.frame)")
     }
 }
