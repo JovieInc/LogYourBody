@@ -13,31 +13,39 @@ SETTLE_LIMIT_SECONDS=60
 # name|simulator device type|expected pixels
 DEVICES=(
   "iphone-6.9|iPhone 17 Pro Max|1320x2868"
-  "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
 )
 
 # name|launch arguments
 SCREENS=(
-  "cold-launch|"
-  "home-today|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture"
-  "home-first-check-in|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2EmptyFixture"
-  "home-photo|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2PhotoFixture"
-  "daily-reminder|-lybUITestDailyReminderPromptFixture"
-  "paywall-plans|-lybUITestPaywallPlansFixture"
-  "paywall-unavailable|-lybUITestPaywallFixture"
-  "onboarding-start|-lybUITestBodyScoreOnboardingFixture"
-  "sign-in|-lybUITestSignedOutFixture"
+  "list|-lybUITestDays list"
+  "empty|-lybUITestDays empty"
+  "day|-lybUITestDays day"
+  "day-no-photo|-lybUITestDays noPhoto"
+  "day-note|-lybUITestDays note"
+  "day-gap|-lybUITestDays gap"
+  "day-ahead|-lybUITestDays ahead"
+  "edit|-lybUITestDays edit"
+  "edit-empty|-lybUITestDays editEmpty"
+  "delete|-lybUITestDays delete"
+  "not-saved|-lybUITestDays notSaved"
+  "not-deleted|-lybUITestDays notDeleted"
 )
 
 # UI test|screenshots it attaches
 WALKS=(
-  "LogYourBodyUITests/testHomeV2YouPageOpensSettingsAndReminders|home-v2-you home-v2-reminders home-v2-you-scrolled"
-  "LogYourBodyUITests/testHomeV2ProgressIsOneMetricWorkspace|home-v2-progress-weight home-v2-progress-body-fat"
+  "LogYourBodyUITests/testHomeV2ContextShowsTheDayAndEditsTheEntry|home-v2-context home-v2-edit-entry"
+  "LogYourBodyUITests/testHomeV2EditEntryDeleteCancelKeepsTheEntry|"
   "LogYourBodyUITests/testHomeV2EntriesListsTheMonthAndOpensADay|home-v2-entries"
-  "LogYourBodyUITests/testHomeV2AskOpensFromTheComposerWithTheKeyboardUp|home-v2-ask"
-  "HomeV2LayoutUITests/testLogSheetHasOneHeadingAndKeepsEntryControls|single-log-weight-heading"
-  "ChaosEdgeCaseUITests/testRotatingThroughMainScreensDoesNotCrash|rotate-settings"
+  "LogYourBodyUITests/testBodyFatEditorPreservesMissingWeightAndRecoversFromValidation|body-fat-editor-invalid"
+  "LogYourBodyUITests/testDayEditorAtLargestTextKeepsSaveInReachAndShowsWhatToFix|body-fat-editor-ax5-focused body-fat-editor-ax5-invalid"
+  "LogYourBodyUITests/testBodyFatEditorImportedCorrectionAndDeleteCancelPreserveSource|"
+  "LogYourBodyUITests/testHomeV2ManualCorrectionKeepsImportedSiblingAndUndoSource|"
+  "LogYourBodyUITests/testHomeV2PhotoOnlyEditorDoesNotInventWeight|"
+  "HomeV2TimelineIntegrationUITests/testBodyFatCheckInUpdatesSelectedHistoricalPhotoWithoutChangingWeight|"
+  "HomeV2TimelineIntegrationUITests/testSelectedWeightOnlyDayNeverBorrowsTodaysBodyFat|"
+  "ChaosMonkeyUITests/testWeightEntryPhotoImportControlsAreExcludedFromMonkeyCandidates|"
 )
+UNIT_TESTS=(HomeV2ContextPolicyTests HomeV2PolicyTests PhotoMetadataServiceTests)
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
