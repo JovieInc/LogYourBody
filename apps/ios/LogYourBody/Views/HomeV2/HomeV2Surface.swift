@@ -104,12 +104,14 @@ struct HomeV2Surface: View {
                         appearanceEnabled: appearanceEnabled
                     )
                     photoNumberBlock
-                    HomeV2DisclosureLink(
-                        title: HomeV2Copy.addPhotoRow,
-                        identifier: "home_v2_add_weekly_photo",
-                        action: onAddWeeklyPhoto
-                    )
-                    .frame(maxWidth: .infinity)
+                    if HomeV2TodayPolicy.showsAddPhotoRow(weeklyPhotoPrompt) {
+                        HomeV2DisclosureLink(
+                            title: HomeV2Copy.addPhotoRow,
+                            identifier: "home_v2_add_weekly_photo",
+                            action: onAddWeeklyPhoto
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
                     rangeRow
                     if !hasPhoto || isHealthOff { todayDetailsRow }
                     if !coachDismissed {
@@ -590,11 +592,11 @@ struct HomeV2DataHero: View {
     private var emptyGraphic: some View {
         VStack(alignment: .leading, spacing: HomeV2Tokens.Space.compact) {
             Spacer(minLength: 0)
-            Text(metric == nil ? HomeV2Copy.firstCheckInTitle : "Your check-in")
+            Text(metric == nil && metrics.isEmpty ? HomeV2Copy.firstCheckInTitle : HomeV2Copy.nothingLoggedToday)
                 .scaledSystemFont(size: 44, weight: .semibold, relativeTo: .largeTitle)
                 .foregroundStyle(HomeV2Tokens.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(metric == nil ? "home_v2_day_zero" : "home_v2_empty_graphic")
+                .accessibilityIdentifier(metric == nil && metrics.isEmpty ? "home_v2_day_zero" : "home_v2_empty_graphic")
             Text("No weight or body fat logged.")
                 .scaledSystemFont(size: HomeV2Tokens.TypeSize.secondary, relativeTo: .subheadline)
                 .foregroundStyle(HomeV2Tokens.Colors.secondary)

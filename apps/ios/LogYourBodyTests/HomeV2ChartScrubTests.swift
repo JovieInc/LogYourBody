@@ -62,4 +62,27 @@ final class HomeV2ChartScrubTests: XCTestCase {
         XCTAssertFalse(HomeV2TrendAxisLayout.isCovered(0, by: nil, plotWidth: 370))
         XCTAssertEqual(HomeV2TrendAxisLayout.pickedCenter(0, plotWidth: 370), HomeV2TrendAxisLayout.pickedWidth / 4)
     }
+
+    /// Single weigh-ins scatter by pounds. Following them is what threw the number about.
+    func testAMovingFingerFollowsTheAverageAndNotTheScatter() throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let points = (0..<60).map { day in
+            ProgressPoint(date: now.addingTimeInterval(Double(day - 59) * 86_400),
+                          value: 190 - Double(day) * 0.1 + (day.isMultiple(of: 2) ? 1.5 : -1.5), presence: .present)
+        }
+        let summary = MetricObservationSummary(points: points, range: .month3, now: now)
+        let plot = ProgressPlot(summary: summary, metric: .weight)
+        XCTAssertEqual(plot.averages.count, plot.points.count)
+        XCTAssertEqual(plot.averagePositions.map(\.x), plot.positions.map(\.x), "The guide keeps its day")
+        let settled = plot.averages.dropFirst(7)
+        for (left, right) in zip(settled, settled.dropFirst()) {
+            XCTAssertLessThan(abs(right.value - left.value), 0.6, "No three-pound hops between days")
+        }
+        let reading = try XCTUnwrap(plot.points.last)
+        XCTAssertEqual(plot.average(on: reading)?.date, reading.date)
+        for metric in [HomeV2ProgressMetric.bodyFat, .ffmi, .steps] {
+            let other = ProgressPlot(summary: summary, metric: metric)
+            XCTAssertTrue(other.averages.isEmpty, "These lines already go through their readings")
+        }
+    }
 }

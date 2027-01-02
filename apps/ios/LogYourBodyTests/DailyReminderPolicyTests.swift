@@ -91,8 +91,7 @@ final class DailyReminderPolicyTests: XCTestCase {
     }
 
     func testDailyReminderPromptUsesNativePermissionAlert() {
-        XCTAssertTrue(DailyReminderPromptPresentationPolicy.usesNativePermissionAlert)
-        XCTAssertFalse(DailyReminderPromptPresentationPolicy.usesCustomGrabber)
+        XCTAssertFalse(NativeSheetPresentationPolicy.usesCustomGrabber(.dailyReminder))
         XCTAssertTrue(NativeSheetPresentationPolicy.detents(for: .dailyReminder).isEmpty)
         XCTAssertFalse(NativeSheetPresentationPolicy.usesCustomDimOverlay(.dailyReminder))
     }

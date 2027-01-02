@@ -7,6 +7,7 @@ import SwiftUI
 /// Pages the You page pushes in its own navigation stack.
 enum HomeV2YouRoute: Hashable {
     case goals
+    case actionButton
     case plan
     case connections
     case importPhotos
@@ -26,6 +27,8 @@ struct HomeV2YouDestination: View {
         switch route {
         case .goals:
             HomeV2YouGoalsPage(onOutcomeSaved: onGoalsChanged)
+        case .actionButton:
+            HomeV2ActionButtonPage()
         case .plan:
             HomeV2YouPlanPage()
         case .connections:

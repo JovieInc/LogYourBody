@@ -1041,7 +1041,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 12))
         prompt.tap()
 
-        let error = app.staticTexts["Ask is down right now. Your message is saved, so try again in a few minutes."]
+        let error = app.staticTexts["Ask is unavailable. Your message is saved. Retry when you’re ready."]
         XCTAssertTrue(error.waitForExistence(timeout: 8))
         let retry = app.buttons["chat_retry_button"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
@@ -3695,40 +3695,6 @@ final class LogYourBodyUITests: XCTestCase {
         attachScreenshot(named: "home-v2-ask", from: app)
     }
 
-    func testDailyReminderIsOfferedAfterTheFirstLoggedWeighInNotBeforeToday() throws {
-        let app = XCUIApplication()
-        launch(app, with: [
-            "-lybUITestPhotoTimelineHUDFixture",
-            "-lybUITestHomeV2Fixture",
-            "-lybUITestDailyReminderPromptFixture", "-lybUITestBeforeFirstWeighIn"
-        ])
-
-        XCTAssertTrue(
-            app.buttons["home_v2_body_fat_graphic"].waitForExistence(timeout: 45),
-            "A new subscriber lands on Today"
-        )
-        let logWeight = app.buttons["home_v2_log_weight"]
-        XCTAssertTrue(logWeight.waitForExistence(timeout: 15))
-        XCTAssertFalse(app.staticTexts["Want a quiet reminder?"].exists, "No reminder ask before Today")
-
-        logWeight.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8))
-        app.selectCheckInTab("weight")
-        app.stepCheckInWeightUp()
-        app.buttons["home_v2_log_sheet_save"].tap()
-
-        XCTAssertTrue(
-            app.staticTexts["Want a quiet reminder?"].waitForExistence(timeout: 10),
-            "The first logged weigh-in is when a reminder has a job"
-        )
-        attachScreenshot(named: "daily-reminder-after-first-weigh-in", from: app)
-        let notNow = app.buttons["daily_reminder_skip_button"]
-        XCTAssertTrue(notNow.waitForExistence(timeout: 3))
-        notNow.tap()
-        XCTAssertFalse(app.staticTexts["Want a quiet reminder?"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.descendants(matching: .any)["home_v2_logged_sentence"].waitForExistence(timeout: 5))
-    }
-
     func testHomeV2AskClosesToTodayExactlyAsItWas() throws {
         let app = XCUIApplication()
         launch(app, with: ["-lybUITestPhotoTimelineHUDFixture", "-lybUITestHomeV2Fixture"])
@@ -3791,7 +3757,7 @@ final class LogYourBodyUITests: XCTestCase {
             app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8),
             "Log check-in opens the sheet"
         )
-        XCTAssertTrue(app.checkInTab("body_fat").isSelected, "Today's + opens the check-in on body fat")
+        XCTAssertTrue(app.checkInTab("weight").isSelected, "Today's + opens the check-in on weight")
         app.selectCheckInTab("weight")
         app.stepCheckInWeightUp()
         XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists, "The day sits in the header, out of the way")

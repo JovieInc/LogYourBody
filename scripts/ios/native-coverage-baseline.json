@@ -283,7 +283,6 @@
     "Views/DashboardViewLiquid+HomeTimelineControls.swift",
     "Services/BodyMetricLoggingService.swift",
     "Features/Onboarding/Views/BodyScoreBodyFatNumericView.swift",
-    "Views/DailyWeighInReminderPromptView.swift",
     "Utils/AppLogger.swift",
     "DesignSystem/Molecules/OTPField.swift",
     "Views/DashboardViewLiquid+Components.swift",

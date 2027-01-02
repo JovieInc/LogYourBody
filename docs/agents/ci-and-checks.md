@@ -38,6 +38,8 @@ JavaScript lanes (when web inputs change) split for parallel critical path versu
 
 Do **not** raise job timeouts or heap sizes to mask slow suites; fix topology (shard, defer, cache). Vitest worker caps live in `scripts/lib/ci-vitest-workers.mjs`.
 
+Ask provider quota (LYB-INV-CHAT-001): `scripts/invariants/chat-provider-quota.mjs` fails if the chat adapter re-enables SDK retries, Ask copy promises recovery in minutes, or Sentry collapses quota into an undifferentiated `LYB_CHAT_STREAM provider_error`.
+
 **`nightly-tests.yml`** runs Playwright launch-funnel projects (route-mocked APIs) on schedule; it is not PR-blocking.
 
 - **`ios` job** (when relevant/required):
@@ -85,5 +87,10 @@ Scheduled health checks, synthetic probes, and remediation intakes must **dedupe
 When the Linear API is rate-limited, defer visibly (`unknown`, not healthy) and retry on the next schedule; do not resolve the underlying incident or claim the monitored surface is green.
 
 Before adding a monitor that files to Linear, fix aggregation at the source (batch failures, fingerprint idempotency) and add the invariant or test that would have caught one-off noise ([JOV-16988](https://linear.app/jovie/issue/JOV-16988)).
+
+Public LogYourBody host contracts:
+
+- **LYB-INV-WEB-001** (`scripts/invariants/lyb-canonical-host.mjs`): ordinary apex traffic permanently redirects to `www` with path and query intact; a self-`Location` is a defect; `/.well-known/apple-app-site-association` is not host-redirected.
+- **LYB-INV-WEB-002** (`scripts/invariants/lyb-uptime-probe.mjs`): `.github/workflows/lyb-386-uptime-probe.yml` is the Symphony-routed install of `symphony-route/lyb-386-uptime-probe.workflow.yml`, checks both hostnames, and upserts one Linear issue per hostname + failure class. Live paging uses Tim's fail-loud path (Summer founder alert: factory dashboard, Ovie push, urgent SMS for prod-down classes); no Slack. Enable with `LYB_UPTIME_PROBE_ENABLED=true` after `SUMMER_CUSTOMER_VOICE_SIGNATURE_SECRET` and `VERCEL_OIDC_TOKEN` are wired. That same flag skips the legacy `remediation-signal.yml` schedule/manual HTTP path so a www 503 cannot open both a hostname/class incident and `remediation:synthetic-monitoring`; CI and Deploy remediation signals stay.
 
 ---

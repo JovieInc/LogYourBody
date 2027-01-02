@@ -264,7 +264,7 @@ func probeQuantity(_ sampleType: HKQuantityType) async -> HealthKitSampleProbe {
         }
     }
 
-func saveWeight(_ weight: Double, date: Date = Date()) async throws {
+func saveWeight(_ weight: Double, date: Date, recordId: String) async throws {
         guard isAuthorized else {
             throw HealthKitError.notAuthorized
         }
@@ -277,7 +277,8 @@ func saveWeight(_ weight: Double, date: Date = Date()) async throws {
             type: weightType,
             quantity: quantity,
             start: date,
-            end: date
+            end: date,
+            metadata: HealthKitOwnReading.metadata(recordId: recordId)
         )
 
         try await healthStore.save(sample)
@@ -439,7 +440,7 @@ func fetchBodyFatImportSamples(
         return samples.map { bodyFatImportSample(from: $0) }
     }
 
-func saveBodyFatPercentage(_ percentage: Double, date: Date = Date()) async throws {
+func saveBodyFatPercentage(_ percentage: Double, date: Date, recordId: String) async throws {
         guard isAuthorized else {
             throw HealthKitError.notAuthorized
         }
@@ -452,7 +453,8 @@ func saveBodyFatPercentage(_ percentage: Double, date: Date = Date()) async thro
             type: bodyFatType,
             quantity: quantity,
             start: date,
-            end: date
+            end: date,
+            metadata: HealthKitOwnReading.metadata(recordId: recordId)
         )
 
         try await healthStore.save(sample)

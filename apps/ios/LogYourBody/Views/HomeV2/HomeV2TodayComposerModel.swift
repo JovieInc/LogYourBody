@@ -17,11 +17,13 @@ enum HomeV2TodayPrompt: Equatable {
     /// A screenshot was just taken; the metric Today leads with.
     case shareCard(String)
     case healthOff
+    /// Something to set up, or the answer to it.
+    case setUp(HomeV2OfferLine)
 }
 
 enum HomeV2TodayComposerPolicy {
-    /// A typed number and its outcome come first, then a clash the person must
-    /// settle, then Apple Health, then the check-in ask.
+    /// A typed number and its outcome come first, then an offer that follows it,
+    /// then a clash the person must settle, then Apple Health, then the check-in ask.
     static func prompt(
         offer: HomeV2TodayPolicy.LogOffer?,
         saveFailed: Bool,
@@ -30,13 +32,17 @@ enum HomeV2TodayComposerPolicy {
         isHealthOff: Bool,
         asksForCheckIn: Bool,
         undoFailed: Bool = false,
-        shareTitle: String? = nil
+        shareTitle: String? = nil,
+        offerLine: HomeV2OfferLine? = nil,
+        healthQuietSince: Date? = nil
     ) -> HomeV2TodayPrompt {
         if let offer { return saveFailed ? .failed(offer) : .offer(offer) }
         if undoFailed { return .undoFailed }
         if let shareTitle { return .shareCard(shareTitle) }
+        if let offerLine, !hasClash { return .setUp(offerLine) }
         if let logged { return .saved(logged) }
         if hasClash { return .clash }
+        if let healthQuietSince { return .setUp(.healthQuiet(healthQuietSince)) }
         if isHealthOff { return .healthOff }
         if asksForCheckIn { return .nothingToday }
         return .none

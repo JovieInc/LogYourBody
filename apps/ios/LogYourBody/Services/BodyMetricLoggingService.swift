@@ -3,6 +3,7 @@
 // LogYourBody
 //
 import Foundation
+import HealthKit
 import Intents
 
 enum BodyMetricLoggingError: LocalizedError {
@@ -10,6 +11,7 @@ enum BodyMetricLoggingError: LocalizedError {
     case noMetrics
     case protectedDataUnavailable
     case clarificationCancelled
+    case notSaved
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +23,8 @@ enum BodyMetricLoggingError: LocalizedError {
             return "Unlock LogYourBody before logging body metrics."
         case .clarificationCancelled:
             return "Weight logging was cancelled before a value was confirmed."
+        case .notSaved:
+            return WeighInShortcutCopy.notSaved
         }
     }
 }
@@ -84,14 +88,14 @@ final class BodyMetricLoggingService {
     static let shared = BodyMetricLoggingService()
 
     private let coreDataManager: CoreDataManager
-    private let healthKitManager: HealthKitManager
+    private let healthCopy: BodyMetricHealthCopying
 
     init(
         coreDataManager: CoreDataManager = .shared,
-        healthKitManager: HealthKitManager = .shared
+        healthCopy: BodyMetricHealthCopying = HealthKitManager.shared
     ) {
         self.coreDataManager = coreDataManager
-        self.healthKitManager = healthKitManager
+        self.healthCopy = healthCopy
     }
 
     func log(
@@ -142,17 +146,6 @@ final class BodyMetricLoggingService {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
 
-        if healthKitManager.isAuthorized {
-            if let weightValue = validation.weightValue {
-                let weightInPounds = unit == "kg" ? weightValue.kgToLbs : weightValue
-                try await healthKitManager.saveWeight(weightInPounds, date: date)
-            }
-
-            if let bodyFatValue = validation.bodyFatValue {
-                try await healthKitManager.saveBodyFatPercentage(bodyFatValue, date: date)
-            }
-        }
-
         let finalWeight = await resolvedWeight(
             suppliedWeightInKg: weightInKg,
             bodyFatValue: validation.bodyFatValue,
@@ -194,18 +187,50 @@ final class BodyMetricLoggingService {
 
         Self.donateLoggedMetricActivity(metrics)
         BodyMetricSpotlightIndexer.indexLatestMetric(metrics)
-        if metrics.weight != nil {
-            await MainActor.run { NotificationManager.shared.recordWeighInLogged() }
+        if weightInKg != nil {
+            await MainActor.run { NotificationManager.shared.recordWeighInLogged(on: date) }
         }
 
+        // Last on purpose: the reading is safe in the app whatever Apple Health answers.
+        let healthEffect = await copyToHealth(
+            weightInPounds: validation.weightValue.map { unit == "kg" ? $0.kgToLbs : $0 },
+            bodyFat: validation.bodyFatValue, date: date, recordId: metrics.id
+        )
+        let summary = Self.loggedSummary(for: metrics, preferredSystem: .preferredFromDefaults)
         return BodyMetricLoggingResult(
             metrics: metrics,
-            dialog: Self.loggedSummary(for: metrics, preferredSystem: .preferredFromDefaults),
-            completion: .separate(
-                localSaved: true,
-                healthKitAuthorized: healthKitManager.isAuthorized
-            )
+            dialog: healthEffect == .failed ? summary + " Apple Health didn't save a copy." : summary,
+            completion: BodyMetricLogCompletion(local: .saved, healthKit: healthEffect, cloud: .notClaimed)
         )
+    }
+
+    private func copyToHealth(
+        weightInPounds: Double?, bodyFat: Double?, date: Date, recordId: String
+    ) async -> BodyMetricDeviceEffect {
+        guard healthCopy.isAuthorized else { return .denied }
+        do {
+            if let weightInPounds {
+                try await healthCopy.saveWeight(weightInPounds, date: date, recordId: recordId)
+            }
+            if let bodyFat {
+                try await healthCopy.saveBodyFatPercentage(bodyFat, date: date, recordId: recordId)
+            }
+            return .saved
+        } catch let error as HKError where error.code == .errorAuthorizationDenied
+            || error.code == .errorAuthorizationNotDetermined {
+            return .denied
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The weight before this one, to notice a number that can't be right.
+    func lastWeightInKilograms(now: Date = Date()) async throws -> Double? {
+        guard let userId = await currentAuthenticatedUserId() else {
+            throw BodyMetricLoggingError.notAuthenticated
+        }
+        let yearAgo = Calendar.current.date(byAdding: .year, value: -1, to: now) ?? now
+        return await latestWeight(userId: userId, from: yearAgo, to: now)
     }
 
     func latestMetricsSummary() async throws -> BodyMetricLatestSummary {
@@ -317,7 +342,7 @@ final class BodyMetricLoggingService {
 
     static func formattedWeight(_ weightKg: Double, preferredSystem: MeasurementSystem) -> String {
         let displayValue = preferredSystem.weightUnit == "lbs" ? weightKg.kgToLbs : weightKg
-        return "\(formatDecimal(displayValue)) \(preferredSystem.weightUnit)"
+        return "\(formatDecimal(displayValue)) \(HomeV2Copy.displayUnit(preferredSystem))"
     }
 
     static func loggedSummary(for metrics: BodyMetrics, preferredSystem: MeasurementSystem) -> String {
@@ -362,13 +387,11 @@ final class BodyMetricLoggingService {
         }
 
         let fromDate = Calendar.current.date(byAdding: .day, value: -7, to: date) ?? date
-        let cachedMetrics = await coreDataManager.fetchBodyMetrics(
-            for: userId,
-            from: fromDate,
-            to: date
-        )
+        return await latestWeight(userId: userId, from: fromDate, to: date)
+    }
 
-        return cachedMetrics
+    private func latestWeight(userId: String, from start: Date, to end: Date) async -> Double? {
+        await coreDataManager.fetchBodyMetrics(for: userId, from: start, to: end)
             .compactMap { $0.toBodyMetrics() }
             .filter { !$0.isExcluded && $0.weight != nil }
             .max { $0.date < $1.date }?

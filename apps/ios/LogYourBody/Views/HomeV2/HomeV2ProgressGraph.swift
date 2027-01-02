@@ -6,6 +6,7 @@ import SwiftUI
 
 struct ProgressGraph: View {
     let period: ProgressPeriod
+    let isMoving: Bool
     @Binding var selection: Int?
     let onRelease: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -65,7 +66,8 @@ struct ProgressGraph: View {
 
     private func guidePoint(width: CGFloat) -> CGPoint? {
         guard let selection, plot.positions.indices.contains(selection) else { return nil }
-        let point = plot.positions[selection]
+        let followsLine = isMoving && plot.averagePositions.indices.contains(selection)
+        let point = followsLine ? plot.averagePositions[selection] : plot.positions[selection]
         return CGPoint(x: point.x * width / 369, y: point.y)
     }
 

@@ -141,9 +141,8 @@ struct ChatTabView: View {
                 label: showsTranscript ? "Chat" : "Chat composer"
             )
             .accessibilityValue(sendProbe.accessibilityValue)
-            chatSurface
-                .accessibilityHidden(isSearchPageUp)
-            if isSearchPageUp { searchPage }
+            // One or the other, so two fields never trade the keyboard back and forth.
+            if isSearchPageUp { searchPage } else { chatSurface }
         }
         .background {
             if showsTranscript {
@@ -372,9 +371,10 @@ struct ChatTabView: View {
                 .padding(.bottom, 12)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: foundQuestionID) { _, found in
-                guard let found else { return }
-                withAnimation(.easeOut(duration: 0.24)) { proxy.scrollTo(found, anchor: .top) }
+            .task {
+                // Back from search: the question that was picked, or the newest message.
+                guard let id = foundQuestionID ?? messages.last?.id else { return }
+                proxy.scrollTo(id, anchor: foundQuestionID == nil ? .bottom : .top)
                 foundQuestionID = nil
             }
             .onChange(of: messages.count) { _, _ in
@@ -1131,11 +1131,9 @@ struct ChatTabView: View {
             }
             if loggingSelector.isPresented {
                 HomeV2LoggingMenu(
-                    highlighted: loggingSelector.highlightedMode, frames: { ComposerLoggingTargetFrame(mode: $0) }
-                ) { mode in
-                    guard let selected = loggingSelector.selectFromTap(mode) else { return }
-                    routeLoggingMode(selected)
-                }
+                    highlighted: loggingSelector.highlightedMode, frames: { ComposerLoggingTargetFrame(mode: $0) },
+                    onSelect: { if let selected = loggingSelector.selectFromTap($0) { routeLoggingMode(selected) } }
+                )
                 .transition(.opacity)
             }
             if voiceCapture.isRecording || voiceCapture.isFinishing {
@@ -1321,7 +1319,12 @@ struct ChatTabView: View {
 
     private var loggingPlusButton: some View {
         Button {
-            guard !didRecognizeLoggingHold else { return }
+            guard !isRoutingLoggingMode, loggingSelector.highlightedMode == nil else { return }
+            // A slow press counts as a hold. Let go without choosing, and the menu stays up for a tap.
+            if didRecognizeLoggingHold {
+                didRecognizeLoggingHold = false
+                return loggingSelector.keepOpenForTap()
+            }
             isLoggingPlusAccessibilityFocused = false
             loggingSelector.toggleTapSelection()
         } label: {
@@ -1481,7 +1484,7 @@ struct ChatTabView: View {
         guard ComposerLoggingPrototypePolicy.allowsHoldDrag(
             isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
         ) else { return }
-        guard !didRecognizeLoggingHold else { return }
+        guard !didRecognizeLoggingHold, !loggingSelector.isPresented else { return }
         didRecognizeLoggingHold = true
         loggingSelector.beginDragSelection()
     }
@@ -1611,7 +1614,7 @@ struct ChatTabView: View {
             onAsk: { words in
                 closeSearch()
                 draft = words
-                isComposerFocused = true
+                Task { isComposerFocused = true }
             }
         )
     }

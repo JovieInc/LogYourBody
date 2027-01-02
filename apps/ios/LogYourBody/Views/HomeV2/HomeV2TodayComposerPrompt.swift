@@ -15,6 +15,8 @@ struct HomeV2TodayComposerPrompt: View {
     var onRetry: () -> Void = {}
     var onConnectHealth: () -> Void = {}
     var onKeep: (String) -> Void = { _ in }
+    var onAccept: (HomeV2OfferLine) -> Void = { _ in }
+    var onDecline: (HomeV2OfferLine) -> Void = { _ in }
 
     var body: some View {
         switch prompt {
@@ -68,6 +70,8 @@ struct HomeV2TodayComposerPrompt: View {
             if let clash {
                 HomeV2TodayClashCard(clash: clash, isBusy: isBusy, onKeep: onKeep)
             }
+        case .setUp(let line):
+            HomeV2OfferPrompt(line: line, onAccept: onAccept, onDecline: onDecline)
         case .healthOff:
             HomeV2ComposerPrompt(
                 text: HomeV2TodayCopy.healthOff, identifier: "home_v2_health_off_prompt", textIdentifier: "home_v2_health_off"

@@ -50,7 +50,6 @@ struct ContentView: View {
     @EnvironmentObject var subscriptionManager: SubscriptionManager
     @EnvironmentObject var bugReportManager: BugReportManager
     @StateObject private var loadingManager: LoadingManager
-    @StateObject private var notificationManager = NotificationManager.shared
     @Environment(\.scenePhase) private var scenePhase
     private let onboardingStateManager = OnboardingStateManager.shared
     @State private var currentUserId: String?
@@ -62,7 +61,6 @@ struct ContentView: View {
     @State private var isUnlocked = false
     @State private var showLegalConsent = false
     @State private var showWhatsNew = false
-    @State private var showDailyReminderOffer = false
     @State private var releaseReviewItems: [ReleaseReviewItem] = []
     @State private var releaseReviewDestination: ReleaseReviewDestination?
     @State private var pendingDexaPDF: DexaPDFFileSelection?
@@ -139,18 +137,12 @@ struct ContentView: View {
         return DatedOutcomeEntry.isEnabled()
     }
 
-    private var shouldShowDailyReminderPrompt: Bool {
-        notificationManager.shouldShowPostPaywallPrompt(
-            isSubscribed: subscriptionManager.isSubscribed
-        )
-    }
-
     private var isProductReadyForReviewRequest: Bool {
         authManager.isAuthenticated && isLoadingComplete &&
             !shouldShowOnboarding && !shouldShowProfileCompletion && subscriptionManager.isSubscribed &&
             (!isBiometricLockArmed || isUnlocked) && !finishedOnboardingThisLaunch &&
             !authManager.needsLegalConsent && !showLegalConsent && !showWhatsNew &&
-            !showDailyReminderOffer && !shouldShowDailyReminderPrompt && pendingDexaPDF == nil &&
+            pendingDexaPDF == nil &&
             !bugReportManager.isPromptPresented && !bugReportManager.isFormPresented
     }
 
@@ -180,6 +172,7 @@ struct ContentView: View {
             isProductReady: isProductReadyForReviewRequest,
             isOnline: realtimeSyncManager.isOnline
         ))
+        .modifier(WeighInRouteOpener())
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         // Toast presenter removed - handle notifications at view level
         .fullScreenCover(isPresented: $showLegalConsent) {
@@ -230,7 +223,6 @@ struct ContentView: View {
                 hasCompletedOnboarding: hasCompletedOnboarding,
                 needsProfileCompletion: shouldShowProfileCompletion,
                 isSubscribed: subscriptionManager.isSubscribed,
-                showsDailyReminderPrompt: shouldShowDailyReminderPrompt,
                 isSuppressedForUITests: suppressWhatsNewForUITests,
                 finishedOnboardingThisLaunch: finishedOnboardingThisLaunch
             ).isEligibleForWhatsNew
@@ -297,6 +289,7 @@ struct ContentView: View {
             showLegalConsent = newValue
         }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { Task { await NotificationManager.shared.refreshDailyWeighInSchedule() } }
             if BiometricLockPolicy.shouldRelock(
                 onEntering: newPhase,
                 lockEnabled: isBiometricLockArmed
@@ -362,26 +355,6 @@ struct ContentView: View {
                     .onAppear {
                         AppServicePorts.analyticsTracker.track(event: "dashboard_view")
                     }
-                    .task(id: isLoadingComplete && shouldShowDailyReminderPrompt) {
-                        guard isLoadingComplete, shouldShowDailyReminderPrompt else { return }
-                        // Let the log sheet finish dismissing and the "Logged" line land first.
-                        try? await Task.sleep(for: .milliseconds(900))
-                        guard !Task.isCancelled else { return }
-                        showDailyReminderOffer = shouldShowDailyReminderPrompt
-                    }
-                    // Sibling of Today, not a modifier on it. An ancestor sheet drops
-                    // the edit-entry sheet while Context is pushed.
-                    .background {
-                        DailyReminderOfferSheetHost(
-                            isPresented: $showDailyReminderOffer,
-                            notificationManager: notificationManager,
-                            onDismiss: {
-                                if !notificationManager.hasCompletedDailyWeighInPrompt {
-                                    notificationManager.skipDailyWeighInPrompt()
-                                }
-                            }
-                        )
-                    }
             }
         }
     }
@@ -425,25 +398,6 @@ struct ContentView: View {
                 .transition(.opacity)
             }
         }
-    }
-}
-
-/// Offered over Today once a first weigh-in is logged. A swipe-away counts as
-/// "Not now" so it is asked once. The sheet stays on this sibling so it is not
-/// an ancestor of Today's log sheet.
-private struct DailyReminderOfferSheetHost: View {
-    @Binding var isPresented: Bool
-    var notificationManager: NotificationManager
-    var onDismiss: () -> Void
-
-    var body: some View {
-        Color.clear
-            .accessibilityHidden(true)
-            .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
-                DailyWeighInReminderPromptView(notificationManager: notificationManager) {
-                    isPresented = false
-                }
-            }
     }
 }
 

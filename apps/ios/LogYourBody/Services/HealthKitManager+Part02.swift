@@ -632,7 +632,11 @@ func processBatchHealthKitData(
             return (0, 0)
         }
         var imported = 0
-        var skipped = 0
+        let receivedCount = weightHistory.count + bodyFatHistory.count
+        // The app already has every reading it copied to Apple Health, edits and deletions included.
+        let weightHistory = weightHistory.filter { !HealthKitOwnReading.isOwn($0.sourceMetadata) }
+        let bodyFatHistory = bodyFatHistory.filter { !HealthKitOwnReading.isOwn($0.sourceMetadata) }
+        var skipped = receivedCount - weightHistory.count - bodyFatHistory.count
         let usesSampleIdentity: Bool
         if let sampleIdentityPolicy {
             usesSampleIdentity = sampleIdentityPolicy
@@ -754,6 +758,7 @@ func processBatchHealthKitData(
                     importCompletion(userId)
                 } else {
                     BodyScoreCache.shared.invalidate(for: userId)
+                    NotificationManager.shared.recordImportedWeighIn(on: weightHistory.map(\.date).max())
                     if let trigger = self.bodyScoreRecalculationTrigger {
                         trigger()
                     } else {
@@ -1107,6 +1112,8 @@ func scheduleObservedBodyMetricSync() {
             writeSmartScaleAnchors(queried.anchors, userId: ownership.subject)
             recordSuccessfulMetricSourceSync(for: ownership)
             if counts.imported > 0 {
+                let latestWeighIn = queried.samples.filter { $0.kind == .weight }.map(\.date).max()
+                NotificationManager.shared.recordImportedWeighIn(on: latestWeighIn)
                 if let importSyncTrigger { importSyncTrigger() } else { RealtimeSyncManager.shared.syncIfNeeded() }
                 await finishSmartScaleImport(ownership)
             }
@@ -1171,6 +1178,8 @@ func scheduleObservedBodyMetricSync() {
     private func smartScaleSample(
         _ sample: HKQuantitySample, kind: HealthKitSmartScaleSyncPolicy.Kind
     ) -> HealthKitSmartScaleSyncPolicy.Sample? {
+        let syncIdentifier = sample.metadata?[HKMetadataKeySyncIdentifier] as? String
+        guard !HealthKitOwnReading.isOwn(syncIdentifier: syncIdentifier) else { return nil }
         let value = kind == .weight
             ? sample.quantity.doubleValue(for: HKUnit.gramUnit(with: .kilo))
             : sample.quantity.doubleValue(for: HKUnit.percent()) * 100

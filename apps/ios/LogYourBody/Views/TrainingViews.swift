@@ -348,6 +348,7 @@ struct TrainingLiveSessionView: View {
     @State private var showEndConfirmation = false
     @State private var showsSwap = false
     @State private var showsSelection = false
+    private let benchmarkStore: TrainingBenchmarkStore
     @State private var selectedPositionId: String?
 
     init(
@@ -376,6 +377,7 @@ struct TrainingLiveSessionView: View {
     ) {
         self.cardsEnabled = cardsEnabled
         self.ownsSession = isCurrent
+        self.benchmarkStore = draftStore.benchmarkStore(ownerId: ownerId)
         self.voiceEnabled = voiceEnabled
         self.readinessEnabled = readinessEnabled
         self.numericScrubEnabled = numericScrubEnabled
@@ -408,6 +410,14 @@ struct TrainingLiveSessionView: View {
                         }
                     } else { sessionHeader }
                     if draft.restTimerEnabled { restState }
+                    if !hasSafetyStop && draft.session.executionPaused != true {
+                        TrainingBenchmarkEntry(
+                            draft: draft, store: benchmarkStore, busy: isSaving || draft.isSaving,
+                            history: progressEnabled && progress.errorMessage == nil
+                                ? progress.response?.progress.sessions ?? [] : [],
+                            authorize: { ownsSession() && authorizeCard(.expand) }
+                        )
+                    }
                     if hasSafetyStop {
                         safetyCard
                     } else if draft.session.executionPaused == true {

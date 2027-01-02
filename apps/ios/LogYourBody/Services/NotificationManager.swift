@@ -38,6 +38,27 @@ enum DailyReminderPolicy {
         return components
     }
 
+    /// How far ahead reminders are set. Opening the app or weighing in sets them again.
+    static let daysAhead = 30
+
+    /// The next reminder times, one a day. A day that already has a weigh-in is left out.
+    static func upcomingTriggers(
+        now: Date, hour: Int, minute: Int, weighedInToday: Bool, calendar: Calendar = .current
+    ) -> [DateComponents] {
+        let time = normalizedTime(hour: hour, minute: minute)
+        let today = calendar.startOfDay(for: now)
+        let triggers = (0...daysAhead).compactMap { offset -> DateComponents? in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
+            var trigger = calendar.dateComponents([.year, .month, .day], from: day)
+            trigger.hour = time.hour
+            trigger.minute = time.minute
+            guard offset == 0 else { return trigger }
+            let isStillAhead = calendar.date(from: trigger).map { $0 > now } ?? false
+            return isStillAhead && !weighedInToday ? trigger : nil
+        }
+        return Array(triggers.prefix(daysAhead))
+    }
+
     static func displayTime(hour: Int, minute: Int, calendar: Calendar = .current) -> String {
         let normalized = normalizedTime(hour: hour, minute: minute)
         var components = DateComponents()
@@ -77,13 +98,27 @@ final class NotificationManager: ObservableObject {
 
     private let center: NotificationSchedulingClient
     private let defaults: UserDefaults
+    private let now: () -> Date
+    /// The plan last handed to iOS, so opening the app only sets reminders again when a day or time changed.
+    private var scheduledTriggers: [DateComponents] = []
+    private var scheduleGeneration = 0
+
+    /// One slot per day, plus the single repeating request earlier versions set.
+    static let reminderIdentifiers = [NotificationReminderKind.dailyWeighIn.requestIdentifier]
+        + (0..<DailyReminderPolicy.daysAhead).map(reminderIdentifier)
+
+    static func reminderIdentifier(slot: Int) -> String {
+        "\(NotificationReminderKind.dailyWeighIn.requestIdentifier).\(slot)"
+    }
 
     init(
         center: NotificationSchedulingClient = UNUserNotificationCenter.current(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = Date.init
     ) {
         self.center = center
         self.defaults = defaults
+        self.now = now
 
         isDailyWeighInReminderEnabled = defaults.bool(forKey: Constants.dailyWeighInReminderEnabledKey)
         dailyWeighInHour = defaults.object(forKey: Constants.dailyWeighInReminderHourKey) as? Int
@@ -118,11 +153,25 @@ final class NotificationManager: ObservableObject {
         )
     }
 
-    /// Call after a weigh-in is saved from the app; it unlocks the reminder offer.
-    func recordWeighInLogged() {
+    /// Call after a weigh-in is saved from the app. It unlocks the reminder offer and drops today's reminder.
+    func recordWeighInLogged(on date: Date = Date()) {
+        recordImportedWeighIn(on: date)
         guard !hasLoggedFirstWeighIn else { return }
         hasLoggedFirstWeighIn = true
         defaults.set(true, forKey: Constants.hasLoggedFirstWeighInKey)
+    }
+
+    /// A scale's weigh-in answers today's reminder too, but doesn't unlock the offer.
+    func recordImportedWeighIn(on date: Date?) {
+        guard let date, Calendar.current.isDate(date, inSameDayAs: now()) else { return }
+        defaults.set(BodyMetricLocalDate.key(for: date), forKey: Constants.latestWeighInDayKey)
+        Task { await refreshDailyWeighInSchedule() }
+    }
+
+    /// Keeps the coming days set. Does nothing while the reminder is off or the plan hasn't changed.
+    func refreshDailyWeighInSchedule() async {
+        guard isDailyWeighInReminderEnabled, upcomingTriggers() != scheduledTriggers else { return }
+        try? await scheduleDailyWeighInReminder()
     }
 
     #if DEBUG
@@ -167,7 +216,7 @@ final class NotificationManager: ObservableObject {
 
             let normalized = DailyReminderPolicy.normalizedTime(hour: hour, minute: minute)
             setDailyWeighInReminder(enabled: true, hour: normalized.hour, minute: normalized.minute)
-            try await scheduleDailyWeighInReminder(hour: normalized.hour, minute: normalized.minute)
+            try await scheduleDailyWeighInReminder()
 
             AnalyticsService.shared.track(
                 event: "notification_permission_granted",
@@ -191,9 +240,7 @@ final class NotificationManager: ObservableObject {
 
         markDailyWeighInPromptCompleted()
         setDailyWeighInReminder(enabled: false)
-        center.removePendingNotificationRequests(
-            withIdentifiers: [NotificationReminderKind.dailyWeighIn.requestIdentifier]
-        )
+        cancelScheduledReminders()
         return true
     }
 
@@ -213,7 +260,7 @@ final class NotificationManager: ObservableObject {
 
         guard isDailyWeighInReminderEnabled else { return true }
         do {
-            try await scheduleDailyWeighInReminder(hour: normalized.hour, minute: normalized.minute)
+            try await scheduleDailyWeighInReminder()
             return true
         } catch {
             return false
@@ -225,28 +272,46 @@ final class NotificationManager: ObservableObject {
         setDailyWeighInReminder(enabled: false)
     }
 
-    private func scheduleDailyWeighInReminder(hour: Int, minute: Int) async throws {
-        center.removePendingNotificationRequests(
-            withIdentifiers: [NotificationReminderKind.dailyWeighIn.requestIdentifier]
+    private func upcomingTriggers() -> [DateComponents] {
+        let today = now()
+        return DailyReminderPolicy.upcomingTriggers(
+            now: today, hour: dailyWeighInHour, minute: dailyWeighInMinute,
+            weighedInToday: defaults.string(forKey: Constants.latestWeighInDayKey) == BodyMetricLocalDate.key(for: today)
         )
+    }
+
+    private func cancelScheduledReminders() {
+        scheduleGeneration += 1
+        scheduledTriggers = []
+        center.removePendingNotificationRequests(withIdentifiers: Self.reminderIdentifiers)
+    }
+
+    private func scheduleDailyWeighInReminder() async throws {
+        cancelScheduledReminders()
+        let generation = scheduleGeneration
+        let triggers = upcomingTriggers()
 
         let content = UNMutableNotificationContent()
-        content.title = "Log today's weight"
-        content.body = "A quick weigh-in keeps your body trend current."
+        content.title = "Time to weigh in"
+        content.body = "Nothing logged yet today."
         content.sound = .default
         content.categoryIdentifier = NotificationReminderKind.dailyWeighIn.rawValue
 
-        let trigger = UNCalendarNotificationTrigger(
-            dateMatching: DailyReminderPolicy.triggerDateComponents(hour: hour, minute: minute),
-            repeats: true
-        )
-        let request = UNNotificationRequest(
-            identifier: NotificationReminderKind.dailyWeighIn.requestIdentifier,
-            content: content,
-            trigger: trigger
-        )
-
-        try await center.add(request)
+        for (slot, components) in triggers.enumerated() {
+            do {
+                try await center.add(UNNotificationRequest(
+                    identifier: Self.reminderIdentifier(slot: slot),
+                    content: content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                ))
+            } catch {
+                if generation == scheduleGeneration { cancelScheduledReminders() }
+                throw error
+            }
+            // A weigh-in, a new time or turning it off while this ran has already replaced the plan.
+            guard generation == scheduleGeneration else { return }
+        }
+        scheduledTriggers = triggers
     }
 
     private func markDailyWeighInPromptCompleted() {

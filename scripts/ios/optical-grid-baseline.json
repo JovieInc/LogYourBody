@@ -62,7 +62,6 @@
       "apps/ios/LogYourBody/Views/AddEntrySheet.swift": 5,
       "apps/ios/LogYourBody/Views/BiometricLockView.swift": 1,
       "apps/ios/LogYourBody/Views/BulkPhotoImportView.swift": 1,
-      "apps/ios/LogYourBody/Views/DailyWeighInReminderPromptView.swift": 2,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+Components.swift": 27,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+PhotoTimelineAnalytics.swift": 1,
       "apps/ios/LogYourBody/Views/DashboardViewLiquid+PhotoTimelineHUD.swift": 2,

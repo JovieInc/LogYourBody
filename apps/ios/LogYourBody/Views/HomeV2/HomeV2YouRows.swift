@@ -233,8 +233,8 @@ struct HomeV2YouUnitsRow: View {
     }
 }
 
-/// Daily weigh-in: the time picker appears beside the switch when it is on.
-/// The switch is labelled "Daily weigh-in"; the time picker "Reminder time".
+/// Weigh-in reminder: the time picker appears beside the switch when it is on.
+/// The switch is labelled "Weigh-in reminder"; the time picker "Reminder time".
 struct HomeV2YouReminderRow: View {
     @Binding var isOn: Bool
     @Binding var time: Date

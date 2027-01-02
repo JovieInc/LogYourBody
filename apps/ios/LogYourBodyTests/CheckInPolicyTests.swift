@@ -2,6 +2,7 @@
 // CheckInPolicyTests.swift
 // LogYourBodyTests
 //
+import SwiftUI
 import XCTest
 @testable import LogYourBody
 
@@ -223,5 +224,17 @@ final class CheckInPolicyTests: XCTestCase {
     func testTabsKeepTheAppOrder() {
         XCTAssertEqual(CheckInTab.visible(includesGlp1: true).map(\.title), ["Weight", "Body fat", "Photos", "GLP-1"])
         XCTAssertEqual(CheckInTab.visible(includesGlp1: false).map(\.rawValue), [0, 1, 2])
+    }
+
+    func testTodayLogCheckInStartsOnWeight() {
+        XCTAssertEqual(CheckInTab.todayLogCheckIn, .weight)
+        XCTAssertEqual(CheckInTab.todayLogCheckIn.rawValue, 0)
+    }
+
+    func testMaximumTextStacksTheCalendarInsteadOfEllipsizingWeekdays() {
+        XCTAssertFalse(CheckInLayout.usesStackedCalendar(.large))
+        XCTAssertFalse(CheckInLayout.usesStackedCalendar(.xxxLarge))
+        XCTAssertTrue(CheckInLayout.usesStackedCalendar(.accessibility1))
+        XCTAssertTrue(CheckInLayout.usesStackedCalendar(.accessibility5))
     }
 }

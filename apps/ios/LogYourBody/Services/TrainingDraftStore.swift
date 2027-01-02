@@ -363,9 +363,22 @@ final class TrainingDraftStore {
         return true
     }
 
+    // Share one lifetime across controllers opening the same account on this device.
+    private static var benchmarkStores: [URL: TrainingBenchmarkStore] = [:]
+
+    func benchmarkStore(ownerId: String) -> TrainingBenchmarkStore {
+        let directory = ownerURL(ownerId).standardizedFileURL
+        if let existing = Self.benchmarkStores[directory] { return existing }
+        let store = TrainingBenchmarkStore(directory: directory, ownerId: ownerId)
+        Self.benchmarkStores[directory] = store
+        return store
+    }
+
     func purge(ownerId: String) throws {
+        let directory = ownerURL(ownerId).standardizedFileURL
+        Self.benchmarkStores.removeValue(forKey: directory)?.invalidate()
         do {
-            try FileManager.default.removeItem(at: ownerURL(ownerId))
+            try FileManager.default.removeItem(at: directory)
         } catch let error as CocoaError where error.code == .fileNoSuchFile {
             return
         }
@@ -389,19 +402,11 @@ final class TrainingDraftStore {
     }
 
     private func prepareOwnerDirectory(_ ownerId: String) throws {
-        let ownerURL = ownerURL(ownerId)
-        try FileManager.default.createDirectory(
-            at: ownerURL, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
-        )
-        var excludedURL = rootURL
-        var resources = URLResourceValues()
-        resources.isExcludedFromBackup = true
-        try excludedURL.setResourceValues(resources)
+        try FileManager.default.prepareTrainingDirectory(at: ownerURL(ownerId))
     }
 
     private func ownerURL(_ ownerId: String) -> URL {
-        rootURL.appendingPathComponent(digest(ownerId), isDirectory: true)
+        rootURL.appendingPathComponent(Self.digest(ownerId), isDirectory: true)
     }
 
     private static func validUndoReceipt(_ receipt: TrainingSetUndoReceipt, sessionId: String) -> Bool {
@@ -457,11 +462,24 @@ final class TrainingDraftStore {
     }
 
     private func journalURL(ownerId: String, sessionId: String) -> URL {
-        ownerURL(ownerId).appendingPathComponent(digest(sessionId) + ".json")
+        ownerURL(ownerId).appendingPathComponent(Self.digest(sessionId) + ".json")
     }
 
-    private func digest(_ value: String) -> String {
+    nonisolated static func digest(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+extension FileManager {
+    func prepareTrainingDirectory(at directory: URL) throws {
+        try createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
+        var root = directory.deletingLastPathComponent()
+        var resources = URLResourceValues()
+        resources.isExcludedFromBackup = true
+        try root.setResourceValues(resources)
     }
 }
 

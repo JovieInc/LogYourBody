@@ -1,4 +1,5 @@
 import { alertChatProviderError } from '@/lib/adapters/sentry';
+import { providerFailurePresentation } from './provider-diagnostics';
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { createChatModelPort } from '@/lib/adapters/openai-chat-model-adapter';
@@ -32,7 +33,12 @@ const handlers = createChatRouteHandlers({
   createLeaseToken: randomUUID,
   reportStreamOutcome: (outcome, details) => {
     console.info('LYB_CHAT_STREAM', { outcome, ...details });
-    if (outcome === 'provider_error') alertChatProviderError();
+    if (outcome === 'provider_error') {
+      const presentation = details
+        ? providerFailurePresentation(details)
+        : { kind: 'unknown' as const };
+      alertChatProviderError({ code: details?.code ?? null, kind: presentation.kind });
+    }
   },
   proposeTrainingSteering: async ({ subject, requestId, utterance }) => {
     if (!delegatedProgrammingEnabled() || !interpretSteering(utterance)) return null;

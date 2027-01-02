@@ -15,7 +15,6 @@ struct HomeV2YouView: View {
     @State private var store = HomeV2YouStore()
     @AppStorage(Constants.preferredMeasurementSystemKey) private var measurementSystem = PreferencesView.defaultMeasurementSystem
     @AppStorage("biometricLockEnabled") private var biometricLockEnabled = false
-    @AppStorage(Constants.healthKitSyncEnabledKey) private var healthKitSyncEnabled = true
     @AppStorage(Constants.deletePhotosAfterImportKey) private var deletePhotosAfterImport = false
     @AppStorage(Constants.goalWeightKilogramsKey) private var weightGoalKilograms: Double?
     @AppStorage(Constants.goalBodyFatPercentageKey) private var bodyFatGoal: Double?
@@ -34,7 +33,7 @@ struct HomeV2YouView: View {
     @State private var isRestoringPurchases = false
     @State private var restoreAlertMessage = ""
     @State private var showingRestoreAlert = false
-    @State private var showingNotificationSettingsAlert = false
+    @State private var showsNotificationsOff = false
     @State private var showingLogoutConfirmation = false
     @State private var showingHelp = false
     @State private var showingPaywall = false
@@ -96,8 +95,10 @@ struct HomeV2YouView: View {
         .modifier(HomeV2YouAlerts(
             showingRestoreAlert: $showingRestoreAlert,
             restoreAlertMessage: restoreAlertMessage,
-            showingNotificationSettingsAlert: $showingNotificationSettingsAlert,
             showingLogoutConfirmation: $showingLogoutConfirmation
+        ))
+        .modifier(HomeV2NotificationsOffDrawer(
+            isPresented: $showsNotificationsOff, onAllowed: { reminderBinding.wrappedValue = true }
         ))
         .task {
             reminderDate = snapshot.reminderDate
@@ -116,6 +117,7 @@ struct HomeV2YouView: View {
     private var availability: HomeV2YouAvailability {
         HomeV2YouAvailability(
             showsPhotoImport: BulkProgressPhotoImportPolicy.isUnlocked(progressPhotoCount: store.progressPhotoCount),
+            showsActionButton: ActionButtonSupport.isAvailable,
             isAccountOnly: isAccountOnly
         )
     }
@@ -225,14 +227,15 @@ struct HomeV2YouView: View {
                 note: notes[.row(.dailyWeighIn)],
                 onTimeChange: changeReminderTime
             )
+        case .actionButton:
+            linkRow(row, route: .actionButton, value: nil)
         case .faceID:
             HomeV2YouToggleRow(row: row, isOn: $biometricLockEnabled)
         case .removeFromPhotos:
             HomeV2YouToggleRow(row: row, isOn: $deletePhotosAfterImport)
                 .onChange(of: deletePhotosAfterImport) { _, _ in HapticManager.shared.selection() }
         case .appleHealth:
-            let text = HomeV2YouPolicy.appleHealthText(isAuthorized: snapshot.healthAuthorized, syncEnabled: healthKitSyncEnabled)
-            linkRow(row, route: .connections, value: text)
+            HomeV2YouHealthRow(isAuthorized: snapshot.healthAuthorized)
         case .otherConnections:
             linkRow(row, route: .connections, value: HomeV2YouPolicy.countText(snapshot.bodySpecConnected ? 1 : 0))
         case .plan:
@@ -402,7 +405,7 @@ private extension HomeV2YouView {
                     notes.set(result.note, for: .row(.dailyWeighIn))
                     if isEnabled && !didApply {
                         HapticManager.shared.notification(type: .warning)
-                        showingNotificationSettingsAlert = true
+                        showsNotificationsOff = true
                     }
                 }
             }
@@ -453,9 +456,7 @@ private extension HomeV2YouView {
 private struct HomeV2YouAlerts: ViewModifier {
     @Binding var showingRestoreAlert: Bool
     let restoreAlertMessage: String
-    @Binding var showingNotificationSettingsAlert: Bool
     @Binding var showingLogoutConfirmation: Bool
-    @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
         content
@@ -464,15 +465,6 @@ private struct HomeV2YouAlerts: ViewModifier {
             } message: {
                 Text(restoreAlertMessage)
                     .accessibilityIdentifier("home_v2_subscription_restore_message")
-            }
-            .alert("Notifications are off", isPresented: $showingNotificationSettingsAlert) {
-                Button("Open Settings") {
-                    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-                    openURL(url)
-                }
-                Button("Not Now", role: .cancel) {}
-            } message: {
-                Text("Allow notifications in iOS Settings to receive your daily weigh-in reminder.")
             }
             .alert("Log out of LogYourBody?", isPresented: $showingLogoutConfirmation) {
                 Button("Log Out", role: .destructive) {

@@ -264,9 +264,9 @@ final class HomeV2MetricEditorialTests: XCTestCase {
         XCTAssertTrue(hero.comparison.contains("daily average"))
         XCTAssertFalse(hero.comparison.contains("Averaging"))
         let visible = hero.visibleLines.joined(separator: "\n")
-        XCTAssertFalse(visible.contains("Apple Health"))
+        XCTAssertTrue(visible.contains("Apple Health"))
         XCTAssertFalse(visible.contains("Steps come from"))
-        XCTAssertTrue(visible.contains("HealthKit"))
+        XCTAssertFalse(visible.contains("HealthKit"))
         XCTAssertTrue(stepsProvenance.body.contains("Apple Health"))
     }
 
@@ -418,8 +418,8 @@ final class HomeV2MetricEditorialTests: XCTestCase {
 
     func testProvenanceChipIsTheOnlySourceOnTheCanvas() {
         let cases: [(String, String)] = [
-            ("Apple Health", "HealthKit"),
-            ("HealthKit", "HealthKit"),
+            ("Apple Health", "Apple Health"),
+            ("HealthKit", "Apple Health"),
             ("Withings", "Withings"),
             ("Estimated by your Withings", "Withings"),
             ("Typed", "Typed"),
@@ -434,11 +434,11 @@ final class HomeV2MetricEditorialTests: XCTestCase {
         ]
         for (source, chip) in cases {
             XCTAssertEqual(HomeV2MetricEditorial.chip(for: source), chip, source)
-            XCTAssertFalse(chip.contains("Apple Health"))
+            XCTAssertFalse(chip.contains("HealthKit"), "HealthKit is a name for developers. People know Apple Health")
         }
 
         let steps = HomeV2MetricEditorial.progressProvenance(metric: .steps, bodyFatSource: nil)
-        XCTAssertEqual(steps?.chip, "HealthKit")
+        XCTAssertEqual(steps?.chip, "Apple Health")
         XCTAssertEqual(HomeV2MetricEditorial.progressProvenance(metric: .weight, bodyFatSource: nil), nil)
         let fat = HomeV2MetricEditorial.progressProvenance(metric: .bodyFat, bodyFatSource: "Withings")
         XCTAssertEqual(fat?.chip, "Withings")
@@ -449,7 +449,7 @@ final class HomeV2MetricEditorialTests: XCTestCase {
         )
 
         let hero = stepsCanvas([sample(0, 7_544)], enough: true, provenance: steps)
-        XCTAssertEqual(hero.provenance?.chip, "HealthKit")
+        XCTAssertEqual(hero.provenance?.chip, "Apple Health")
         XCTAssertFalse(hero.visibleLines.joined(separator: " ").contains(steps?.body ?? "Apple Health"))
         XCTAssertEqual(hero.context.first { $0.id == "target" }?.label, "Target · Daily goal")
     }

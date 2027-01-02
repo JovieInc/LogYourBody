@@ -137,3 +137,11 @@ jobs:
           else
             echo "No unit-tier result bundle found to report on." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Unit
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-unit.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: bash .github/scripts/annotate-failed-job.sh

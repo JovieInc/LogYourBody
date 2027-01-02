@@ -83,6 +83,10 @@ final class HomeV2TodayComposerTests: XCTestCase {
                                      isHealthOff: false, asksForCheckIn: false), .none)
         XCTAssertEqual(Policy.prompt(offer: nil, saveFailed: false, logged: nil, hasClash: false,
                                      isHealthOff: false, asksForCheckIn: false), .none)
+        XCTAssertEqual(Policy.prompt(offer: nil, saveFailed: false, logged: "Saved", hasClash: false, isHealthOff: true,
+                                     asksForCheckIn: false, offerLine: .ask(.reminder)), .setUp(.ask(.reminder)))
+        XCTAssertEqual(Policy.prompt(offer: nil, saveFailed: false, logged: nil, hasClash: true, isHealthOff: false,
+                                     asksForCheckIn: false, offerLine: .ask(.reminder)), .clash)
     }
 
     func testPlaceholdersFollowTheState() {

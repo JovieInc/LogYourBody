@@ -30,16 +30,17 @@ enum BodyMetricIntentWeightUnit: String, AppEnum {
 struct LogWeightIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Weight"
     static var description = IntentDescription("Log a body weight measurement in LogYourBody.")
-    static var openAppWhenRun = false
+    /// Stays out of the app; it opens only to type a weight that didn't save.
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+    /// On a locked phone iOS asks for Face ID or the passcode first, then logs, instead of refusing.
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$weight) \(\.$unit)")
     }
 
-    @Parameter(
-        title: "Weight",
-        requestValueDialog: "What weight do you want to log?"
-    )
-    var weight: Double
+    /// Empty from the Action button, so `perform()` can ask with the unit in the question.
+    @Parameter(title: "Weight")
+    var weight: Double?
 
     @Parameter(title: "Unit")
     var unit: BodyMetricIntentWeightUnit
@@ -59,15 +60,36 @@ struct LogWeightIntent: AppIntent {
         let protectedDataAvailable = await MainActor.run {
             UIApplication.shared.isProtectedDataAvailable
         }
-        let result = try await BodyMetricLoggingService.shared.log(
-            weight: String(weight),
-            bodyFat: nil,
-            unit: unit.storageUnit,
-            identity: BodyMetricLogIdentity(recordId: recordId, operationId: operationId),
-            protectedDataAvailable: protectedDataAvailable
-        )
+        let service = BodyMetricLoggingService.shared
+        let lastWeight = try await service.lastWeightInKilograms()
+        let value: Double
+        if let weight {
+            value = weight
+        } else {
+            value = try await $weight.requestValue(IntentDialog(stringLiteral: WeighInShortcutCopy.question(unit)))
+        }
+        if let lastWeight, WeighInShortcutPolicy.isFarOff(value, unit: unit, lastKilograms: lastWeight) {
+            try await requestConfirmation(
+                actionName: .log,
+                dialog: IntentDialog(stringLiteral: WeighInShortcutCopy.farOff(value, unit: unit, lastKilograms: lastWeight))
+            )
+        }
 
-        return .result(dialog: IntentDialog(stringLiteral: result.dialog))
+        do {
+            let result = try await service.log(
+                weight: String(value),
+                bodyFat: nil,
+                unit: unit.storageUnit,
+                identity: BodyMetricLogIdentity(recordId: recordId, operationId: operationId),
+                protectedDataAvailable: protectedDataAvailable
+            )
+            return .result(dialog: IntentDialog(stringLiteral: result.dialog))
+        } catch where WeighInShortcutPolicy.isFailedSave(error) {
+            guard systemContext.currentMode.canContinueInForeground else { throw BodyMetricLoggingError.notSaved }
+            try await continueInForeground(IntentDialog(stringLiteral: WeighInShortcutCopy.notSaved), alwaysConfirm: true)
+            await WeighInRoute.shared.open()
+            return .result(dialog: IntentDialog(stringLiteral: WeighInShortcutCopy.typeItHere))
+        }
     }
 }
 
@@ -75,6 +97,7 @@ struct LogBodyFatIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Body Fat"
     static var description = IntentDescription("Log a body fat percentage in LogYourBody.")
     static var openAppWhenRun = false
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var parameterSummary: some ParameterSummary {
         Summary("Log \(\.$bodyFatPercentage)% body fat")
     }

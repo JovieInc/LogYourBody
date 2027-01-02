@@ -137,6 +137,11 @@ struct LoggingSelectorPrototypeState: Equatable {
         }
     }
 
+    mutating func keepOpenForTap() {
+        phase = .tapSelection
+        highlightedMode = nil
+    }
+
     mutating func beginDragSelection() {
         phase = .dragSelection
         highlightedMode = nil

@@ -17,8 +17,14 @@ struct HomeV2TodaySample: Equatable, Sendable {
     let isManual: Bool
     let photoURL: String?
 
-    /// Supported values only: an excluded row, another account's row or an
-    /// out-of-range weight never reaches Today. Sources are read for today only.
+    /// Imported kilograms outside the manual range stay visible for correction.
+    var needsReview: Bool {
+        guard let kilograms else { return false }
+        return !HomeV2WeightQuality.isWithinSupportedLoggingRange(kilograms)
+    }
+
+    /// Owner rows only. Out-of-range imported weights stay; another account's
+    /// row never reaches Today. Sources are read for today only.
     static func samples(
         from metrics: [BodyMetrics],
         owner: String?,
@@ -29,7 +35,6 @@ struct HomeV2TodaySample: Equatable, Sendable {
         metrics.compactMap { metric in
             guard !metric.isExcluded, metric.userId == owner else { return nil }
             let weight = HomeV2EditorialPolicy.weight(in: metric)
-                .flatMap { HomeV2WeightQuality.isWithinSupportedLoggingRange($0) ? $0 : nil }
             let bodyFat = HomeV2EditorialPolicy.bodyFat(in: metric)
             let photo = PhotoTimelineHUDPolicy.hasUsablePhoto(metric) ? metric.photoUrl : nil
             guard weight != nil || bodyFat != nil || photo != nil else { return nil }
@@ -136,11 +141,12 @@ struct HomeV2TodayContent: Equatable, Sendable {
     var photo: Photo?
     var asksForCheckIn = false
     var clash: Clash?
+    var occupancy: HomeV2TodayPolicy.Occupancy = .dayZero
 
     static let empty = HomeV2TodayContent()
 
-    /// Nothing to show yet: the page offers one number.
-    var isBrandNew: Bool { headline == nil && photo == nil }
+    /// Nothing logged on this account: the page offers one number.
+    var isBrandNew: Bool { occupancy == .dayZero }
 
     var accent: Lead { headline?.lead ?? .bodyFat }
 }
@@ -158,32 +164,46 @@ enum HomeV2TodayBuilder {
         let recent = input.samples
             .filter { $0.date >= windowStart && $0.date < dayEnd }
             .sorted { $0.date < $1.date }
+        let visible = recent.isEmpty ? input.samples.max { $0.date < $1.date }.map { [$0] } ?? [] : recent
         let unit = HomeV2Copy.displayUnit(input.system)
-        let bodyFat = recent.compactMap { sample in sample.bodyFat.map { HomeV2TrendReading(date: sample.date, value: $0) } }
-        let weight = recent.compactMap { sample in
+        let bodyFat = visible.compactMap { sample in sample.bodyFat.map { HomeV2TrendReading(date: sample.date, value: $0) } }
+        let weight = visible.compactMap { sample in
             sample.kilograms.map { HomeV2TrendReading(date: sample.date, value: display($0, input.system)) }
+        }
+        let chartWeight = visible.compactMap { sample -> HomeV2TrendReading? in
+            guard let kilograms = sample.kilograms, !sample.needsReview else { return nil }
+            return HomeV2TrendReading(date: sample.date, value: display(kilograms, input.system))
         }
         let goal = input.weightGoalKilograms.map { display($0, input.system) }
         let lead = HomeV2TodayPolicy.headline(
             hasBodyFat: !bodyFat.isEmpty, hasWeight: !weight.isEmpty, hasWeightGoal: goal != nil
         )
-        let goalDate = goal.flatMap { projectedDate(to: $0, readings: weight, now: now, calendar: calendar) }
+        let chartLead = HomeV2TodayPolicy.headline(
+            hasBodyFat: !bodyFat.isEmpty, hasWeight: !chartWeight.isEmpty, hasWeightGoal: goal != nil
+        )
+        let goalDate = goal.flatMap { projectedDate(to: $0, readings: chartWeight, now: now, calendar: calendar) }
 
         var content = HomeV2TodayContent()
         switch lead {
         case .bodyFat:
-            let source = recent.last(where: { $0.bodyFat != nil })?.bodyFatCaption
+            let source = visible.last(where: { $0.bodyFat != nil })?.bodyFatCaption
             content.headline = bodyFatHeadline(bodyFat, caption: source, now: now, calendar: calendar)
             content.chartReadings = bodyFat
         case .weight:
-            content.headline = weightHeadline(weight, unit: unit, goal: goal, now: now, calendar: calendar)
-            content.chartReadings = weight
+            let review = visible.last(where: { $0.kilograms != nil })?.needsReview == true
+            content.headline = weightHeadline(
+                weight, unit: unit, goal: review ? nil : goal, now: now, calendar: calendar,
+                sentence: review ? HomeV2WeightQuality.reviewMessage : nil
+            )
+            content.chartReadings = chartWeight
         case .none:
             break
         }
-        if !content.chartReadings.isEmpty {
+        if !content.chartReadings.isEmpty, !recent.isEmpty {
             var projection: HomeV2TrendReading?
-            if lead == .weight, let goal, let goalDate { projection = HomeV2TrendReading(date: goalDate, value: goal) }
+            if chartLead == .weight, let goal, let goalDate {
+                projection = HomeV2TrendReading(date: goalDate, value: goal)
+            }
             content.chart = HomeV2TrendLineModel.prepare(
                 readings: content.chartReadings,
                 goal: projection,
@@ -197,7 +217,7 @@ enum HomeV2TodayBuilder {
             weight: weight, bodyFat: bodyFat, steps: stepReadings(input, windowStart: windowStart, dayEnd: dayEnd)
         )
         content.rows = rows(
-            lead: lead, recent: recent, series: series, stepsToday: input.stepsToday, unit: unit,
+            lead: lead, recent: visible, series: series, stepsToday: input.stepsToday, unit: unit,
             goal: goal.map { (value: $0, date: goalDate) }
         )
         let photoStart = calendar.date(byAdding: .day, value: -photoWindowDays, to: now) ?? now
@@ -207,6 +227,9 @@ enum HomeV2TodayBuilder {
         let today = recent.filter { calendar.isDate($0.date, inSameDayAs: now) }
         content.asksForCheckIn = HomeV2TodayPolicy.asksForCheckIn(readingsToday: today.count, stepsToday: input.stepsToday)
         content.clash = clash(in: today, system: input.system, unit: unit, calendar: calendar)
+        content.occupancy = HomeV2TodayPolicy.occupancy(
+            historyCount: input.samples.count, recentCount: recent.count, todayCount: today.count
+        )
         return content
     }
 
@@ -241,13 +264,16 @@ enum HomeV2TodayBuilder {
     }
 
     private static func weightHeadline(
-        _ readings: [HomeV2TrendReading], unit: String, goal: Double?, now: Date, calendar: Calendar
+        _ readings: [HomeV2TrendReading], unit: String, goal: Double?, now: Date, calendar: Calendar,
+        sentence override: String? = nil
     ) -> HomeV2TodayContent.Headline? {
         guard let latest = readings.last else { return nil }
         let value = String(format: "%.1f", latest.value)
         let title = caption(HomeV2TodayCopy.weight, date: latest.date, now: now, calendar: calendar)
         let sentence: String
-        if let goal {
+        if let override {
+            sentence = override
+        } else if let goal {
             sentence = HomeV2TodayCopy.toGo(amount: abs(goal - latest.value), unit: unit)
         } else {
             sentence = HomeV2Copy.changeSentence(delta: readings.count > 1 ? latest.value - readings[0].value : nil, unit: unit)

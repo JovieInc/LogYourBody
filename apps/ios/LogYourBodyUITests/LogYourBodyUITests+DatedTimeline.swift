@@ -12,7 +12,7 @@ extension XCTestCase {
         if app.state != .notRunning { app.terminate() }
         app.launchArguments = ["-lybUITestDailyReminderPromptFixture", "-lybUITestSuppressWhatsNew"]
         app.launch()
-        let reminder = app.staticTexts["Want a quiet reminder?"]
+        let reminder = app.staticTexts["Remind me if I haven’t weighed in by"]
         XCTAssertTrue(reminder.waitForExistence(timeout: 30))
         let window = app.windows.firstMatch.frame
         XCTAssertTrue(window.contains(reminder.frame))

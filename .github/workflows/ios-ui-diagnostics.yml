@@ -109,7 +109,7 @@ jobs:
               'scripts/ios/resolve-simulator-destination.sh': '8a610d8368587da67252065fd46c2937a03f09e9d4c24798a40e669187e61257',
               'apps/ios/Scripts/import-joviekit.mjs': '35555f9ad251a0976a0bd0ee4ebf4293a4b8634ea61e60db254e53b9c196aa4b',
               'apps/ios/Vendor/JovieKit.source.json': 'aeb09f3d323221fb8a1070f27be5f2ab112d924b908ae65856c634d1b4fbaff2',
-              'apps/ios/LogYourBody.xcodeproj/project.pbxproj': '5d0b177e4ab8460ae10107bdf2b3074fcb6f922ee74a0f03e0fa609cfcab56ea',
+              'apps/ios/LogYourBody.xcodeproj/project.pbxproj': '5a9bd2ab1e99ca8f6fb6fe0729400dcd1ead85113072672ccdb7612b7b0953a4',
               'apps/ios/LogYourBody.xcodeproj/xcshareddata/xcschemes/LogYourBody.xcscheme': 'f8bd5d22beb90e7a04360b0a6c68d19bddc2a6ae5b076ac347f087540c870d64',
               'apps/ios/LogYourBody.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved': '7198660f84e8ba6f4ee8c71d1cc371aad169807672065393d4426b89d5dd1138',
           }
@@ -166,3 +166,16 @@ jobs:
           path: ${{ runner.temp }}/quality-diagnostics/${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Focused UI Diagnostics (NONQUALIFYING)
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-ui-diagnostics.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          if [[ -f .github/scripts/annotate-failed-job.sh ]]; then
+            bash .github/scripts/annotate-failed-job.sh
+          else
+            echo "::error file=.github/workflows/ios-ui-diagnostics.yml,line=1,title=Focused UI Diagnostics (NONQUALIFYING)::Job 'Focused UI Diagnostics (NONQUALIFYING)' failed in workflow '${GITHUB_WORKFLOW}' (run ${GITHUB_RUN_ID:-unknown}). Open the job log."
+          fi

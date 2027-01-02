@@ -72,4 +72,19 @@ final class HomeV2TodayPolicyTests: XCTestCase {
         ]
         XCTAssertNil(HomeV2TodayPolicy.clash(in: readings))
     }
+
+    func testOccupancyNeverTreatsHistoryOutsideTheChartAsDayZero() {
+        XCTAssertEqual(HomeV2TodayPolicy.occupancy(historyCount: 0, recentCount: 0, todayCount: 0), .dayZero)
+        XCTAssertEqual(HomeV2TodayPolicy.occupancy(historyCount: 1, recentCount: 0, todayCount: 0), .stale)
+        XCTAssertEqual(HomeV2TodayPolicy.occupancy(historyCount: 4, recentCount: 3, todayCount: 0), .nothingToday)
+        XCTAssertEqual(HomeV2TodayPolicy.occupancy(historyCount: 1, recentCount: 1, todayCount: 1), .single)
+        XCTAssertEqual(HomeV2TodayPolicy.occupancy(historyCount: 8, recentCount: 5, todayCount: 1), .populated)
+    }
+
+    func testOnePhotoInvitationNeverShowsWeeklyAndEmptyAddTogether() {
+        XCTAssertTrue(HomeV2TodayPolicy.showsWeeklyPhotoPrompt("this week"))
+        XCTAssertFalse(HomeV2TodayPolicy.showsAddPhotoRow("this week"))
+        XCTAssertFalse(HomeV2TodayPolicy.showsWeeklyPhotoPrompt(Optional<String>.none))
+        XCTAssertTrue(HomeV2TodayPolicy.showsAddPhotoRow(Optional<String>.none))
+    }
 }
