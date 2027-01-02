@@ -13,28 +13,17 @@ SETTLE_LIMIT_SECONDS=60
 # name|simulator device type|expected pixels
 DEVICES=(
   "iphone-6.9|iPhone 17 Pro Max|1320x2868"
-  "ipad-13|iPad Pro 13-inch (M5)|2064x2752"
 )
 
 # name|launch arguments
 SCREENS=(
-  "offer-action-button|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-action-button"
-  "offer-action-button-later|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button-later"
-  "action-button-steps|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button"
-  "action-button-try|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer action-button -lybUITestActionButtonBack"
   "offer-reminder|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-reminder"
-  "reminder-on|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer reminder-on"
-  "offer-health|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-health"
-  "health-reading|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer reading-health"
-  "health-on|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-on"
-  "health-quiet|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-quiet"
-  "health-empty|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer health-empty"
-  "offer-action-button-largest|-lybUITestPhotoTimelineHUDFixture -lybUITestHomeV2Fixture -lybCaptureReadings -lybUITestOffer ask-action-button -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL"
 )
 
 # UI test|screenshots it attaches
 WALKS=(
   "LogYourBodyUITests/testPictureReminder|reminder-page reminder-ios reminder-off your-page-rows notifications-off"
+  "LogYourBodyUITests/testYourPageSwitchFlipsWhenItIsTapped|"
 )
 UNIT_TESTS=(HomeV2TodayOffersTests WeighInReliabilityTests NotificationManagerSchedulingTests BodyMetricAppIntentsTests
   BodyMetricLoggingServiceTests DailyReminderPolicyTests HomeV2YouPolicyTests HomeV2TodayComposerTests)
