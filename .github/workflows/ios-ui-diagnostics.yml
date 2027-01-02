@@ -166,3 +166,16 @@ jobs:
           path: ${{ runner.temp }}/quality-diagnostics/${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Focused UI Diagnostics (NONQUALIFYING)
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-ui-diagnostics.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          if [[ -f .github/scripts/annotate-failed-job.sh ]]; then
+            bash .github/scripts/annotate-failed-job.sh
+          else
+            echo "::error file=.github/workflows/ios-ui-diagnostics.yml,line=1,title=Focused UI Diagnostics (NONQUALIFYING)::Job 'Focused UI Diagnostics (NONQUALIFYING)' failed in workflow '${GITHUB_WORKFLOW}' (run ${GITHUB_RUN_ID:-unknown}). Open the job log."
+          fi

@@ -728,7 +728,7 @@ describe('/api/auth/mobile/chat/v1', () => {
     const turn = chatBody('synthetic question');
     const stream = await (await handlers.POST(request('POST', 'user-a', turn))).text();
     expect(stream).toContain(
-      'Ask is down right now. Your message is saved, so try again in a few minutes.',
+      'Ask is unavailable. Your message is saved. Retry when you’re ready.',
     );
     expect(stream).toContain('"retryable":true');
     expect(stream).not.toContain('private raw message');

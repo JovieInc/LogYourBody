@@ -14,9 +14,16 @@ export class OpenAIChatModelAdapter implements ChatModelPort {
   constructor(
     apiKey: string,
     private readonly model = process.env.LYB_CHAT_MODEL || 'gpt-4o-mini',
+    clientFetch?: typeof fetch,
   ) {
     // logLevel off: the SDK debug logger prints request bodies, including health prompts.
-    this.client = new OpenAI({ apiKey, logLevel: 'off' });
+    // maxRetries 0: persistent quota must not spend extra attempts; recovery is user-initiated.
+    this.client = new OpenAI({
+      apiKey,
+      logLevel: 'off',
+      maxRetries: 0,
+      ...(clientFetch ? { fetch: clientFetch } : {}),
+    });
   }
 
   async *streamText({

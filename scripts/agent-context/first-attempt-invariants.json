@@ -15,7 +15,10 @@
       "mustInclude": [
         "## Positive monitor → Linear invariant",
         "remediation:<fingerprint>",
-        "LYB-INV-CI-001"
+        "LYB-INV-CI-001",
+        "LYB-INV-CHAT-001",
+        "LYB-INV-WEB-001",
+        "LYB-INV-WEB-002"
       ]
     }
   ]

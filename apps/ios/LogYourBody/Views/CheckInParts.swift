@@ -25,6 +25,13 @@ enum CheckInLayout {
     static let photoBarHeight: CGFloat = 3
     static let photoDimmed: Double = 0.62
     static let photoThumbnailSide: CGFloat = 600
+
+    /// Maximum text cannot share seven equal date cells without turning labels
+    /// into ellipses, so the month becomes a vertical list of full dates.
+    static func usesStackedCalendar(_ size: DynamicTypeSize) -> Bool {
+        size.isAccessibilitySize
+    }
+
     /// The main button's capsule sits 44 above the screen edge; the bottom safe
     /// area (34) and half the touch padding ((44 - 32) / 2) make up the rest.
     static var actionBottom: CGFloat {

@@ -332,7 +332,7 @@ struct HomeV2ProgressView: View {
     private func content(_ period: ProgressPeriod, point: ProgressPoint) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ProgressHeadline(period: period, point: point, focus: focus, isMoving: focus?.id != settled?.id)
-            ProgressGraph(period: period, selection: Binding(get: { selection }, set: {
+            ProgressGraph(period: period, isMoving: focus?.id != settled?.id, selection: Binding(get: { selection }, set: {
                 if selection != $0 { focusedSnapshot = nil; selection = $0 }
             }), onRelease: {
                 withAnimation(HomeV2ChartGuide.releaseAnimation(reduceMotion: reduceMotion)) { forgetReading() }
@@ -478,7 +478,9 @@ struct HomeV2ProgressView: View {
     private var guidance: String {
         switch metric {
         case .ffmi: return "Log weight and body fat to fill it in."
-        case .steps: return "Connect Apple Health to bring in your steps."
+        case .steps:
+            return period?.points.isEmpty == false ? "They come in from Apple Health each day."
+                : "Connect Apple Health to bring in your steps."
         default: return "Log your \(metric.title.lowercased()), or connect Apple Health to bring in the past."
         }
     }

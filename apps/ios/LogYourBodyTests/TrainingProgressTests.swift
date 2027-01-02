@@ -3,6 +3,218 @@ import XCTest
 
 @MainActor
 final class TrainingProgressTests: XCTestCase {
+    private let session = TrainingSession(
+        id: "session", week: 1, slot: 0, pattern: "A", title: "Training",
+        exercises: [
+            TrainingExercisePrescription(
+                id: "curl", name: "Curl", primaryMuscle: "biceps", muscleContribution: ["biceps": 1],
+                sets: 2, repRange: .init(min: 8, max: 12), targetReps: 9, targetRir: 2,
+                targetLoadKg: 9.07, loadInstruction: nil, progression: "steady", evidenceIds: []
+            )
+        ],
+        safetyStop: false, explanation: nil, evidenceIds: []
+    )
+
+    private func input() -> TrainingBenchmarkInput {
+        var row = TrainingBenchmarkInput()
+        row.name = "Cable curl"
+        row.exerciseId = "curl"
+        row.load = "20"
+        row.reps = "10"
+        row.rir = "2"
+        row.conditionsConfirmed = true
+        return row
+    }
+
+    private func result(_ number: Int, reps: Int = 8, rir: Int = 2, sessionId: String = "session") -> TrainingSavedSet {
+        TrainingSavedSet(sessionId: sessionId, exerciseId: "curl", setNumber: number, reps: reps, loadKg: 9.07, rir: rir)
+    }
+
+    func testTemplateIsBoundedAndCannotSupplyAnExerciseBindingOrAnActual() throws {
+        let json = """
+        {"version":1,"days":[{"title":"A","lifts":[
+          {"name":"Cable curl","sets":2,"low":8,"high":12,"exerciseId":"curl","reps":9}]}]}
+        """
+        let plan = try TrainingBenchmarkPlan.decode(Data(json.utf8))
+        let target = try TrainingBenchmarkInput(plan.days[0].lifts[0]).target(pounds: true)
+        XCTAssertTrue(target.exerciseId.isEmpty)
+        XCTAssertNil(target.reps)
+        XCTAssertNil(target.loadKg)
+        XCTAssertFalse(target.confirmed)
+        for invalid in ["", "{}", json.replacingOccurrences(of: "12", with: "7"),
+                        json.replacingOccurrences(of: "8", with: "99")] {
+            XCTAssertThrowsError(try TrainingBenchmarkPlan.decode(Data(invalid.utf8)))
+        }
+        XCTAssertThrowsError(try TrainingBenchmarkPlan.decode(Data(repeating: 0, count: 65_537)))
+    }
+
+    func testFirstSetRemainsDistinctFromVolumeAndAlwaysUsesLatestAcknowledgement() throws {
+        let snapshot = try TrainingBenchmark.freeze(session, inputs: [input()], pounds: true)
+        let data = try JSONEncoder().encode(snapshot)
+        let saved = try TrainingBenchmark.decode(data, sessionId: "session")
+        XCTAssertThrowsError(try TrainingBenchmark.decode(data, sessionId: "other"))
+        let sets = [result(2), result(1, reps: 10), result(3), result(1, sessionId: "other")]
+        let report = try saved.report(session: session, sets: sets)
+        XCTAssertEqual(report.planned, 2)
+        XCTAssertEqual(report.paired, 2)
+        XCTAssertEqual(report.logged, 3)
+        XCTAssertEqual(report.other, 1)
+        let row = try XCTUnwrap(report.rows.first)
+        XCTAssertEqual(row.first?.reps, 10)
+        XCTAssertEqual(row.totalReps, 26)
+        XCTAssertTrue(row.comparable)
+        XCTAssertEqual(row.target.reps, 10)
+        XCTAssertEqual(row.original?.reps, 9)
+        let corrected = try saved.report(session: session, sets: [result(1, reps: 11)])
+        XCTAssertEqual(corrected.rows.first?.first?.reps, 11)
+        XCTAssertEqual(corrected.rows.first?.original?.reps, 9)
+        XCTAssertEqual(corrected.rows.first?.target.reps, 10)
+    }
+
+    func testMissingFirstDuplicateRecordDifferentRIRAndUnknownLoadAreNotComparable() throws {
+        var row = input()
+        let snapshot = try TrainingBenchmark.freeze(session, inputs: [row], pounds: true)
+        for sets in [[result(2)], [result(1), result(1)], [result(1, rir: 1)]] {
+            let report = try snapshot.report(session: session, sets: sets)
+            XCTAssertEqual(report.rows.first?.comparable, false)
+        }
+        row.load = ""
+        let missing = try TrainingBenchmark.freeze(session, inputs: [row], pounds: true)
+        XCTAssertEqual(try missing.report(session: session, sets: [result(1)]).rows.first?.comparable, false)
+        row.load = "9.07"
+        row.conditionsConfirmed = false
+        let changed = try TrainingBenchmark.freeze(session, inputs: [row], pounds: false)
+        XCTAssertEqual(try changed.report(session: session, sets: [result(1)]).rows.first?.comparable, false)
+    }
+
+    func testRejectDuplicateMatchesInvalidLoadsAndPostHocLock() throws {
+        var row = input()
+        XCTAssertThrowsError(try TrainingBenchmark.freeze(session, inputs: [row, row], pounds: true))
+        var started = session
+        started.loggedSets = [result(1)]
+        XCTAssertThrowsError(try TrainingBenchmark.freeze(started, inputs: [row], pounds: true))
+        for load in ["nan", "inf", "0", "-5", "600"] {
+            row.load = load
+            XCTAssertThrowsError(try row.target(pounds: false))
+        }
+    }
+
+    func testUnmatchedEarlierMovementInvalidatesOrder() throws {
+        var other = TrainingBenchmarkInput()
+        other.name = "Row"
+        let snapshot = try TrainingBenchmark.freeze(session, inputs: [other, input()], pounds: true)
+        let report = try snapshot.report(session: session, sets: [result(1)])
+        XCTAssertEqual(report.paired, 1)
+        XCTAssertEqual(report.rows.last?.comparable, false)
+    }
+
+    func testUnmatchedIsVisibleAndDoesNotCreateARecord() throws {
+        var row = input()
+        row.exerciseId = ""
+        let plan = try TrainingBenchmark.freeze(session, inputs: [row], pounds: true)
+        let report = try plan.report(session: session, sets: [result(1)])
+        XCTAssertEqual(report.paired, 0)
+        XCTAssertEqual(report.other, 1)
+        XCTAssertEqual(report.unmatched.first?.id, "curl")
+        XCTAssertNil(report.rows.first?.first)
+        XCTAssertNil(session.loggedSets)
+    }
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    private func cleanup(_ drafts: TrainingDraftStore) {
+        try? drafts.purge(ownerId: "owner-a")
+        try? drafts.purge(ownerId: "owner-b")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    func testSeparateOwnersAndSessionsShareNoPlansOrJournalRows() async throws {
+        let drafts = TrainingDraftStore(rootURL: root)
+        defer { cleanup(drafts) }
+        let first = drafts.benchmarkStore(ownerId: "owner-a")
+        let second = drafts.benchmarkStore(ownerId: "owner-b")
+        try await first.lock(Data([1]), sessionId: "same")
+        let missing = try await second.load(sessionId: "same")
+        XCTAssertNil(missing)
+        try await second.lock(Data([2]), sessionId: "same")
+        try await first.lock(Data([3]), sessionId: "other")
+        let original = try await first.load(sessionId: "same")
+        let alternate = try await first.load(sessionId: "other")
+        XCTAssertEqual(original, Data([1]))
+        XCTAssertEqual(alternate, Data([3]))
+        XCTAssertTrue(try drafts.load(ownerId: "owner-a", sessionId: "same").isEmpty)
+        let resources = try root.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(resources.isExcludedFromBackup, true)
+        try drafts.purge(ownerId: "owner-a")
+        let retained = try await second.load(sessionId: "same")
+        XCTAssertEqual(retained, Data([2]))
+    }
+
+    func testPurgeFencesOldWritersEvenAfterReopeningTheOwner() async throws {
+        let drafts = TrainingDraftStore(rootURL: root)
+        defer { cleanup(drafts) }
+        let old = drafts.benchmarkStore(ownerId: "owner-a")
+        try await old.lock(Data([1]), sessionId: "first")
+        let otherController = TrainingDraftStore(rootURL: root)
+        try otherController.purge(ownerId: "owner-a")
+        let fresh = otherController.benchmarkStore(ownerId: "owner-a")
+        let removed = try await fresh.load(sessionId: "first")
+        XCTAssertNil(removed)
+        try await fresh.lock(Data([2]), sessionId: "first")
+        do {
+            _ = try await old.load(sessionId: "first")
+            XCTFail("A purged handle must not read the next account lifetime.")
+        } catch TrainingDraftError.unavailable {}
+        do {
+            try await old.lock(Data([3]), sessionId: "second")
+            XCTFail("A purged handle must not recreate a snapshot.")
+        } catch TrainingDraftError.unavailable {}
+        let absent = try await fresh.load(sessionId: "second")
+        XCTAssertNil(absent)
+    }
+
+    func testConcurrentLocksHaveExactlyOneWinnerAndCannotBeOverwritten() async throws {
+        let drafts = TrainingDraftStore(rootURL: root)
+        defer { cleanup(drafts) }
+        let first = drafts.benchmarkStore(ownerId: "owner-a")
+        let second = TrainingDraftStore(rootURL: root).benchmarkStore(ownerId: "owner-a")
+        async let left: Void? = try? first.lock(Data([1]), sessionId: "one")
+        async let right: Void? = try? second.lock(Data([2]), sessionId: "one")
+        let successes = await (left != nil, right != nil)
+        XCTAssertNotEqual(successes.0, successes.1)
+        let replacement: Void? = try? await second.lock(Data([3]), sessionId: "one")
+        XCTAssertNil(replacement)
+        let stored = try await first.load(sessionId: "one")
+        XCTAssertEqual(stored, Data([successes.0 ? 1 : 2]))
+    }
+
+    func testLimitsRejectInvalidWritesAndOversizedOnDiskData() async throws {
+        let drafts = TrainingDraftStore(rootURL: root)
+        defer { cleanup(drafts) }
+        let store = drafts.benchmarkStore(ownerId: "owner-a")
+        let maximum = Data(repeating: 7, count: 128 * 1_024)
+        let excessive = maximum + Data([7])
+        let empty: Void? = try? await store.lock(Data(), sessionId: "one")
+        let oversized: Void? = try? await store.lock(excessive, sessionId: "one")
+        let blank: Void? = try? await store.lock(maximum, sessionId: " ")
+        let unknown = drafts.benchmarkStore(ownerId: " ")
+        defer { try? drafts.purge(ownerId: " ") }
+        let invalidOwner: Void? = try? await unknown.lock(maximum, sessionId: "one")
+        XCTAssertNil(empty)
+        XCTAssertNil(oversized)
+        XCTAssertNil(blank)
+        XCTAssertNil(invalidOwner)
+        try await store.lock(maximum, sessionId: "one")
+        let stored = try await store.load(sessionId: "one")
+        XCTAssertEqual(stored?.count, maximum.count)
+        let contents = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
+        let files = (contents?.allObjects as? [URL]) ?? []
+        let snapshot = try XCTUnwrap(files.first { $0.pathExtension == "bin" })
+        try excessive.write(to: snapshot)
+        do {
+            _ = try await store.load(sessionId: "one")
+            XCTFail("Invalid on-disk data must be rejected.")
+        } catch TrainingDraftError.unavailable {}
+    }
     private func payload(version: Int = 1) -> Data {
         Data("""
         {"version":\(version),"progress":{"enrolled":true,"completedSessions":2,

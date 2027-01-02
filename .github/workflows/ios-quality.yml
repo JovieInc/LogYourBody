@@ -235,3 +235,16 @@ jobs:
           rm -rf "$MACOS_DERIVED_DATA_PATH"
           rm -rf "$HOME/Library/Developer/Xcode/DerivedData"
           rm -rf apps/ios/.build
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Launch Quality
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-quality.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          if [[ -f .github/scripts/annotate-failed-job.sh ]]; then
+            bash .github/scripts/annotate-failed-job.sh
+          else
+            echo "::error file=.github/workflows/ios-quality.yml,line=1,title=Launch Quality::Job 'Launch Quality' failed in workflow '${GITHUB_WORKFLOW}' (run ${GITHUB_RUN_ID:-unknown}). Open the job log."
+          fi

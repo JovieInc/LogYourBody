@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   acceptanceReport,
   liveProbeEnabled,
@@ -7,9 +10,18 @@ import {
   runUptimeProbe,
 } from './lyb-uptime-probe.mjs';
 
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
 const www = 'https://www.logyourbody.com/';
 const apex = 'https://logyourbody.com/';
-const webhook = 'https://slack.example.com/fixture';
+const summerAlerts = 'https://summer.example/ovie/v1/customer-voice/alerts';
+const failLoud = {
+  origin: 'https://summer.example',
+  secret: 'fixture-summer-customer-voice-signature-secret-32',
+  oidcToken: 'fixture-vercel-oidc',
+  bypassSecret: '',
+  drill: false,
+};
 const linear = 'https://api.linear.app/graphql';
 const teamId = 'fixture-lyb';
 const fixtureTime = Date.parse('2026-11-19T20:14:00Z');
@@ -22,7 +34,8 @@ function createFixture(overrides = {}) {
   const requests = [];
   const writes = [];
   const messages = [];
-  let slackResponse = () => new Response('ok');
+  let summerResponse = () =>
+    Response.json({ ok: true, result: { status: 'surfaced', surfacedAt: new Date().toISOString() } }, { status: 202 });
   let minute = 0;
 
   async function fetchImpl(url, options) {
@@ -34,11 +47,13 @@ function createFixture(overrides = {}) {
       if (!responses[url]) throw new Error('fixture timeout');
       return new Response(null, responses[url]);
     }
-    if (url === webhook) {
+    if (url === summerAlerts) {
       assert.equal(options.method, 'POST');
       assert.equal(options.redirect, 'error');
+      assert.equal(options.headers.authorization, 'Bearer fixture-vercel-oidc');
+      assert.match(options.headers['x-jovie-customer-voice-signature'], /^sha256=/);
       messages.push(JSON.parse(options.body));
-      return slackResponse();
+      return summerResponse();
     }
     assert.equal(url, linear, 'the fixture handles every request in memory');
     assert.equal(options.method, 'POST');
@@ -100,13 +115,13 @@ function createFixture(overrides = {}) {
     writes,
     messages,
     fetchImpl,
-    setSlackResponse(response) {
-      slackResponse = response;
+    setSummerResponse(response) {
+      summerResponse = response;
     },
     run(options = {}) {
       return runUptimeProbe({
         apiKey: 'fixture-linear-key',
-        webhook,
+        failLoud: { ...failLoud, ...options.failLoud },
         fetchImpl,
         now: new Date(fixtureTime + minute++ * 60_000),
         ...options,
@@ -148,7 +163,11 @@ for (const [name, host, response, kind] of [
     assert.equal(incident.action, 'alerted');
     assert.deepEqual(first.errors, []);
     assert.equal(fixture.messages.length, 1);
-    assert.ok(fixture.messages[0].text.includes(incident.issue));
+    assert.ok(fixture.messages[0].headline.includes(new URL(host).hostname));
+    assert.equal(
+      fixture.messages[0].kind,
+      kind === 'deployment-paused' || kind === 'http-503' ? 'payment_failed' : 'stuck',
+    );
     assert.equal(fixture.issues.size, 1);
     const [create] = fixture.writes;
     assert.equal(create.action, 'create');
@@ -176,14 +195,14 @@ for (const [name, host, response, kind] of [
     assert.equal(fixture.writes.length, writesAtFailure + 1);
 
     t.diagnostic(
-      `${first.checkedAt} — ${incident.issue} upserted in the first fixture check, 1 mock Slack message`,
+      `${first.checkedAt} — ${incident.issue} upserted in the first fixture check, 1 mock Summer alert`,
     );
     t.diagnostic(`${repeated.checkedAt} — same ${incident.issue}, 0 additional writes or messages`);
     t.diagnostic(`${recovery.checkedAt} — both hosts healthy, same ${incident.issue} marked Done`);
   });
 }
 
-test('replayed production events and dead-man ticks leave one issue and one Slack message per key', async () => {
+test('replayed production events and dead-man ticks leave one issue and one Summer alert per key', async () => {
   const fixture = createFixture({ [www]: { status: 503 }, [apex]: redirect(308, apex) });
   const first = await fixture.run();
   assert.deepEqual(
@@ -248,31 +267,33 @@ test('rejects unsafe redirect targets, extra hops, and invalid statuses without 
   }
 });
 
-test('a known Slack rejection retries on the same issue', async () => {
+test('a known Summer rejection retries on the same issue', async () => {
   const fixture = createFixture({ [www]: { status: 503 } });
-  fixture.setSlackResponse(() => new Response('fixture rejection', { status: 429 }));
+  fixture.setSummerResponse(() => new Response('fixture rejection', { status: 429 }));
   const failed = await fixture.run();
-  assert.equal(failed.errors[0].reason, 'uptime_slack_rejected_429');
-  fixture.setSlackResponse(() => new Response('ok'));
+  assert.equal(failed.errors[0].reason, 'fail_loud_rejected_429');
+  fixture.setSummerResponse(() =>
+    Response.json({ ok: true, result: { status: 'surfaced' } }, { status: 202 }),
+  );
   assert.equal((await fixture.run()).results[0].action, 'alerted');
   assert.equal((await fixture.run()).results[0].action, 'already-alerted');
   assert.equal(fixture.issues.size, 1);
   assert.equal(fixture.messages.length, 2);
 });
 
-test('an ambiguous Slack response is visible and is not sent again on replay', async () => {
+test('an ambiguous Summer response is visible and is not sent again on replay', async () => {
   const fixture = createFixture({ [www]: { status: 503 } });
-  fixture.setSlackResponse(() => {
+  fixture.setSummerResponse(() => {
     throw new Error('fixture timeout with credential-shaped text');
   });
-  assert.equal((await fixture.run()).errors[0].reason, 'uptime_slack_delivery_uncertain');
-  assert.equal((await fixture.run()).errors[0].reason, 'uptime_slack_delivery_uncertain');
+  assert.equal((await fixture.run()).errors[0].reason, 'fail_loud_delivery_uncertain');
+  assert.equal((await fixture.run()).errors[0].reason, 'fail_loud_delivery_uncertain');
   assert.equal(fixture.issues.size, 1);
   assert.equal(fixture.messages.length, 1);
   fixture.responses[www] = healthy[www];
   assert.equal(
     (await fixture.run()).errors[0].reason,
-    'uptime_recovered_without_confirmed_slack_sending',
+    'uptime_recovered_without_confirmed_fail_loud_sending',
   );
   assert.equal([...fixture.issues.values()][0].stateId, 'done');
 });
@@ -325,4 +346,15 @@ test('operator acceptance report reads both hosts and never files incidents', as
     loopingReport.lines[1],
     'FAIL logyourbody.com: redirect-loop — HTTP 308, redirect loop',
   );
+});
+
+test('legacy synthetic HTTP intake yields to the LYB-386 probe when enabled', () => {
+  const workflow = readFileSync(
+    resolve(repoRoot, '.github/workflows/remediation-signal.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /vars\.LYB_UPTIME_PROBE_ENABLED != 'true'/);
+  assert.match(workflow, /github.event_name == 'schedule'/);
+  assert.match(workflow, /github.event.workflow_run.name == 'CI'/);
+  assert.match(workflow, /github.event.workflow_run.name == 'Deploy'/);
 });

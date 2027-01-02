@@ -46,6 +46,30 @@ enum HomeV2TodayPolicy {
         return stepsToday <= 0
     }
 
+    /// What Today is looking at: day zero is the only first-check-in state.
+    enum Occupancy: Equatable, Sendable {
+        case dayZero
+        case stale
+        case nothingToday
+        case single
+        case populated
+    }
+
+    /// History outside the 30-day chart still counts. One point never becomes a
+    /// first check-in, and never claims a trend.
+    static func occupancy(historyCount: Int, recentCount: Int, todayCount: Int) -> Occupancy {
+        if historyCount <= 0 { return .dayZero }
+        if recentCount <= 0 { return .stale }
+        if todayCount <= 0 { return .nothingToday }
+        if recentCount == 1 { return .single }
+        return .populated
+    }
+
+    /// One photo invitation: the weekly prompt, or the empty-library add, never both.
+    static func showsWeeklyPhotoPrompt<Prompt>(_ prompt: Prompt?) -> Bool { prompt != nil }
+
+    static func showsAddPhotoRow<Prompt>(_ prompt: Prompt?) -> Bool { prompt == nil }
+
     struct LogOffer: Equatable, Sendable {
         let kilograms: Double
         let displayValue: String
