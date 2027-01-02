@@ -182,22 +182,32 @@ extension DashboardViewLiquid {
 
     private func openHomeV2Photo(_ index: Int) {
         selectedIndex = index
+        homeV2AfterPhotos = .viewer
         isHomeV2AllPhotosPresented = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            isHomeV2ViewerPresented = true
-        }
     }
 
-    /// The photos cover sits above the attach sheet. Dismiss it, then open the
-    /// existing capture and import sheet for today.
+    /// Adding a photo opens its own page, so the photos close first.
     func presentHomePhotoAdd() {
+        homeV2AfterPhotos = .add
         homeV2PhotoRoute = nil
         isHomeV2ViewerPresented = false
         isHomeV2AllPhotosPresented = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            presentProgressPhotoAttach(for: homeV2DisplayedTodayMetric())
+    }
+
+    /// Runs once the photos are fully gone. iPhone drops a page that opens
+    /// while another is still closing, and two stacked pages take longer to close.
+    func openAfterPhotos() {
+        guard let next = homeV2AfterPhotos else { return }
+        homeV2AfterPhotos = nil
+        switch next {
+        case .viewer: isHomeV2ViewerPresented = true
+        case .add: presentProgressPhotoAttach(for: homeV2DisplayedTodayMetric())
         }
     }
+}
+
+/// What opens once the photos have closed.
+enum HomeV2AfterPhotos {
+    case viewer
+    case add
 }

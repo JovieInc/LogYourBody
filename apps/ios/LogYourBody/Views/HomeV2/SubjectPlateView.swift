@@ -27,6 +27,7 @@ struct BodyPhotoRetryButton: View {
 /// only displays that image, so the frame, the clip and the accessibility
 /// frame stay in agreement without redrawing the source bitmap.
 struct SubjectPlateView: View {
+    static let narrowestWithRetry: CGFloat = 280
     let urlString: String
     let size: CGSize
     var preparedOnly = false
@@ -53,7 +54,8 @@ struct SubjectPlateView: View {
                     .overlay(Color.black.opacity(0.35))
             }
 
-            if showsRetry {
+            // A small photo has no room for it: the chip would cover the person.
+            if showsRetry, size.width >= Self.narrowestWithRetry {
                 BodyPhotoRetryButton { Task { await reload() } }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(HomeV2Tokens.Space.tight)
