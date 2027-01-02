@@ -136,10 +136,10 @@ extension DashboardViewLiquid {
         .onChange(of: selectedPhotoTimelineRootPage) { _, _ in
             isHomeChatExpanded = false
         }
-        .fullScreenCover(isPresented: $isHomeV2ViewerPresented) {
+        .fullScreenCover(isPresented: $isHomeV2ViewerPresented, onDismiss: openAfterPhotos) {
             homeV2PhotoViewer
         }
-        .fullScreenCover(isPresented: $isHomeV2AllPhotosPresented) {
+        .fullScreenCover(isPresented: $isHomeV2AllPhotosPresented, onDismiss: openAfterPhotos) {
             homeV2AllPhotosFromHome
         }
         #if DEBUG
