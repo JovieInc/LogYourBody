@@ -156,6 +156,15 @@ jobs:
       - name: Verify JavaScript CI test topology
         run: node scripts/invariants/ci-test-topology.mjs
 
+      - name: Verify Ask quota and stream-alert contract
+        run: node scripts/invariants/chat-provider-quota.mjs
+
+      - name: Verify public apex redirect invariant
+        run: node scripts/invariants/lyb-canonical-host.mjs
+
+      - name: Verify public uptime probe invariant
+        run: node scripts/invariants/lyb-uptime-probe.mjs
+
       - name: Verify repository merge queue policy
         run: node --test .github/scripts/verify-merge-queue-policy.test.mjs
 
@@ -188,7 +197,7 @@ jobs:
           scripts/codex-setup.test.mjs
 
       - name: Test post-merge Launch Quality
-        run: node --test .github/scripts/post-merge-quality.test.mjs
+        run: node --test .github/scripts/post-merge-quality.test.mjs .github/scripts/annotate-failed-job.test.mjs
 
       - name: Verify LYB correction coverage against the base revision
         env:

@@ -245,7 +245,12 @@ struct ProgressPlot {
     let ticks: [Tick]
     let low: ProgressPoint?
     let points: [ProgressPoint]
+    /// The low and the newest reading: always within reach, and felt a little more. Steps have no low to look for.
+    let landmarks: [Int]
     var positions: [CGPoint] = []
+    /// Where a smoothed line passes each reading. Empty when the line goes through the readings themselves.
+    var averages: [ProgressPoint] = []
+    var averagePositions: [CGPoint] = []
     var runs: [Run] = []
     var links = Path()
     var gaps: [ClosedRange<CGFloat>] = []
@@ -280,6 +285,8 @@ struct ProgressPlot {
         average = data.reduce(0) { $0 + $1.value } / Double(max(1, data.count))
         low = data.min { $0.value < $1.value }
         best = data.max { $0.value < $1.value }
+        let lowest = metric == .steps ? nil : data.indices.min { data[$0].value < data[$1].value }
+        landmarks = [lowest, data.indices.last].compactMap { $0 }
         ticks = Self.ticks(from: domain.lowerBound, to: domain.upperBound, calendar: calendar)
         guard let low, let best else { return }
         let duration = domain.upperBound.timeIntervalSince(domain.lowerBound)
@@ -326,7 +333,10 @@ struct ProgressPlot {
                     sum -= data[left].value
                     left += 1
                 }
-                point.y = y(sum / Double(i - left + 1))
+                let mean = sum / Double(i - left + 1)
+                point.y = y(mean)
+                averages.append(ProgressPoint(date: reading.date, value: mean, presence: reading.presence))
+                averagePositions.append(point)
             }
             if i > 0, let previous = run.last {
                 let a = data[i - 1].date
@@ -351,6 +361,12 @@ struct ProgressPlot {
         finish(run)
     }
 
+    /// What the line says on a reading's day. A moving finger follows the line, so the scatter of
+    /// single weigh-ins doesn't throw the number about; resting on a day shows its own reading.
+    func average(on reading: ProgressPoint) -> ProgressPoint? {
+        averages.first { $0.date == reading.date }
+    }
+
     private mutating func finish(_ points: [CGPoint]) {
         guard let a = points.first, let b = points.last, b.x > a.x else { return }
         var line = Path()
@@ -363,18 +379,5 @@ struct ProgressPlot {
         area.addLine(to: CGPoint(x: a.x, y: 206))
         area.closeSubpath()
         runs.append(Run(line: line, fill: area, left: a.x, right: b.x))
-    }
-
-    func selection(at x: CGFloat) -> Int? {
-        guard let first = positions.first, let last = positions.last,
-              x >= first.x - 8, x <= last.x + 8,
-              !gaps.contains(where: { x > $0.lowerBound && x < $0.upperBound }) else { return nil }
-        var lo = 0
-        var hi = positions.count - 1
-        while lo < hi {
-            let mid = (lo + hi) / 2
-            if positions[mid].x < x { lo = mid + 1 } else { hi = mid }
-        }
-        return lo > 0 && x - positions[lo - 1].x < positions[lo].x - x ? lo - 1 : lo
     }
 }

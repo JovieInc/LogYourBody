@@ -104,3 +104,11 @@ jobs:
       - name: Cleanup
         if: always()
         run: rm -f apps/ios/fastlane/api_key.json
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Release Approved App Store Version
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-app-store-approved-release.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: bash .github/scripts/annotate-failed-job.sh

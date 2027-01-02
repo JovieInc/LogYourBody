@@ -500,6 +500,19 @@ def test_hosted_ios_jobs_retain_existing_test_quality_and_summary_gates() -> Non
     assert 'heartbeat' not in summary
 
 
+def test_launch_quality_halves_cover_the_audit_and_share_one_receipt() -> None:
+    quality = _job_block('ios-quality.yml', 'quality')
+    for half, title in (('surfaces', 'Launch Quality'), ('units', 'Launch Quality Units and Chaos')):
+        assert f'{{ shard: {half}, title: {title} }}' in quality
+    assert quality.count('{ shard: ') == 2
+    assert 'AUDIT_SHARD: ${{ matrix.shard }}' in quality
+    assert 'fail-fast: false' in quality
+    assert 'continue-on-error: true\n        run: bash scripts/ios/launch-quality-audit.sh' not in quality
+    receipt = quality.split('id: receipt-source', 1)[1].split('- name:', 1)[0]
+    assert "if: matrix.shard == 'surfaces' && steps.native-audit.outcome == 'success'" in receipt
+    assert 'name: ios-launch-quality-gate-${{ github.run_id }}-${{ matrix.shard }}' in quality
+
+
 def test_unit_reuses_package_cache_without_archiving_test_builds() -> None:
     # Run 40648671494 passed Unit and coverage, then hit the 40m job cap
     # uploading 4.2 GB of DerivedData. Setup already owns the package cache.
@@ -1642,7 +1655,7 @@ def test_focused_diagnostic_actual_trusted_guard_rejects_old_wrong_dirty_or_unre
     guard = module['validate_tooling']
     live_audit = (_REPO_ROOT / 'scripts/ios/launch-quality-audit.sh').read_bytes()
     assert module['REVIEWED_AUDIT_SHA256'] == hashlib.sha256(live_audit).hexdigest() == (
-        '30c67c7a332bb5aff4a234409bf5bfb8a3c00b208233f17703be8a94a8e121b7'
+        'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'
     )
     root, head = _diagnostic_repository(tmp_path)
     script = root / 'scripts/ios/launch-quality-audit.sh'
@@ -2016,7 +2029,7 @@ def test_focused_diagnostic_workflow_has_fixed_nonqualifying_trust_order_and_pre
     assert "  schedule:\n    - cron: '0 16 * * *'\n" in source
     assert source.count("github.event_name == 'workflow_dispatch' && inputs.checkout-ref || github.sha") == 1
     assert 'push and schedule refuse a caller checkout ref.' in source
-    assert "REVIEWED_AUDIT_SHA256 = '30c67c7a332bb5aff4a234409bf5bfb8a3c00b208233f17703be8a94a8e121b7'" in source
+    assert "REVIEWED_AUDIT_SHA256 = 'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'" in source
     assert source.index('Validate manual diagnostic source') < source.index('- uses: actions/checkout@')
     assert source.index('Validate reviewed composed tooling') < source.index('Select hosted Xcode') < source.index('Run fixed seven-case diagnostic')
     assert 'persist-credentials: false' in source and 'python3 -I -' in source
@@ -2265,7 +2278,7 @@ def test_focused_diagnostic_bound_actual_trusted_cli_accepts_only_reviewed_candi
     import hashlib
     body = _diagnostic_step('Validate reviewed composed tooling before candidate execution')
     module = _diagnostic_python('DIAGNOSTIC_TOOLING_PY', body)
-    expected = '30c67c7a332bb5aff4a234409bf5bfb8a3c00b208233f17703be8a94a8e121b7'
+    expected = 'ba47de7e0976c9d177c65c2768d3c0e04f978a65d8fa75d5ff13582ecf7179c7'
     assert module['REVIEWED_AUDIT_SHA256'] == expected
     dependencies = module['DEPENDENCIES']
     assert len(dependencies) == 11

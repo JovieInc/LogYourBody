@@ -10,6 +10,33 @@ import UIKit
 
 final class AuthConfigurationValidationTests: XCTestCase {
     @MainActor
+    func testTransientKeychainFailureDoesNotDiscardStoredSession() async throws {
+        try KeychainAvailability.requireAvailable()
+        let suite = "AuthConfigurationValidationTests.keep.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let keychain = KeychainManager.shared
+        let key = "productAuth.jovieOAuthSession"
+        try? keychain.delete(forKey: key)
+        let stored = ProductAuthSession.localFixture(
+            subject: "keep-session", email: "keep@example.invalid"
+        )
+        try keychain.save(stored, forKey: key)
+        defer { try? keychain.delete(forKey: key) }
+
+        let manager = AuthManager(userDefaults: defaults, keychain: keychain)
+        await manager.initialize(readStoredSession: {
+            throw KeychainError.unknown(errSecInteractionNotAllowed)
+        })
+
+        XCTAssertFalse(manager.isAuthenticated)
+        XCTAssertNil(manager.currentUser)
+        XCTAssertNil(manager.authProviderInitError)
+        XCTAssertEqual(try keychain.get(forKey: key, as: ProductAuthSession.self)?.subject, "keep-session")
+    }
+
+    @MainActor
     func testColdLaunchIsReadyWithoutAReadableStoredSession() async throws {
         let suite = "AuthConfigurationValidationTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

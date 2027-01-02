@@ -57,6 +57,7 @@ struct CheckInCalendarView: View {
     let loggedDays: Set<String>
     let onShift: (Int) -> Void
     let onSelect: (Date) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
@@ -66,6 +67,7 @@ struct CheckInCalendarView: View {
                 Text(month.title)
                     .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, weight: .medium, relativeTo: .headline)
                     .foregroundStyle(HomeV2Tokens.Colors.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: HomeV2Tokens.Space.tight)
                 chevron("chevron.left", label: CheckInCopy.previousMonth, identifier: "checkin_calendar_previous") {
@@ -79,23 +81,69 @@ struct CheckInCalendarView: View {
             }
             .padding(.leading, HomeV2Tokens.Space.inset)
             .padding(.trailing, HomeV2Tokens.Space.inset - HomeV2Tokens.Header.iconInset)
-            LazyVGrid(columns: Self.columns, spacing: 0) {
-                ForEach(month.weekdaySymbols.indices, id: \.self) { index in
-                    Text(month.weekdaySymbols[index])
-                        .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
-                        .foregroundStyle(HomeV2Tokens.Colors.tertiary)
-                        .frame(minHeight: JovieTokens.actionControlHeight)
-                        .accessibilityHidden(true)
-                }
-                ForEach(0..<month.leadingBlanks, id: \.self) { _ in
-                    Color.clear.frame(height: CheckInLayout.calendarCell)
-                }
-                ForEach(month.days) { day in
-                    dayCell(day)
+            if CheckInLayout.usesStackedCalendar(dynamicTypeSize) {
+                stackedDays
+            } else {
+                monthGrid
+            }
+        }
+    }
+
+    private var monthGrid: some View {
+        LazyVGrid(columns: Self.columns, spacing: 0) {
+            ForEach(month.weekdaySymbols.indices, id: \.self) { index in
+                Text(month.weekdaySymbols[index])
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.small, relativeTo: .caption)
+                    .foregroundStyle(HomeV2Tokens.Colors.tertiary)
+                    .frame(minHeight: JovieTokens.actionControlHeight)
+                    .accessibilityHidden(true)
+            }
+            ForEach(0..<month.leadingBlanks, id: \.self) { _ in
+                Color.clear.frame(height: CheckInLayout.calendarCell)
+            }
+            ForEach(month.days) { day in
+                dayCell(day)
+            }
+        }
+        .padding(.horizontal, HomeV2Tokens.Space.compact)
+    }
+
+    private var stackedDays: some View {
+        VStack(spacing: 0) {
+            ForEach(month.days) { day in
+                stackedDay(day)
+            }
+        }
+    }
+
+    private func stackedDay(_ day: CheckInCalendarMonth.Day) -> some View {
+        let isSelected = day.key == selectedKey
+        let isLogged = loggedDays.contains(day.key)
+        return Button {
+            onSelect(day.date)
+        } label: {
+            HStack(spacing: HomeV2Tokens.Space.row) {
+                Text(day.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    .scaledSystemFont(size: HomeV2Tokens.TypeSize.title, relativeTo: .body)
+                    .foregroundStyle(dayInk(day, isSelected: isSelected))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if isLogged {
+                    Circle()
+                        .fill(isSelected ? HomeV2Tokens.Colors.ctaInk : HomeV2Tokens.Colors.secondary)
+                        .frame(width: CheckInLayout.loggedDot, height: CheckInLayout.loggedDot)
                 }
             }
-            .padding(.horizontal, HomeV2Tokens.Space.compact)
+            .padding(.horizontal, HomeV2Tokens.Space.inset)
+            .frame(minHeight: JovieTokens.minimumHitTarget)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .disabled(day.isFuture)
+        .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+        .accessibilityValue(isLogged ? CheckInCopy.logged : "")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("checkin_day_\(day.number)")
     }
 
     private func chevron(_ symbol: String, label: String, identifier: String, action: @escaping () -> Void) -> some View {

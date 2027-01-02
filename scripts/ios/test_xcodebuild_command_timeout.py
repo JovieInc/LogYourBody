@@ -244,6 +244,31 @@ run_with_timeout() { printf 'command-started timeout=%s\\n' "$1"; printf 'arg=%s
         self.assertEqual(lookalike.returncode, 124)
         self.assertLess(lookalike.elapsed, 1.8)  # type: ignore[attr-defined]
 
+    def test_each_half_runs_its_own_cases_and_no_case_is_dropped(self) -> None:
+        # Run 53210806631: iOS 27 needs two hosts to fit every case under the unchanged 1800s UI cap.
+        source = WATCHER.with_name("launch-quality-audit.sh").read_text()
+        cases = source[source.index("LAUNCH_QUALITY_UI_TESTS=("):source.index("UI_RESULT_BUNDLE=")]
+        proof = source[source.index('if [[ "$AUDIT_SHARD" != units ]]; then\n  UI_EVIDENCE_ARGS'):
+                       source.index('assert_xcresult_evidence "$UI_RESULT_BUNDLE"')]
+        gate = source[source.index("AUDIT_SHARD="):source.index("DEFAULT_TEST_EXECUTION_TIME_ALLOWANCE=")]
+
+        def run(half: str) -> subprocess.CompletedProcess[str]:
+            command = "set -euo pipefail\n" + gate + cases + proof + '\nprintf "%s\\n" "${UI_SELECTORS[@]}" "${UI_EVIDENCE_ARGS[@]}"'
+            return subprocess.run(["/bin/bash", "-c", command], capture_output=True, text=True,
+                                  env={"PATH": os.defpath, "AUDIT_SHARD": half}, check=False)
+
+        halves = {half: run(half) for half in ("", "surfaces", "units")}
+        for half, result in halves.items():
+            self.assertEqual(result.returncode, 0, (half, result.stderr))
+        for prefix in ("-only-testing:", "--critical", "--require-"):
+            whole, surfaces, units = (
+                [line for line in halves[half].stdout.splitlines() if line.startswith(prefix)] for half in ("", "surfaces", "units"))
+            self.assertTrue(whole)
+            self.assertCountEqual(surfaces + units, whole)
+        for result in (halves["surfaces"], halves["units"]):
+            self.assertIn("-only-testing:", result.stdout)
+        self.assertEqual(run("unit").returncode, 64)
+
     def test_a_lookalike_line_does_not_extend_the_hang_cap(self) -> None:
         result = run_watcher(
             "1",

@@ -1041,7 +1041,7 @@ final class LogYourBodyUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 12))
         prompt.tap()
 
-        let error = app.staticTexts["Ask is down right now. Your message is saved, so try again in a few minutes."]
+        let error = app.staticTexts["Ask is unavailable. Your message is saved. Retry when you’re ready."]
         XCTAssertTrue(error.waitForExistence(timeout: 8))
         let retry = app.buttons["chat_retry_button"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
@@ -3794,7 +3794,7 @@ final class LogYourBodyUITests: XCTestCase {
             app.descendants(matching: .any)["home_v2_log_sheet"].waitForExistence(timeout: 8),
             "Log check-in opens the sheet"
         )
-        XCTAssertTrue(app.checkInTab("body_fat").isSelected, "Today's + opens the check-in on body fat")
+        XCTAssertTrue(app.checkInTab("weight").isSelected, "Today's + opens the check-in on weight")
         app.selectCheckInTab("weight")
         app.stepCheckInWeightUp()
         XCTAssertTrue(app.buttons["home_v2_log_sheet_date"].exists, "The day sits in the header, out of the way")

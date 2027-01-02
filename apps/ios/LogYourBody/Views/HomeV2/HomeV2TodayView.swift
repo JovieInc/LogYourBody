@@ -314,7 +314,7 @@ struct HomeV2TodayLoadedPage: View {
                     unit: headline.unit,
                     size: size,
                     spokenValue: scrubbed == nil ? headline.spoken : "\(caption ?? headline.caption) \(value) \(headline.unit)",
-                    usesTabularDigits: scrubbed != nil
+                    usesTabularDigits: true
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

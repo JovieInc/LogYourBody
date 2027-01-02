@@ -60,7 +60,15 @@ jobs:
       supersede-key: ${{ inputs.supersede-key }}
 
   quality:
-    name: Launch Quality
+    # Two hosts share the audit because iOS 27 simulators run its UI cases 1.5x slower. Each keeps the same caps,
+    # and the caller's result needs both. The receipt comes from "Launch Quality" and counts only in a passing run.
+    name: ${{ matrix.title }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: surfaces, title: Launch Quality }
+          - { shard: units, title: Launch Quality Units and Chaos }
     needs: [mac]
     if: ${{ !cancelled() && (inputs.mac-child || needs.mac.result == 'skipped' || needs.mac.outputs.run_hosted == 'true') }}
     permissions:
@@ -173,6 +181,7 @@ jobs:
         # finalization grace. Per-test limits and the 1800s UI hang cap stay.
         timeout-minutes: 57
         env:
+          AUDIT_SHARD: ${{ matrix.shard }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           DESTINATION: auto
           ARTIFACT_DIR: ${{ github.workspace }}/apps/ios/test_results/quality-gate/ci-${{ github.run_id }}/launch-quality
@@ -184,7 +193,7 @@ jobs:
 
       # Save after a failed audit too: a cold build that times out must leave the next run warm.
       - name: Save Swift packages
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' && steps.resolve-packages.outcome == 'success' && steps.swift-packages.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 'surfaces' && runner.environment == 'github-hosted' && steps.resolve-packages.outcome == 'success' && steps.swift-packages.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -196,7 +205,7 @@ jobs:
 
       - name: Confirm Launch Quality receipt inputs stayed unchanged
         id: receipt-source
-        if: steps.native-audit.outcome == 'success' && steps.launch-receipt.outputs.name != ''
+        if: matrix.shard == 'surfaces' && steps.native-audit.outcome == 'success' && steps.launch-receipt.outputs.name != ''
         run: |
           if [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] && git diff --quiet HEAD --; then
             echo 'unchanged=true' >> "$GITHUB_OUTPUT"
@@ -239,7 +248,7 @@ jobs:
         if: always() && runner.environment == 'github-hosted' && steps.launch-receipt.outputs.reused != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ios-launch-quality-gate-${{ github.run_id }}
+          name: ios-launch-quality-gate-${{ github.run_id }}-${{ matrix.shard }}
           path: apps/ios/test_results/quality-gate/ci-${{ github.run_id }}
           if-no-files-found: warn
           retention-days: 14
@@ -253,3 +262,16 @@ jobs:
           rm -rf "$MACOS_DERIVED_DATA_PATH"
           rm -rf "$HOME/Library/Developer/Xcode/DerivedData"
           rm -rf apps/ios/.build
+
+      - name: Annotate failed job for CI intake
+        if: failure()
+        env:
+          FAILED_JOB_NAME: Launch Quality
+          FAILED_WORKFLOW_FILE: .github/workflows/ios-quality.yml
+          FAILED_WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          if [[ -f .github/scripts/annotate-failed-job.sh ]]; then
+            bash .github/scripts/annotate-failed-job.sh
+          else
+            echo "::error file=.github/workflows/ios-quality.yml,line=1,title=Launch Quality::Job 'Launch Quality' failed in workflow '${GITHUB_WORKFLOW}' (run ${GITHUB_RUN_ID:-unknown}). Open the job log."
+          fi

@@ -181,6 +181,32 @@ describe('sentry adapter', () => {
     expect(sent).not.toContain('private-');
   });
 
+  it('fingerprints quota separately from unknown stream failures and does not raise it as error', async () => {
+    const envelopes: string[] = [];
+    initSentry(
+      { dsn: 'https://k@o0.ingest.sentry.io/1', environment: 'production' },
+      {
+        transport: () => ({
+          send: async (envelope) => {
+            envelopes.push(JSON.stringify(envelope));
+            return {};
+          },
+          flush: async () => true,
+        }),
+      },
+    );
+    alertChatProviderError({ kind: 'persistent_quota', code: 'insufficient_quota' });
+    alertChatProviderError({ kind: 'unknown', code: 'prompt-injection' });
+    await Sentry.flush(2000);
+    const sent = envelopes.join('\n');
+    expect(sent).toContain('persistent_quota');
+    expect(sent).toContain('insufficient_quota');
+    expect(sent).toContain('"lyb-chat-provider-error","persistent_quota","insufficient_quota"');
+    expect(sent).toContain('"lyb-chat-provider-error","unknown","unknown"');
+    expect(sent).not.toContain('prompt-injection');
+    expect(sent).toMatch(/"level":"warning"/);
+  });
+
   it('captures a synthetic error end to end with release, environment and no user', async () => {
     const envelopes: string[] = [];
     const started = initSentry(
